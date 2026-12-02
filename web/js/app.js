@@ -14,7 +14,9 @@
       title: "Workspace",
       items: [
         { id: "overview", label: "Mission Control", icon: "dashboard" },
-        { id: "world-lab", label: "World Lab Pro", icon: "box" },
+        { id: "twinlab", label: "TwinLab 3D", icon: "box" },
+        { id: "twin-compare", label: "TwinCompare 3D", icon: "compare" },
+        { id: "world-lab", label: "World Lab 2D", icon: "box" },
         { id: "proof-lab", label: "Physical Proof Lab", icon: "shield" },
       ],
     },
@@ -146,12 +148,15 @@
 
   function navigate(viewId) {
     stopPlayback();
+    if (window.AGTwinLabUI) window.AGTwinLabUI.cleanup();
     state.view = viewId;
     renderSidebar();
     const container = document.getElementById("mainContent");
     container.innerHTML = '<div class="panel"><p class="muted">Loading workspace...</p></div>';
     const renderers = {
       overview: renderOverview,
+      twinlab: el => window.AGTwinLabUI.renderTwinLab(el, { api, toast }),
+      "twin-compare": el => window.AGTwinLabUI.renderTwinCompare(el, { api, toast }),
       "world-lab": renderWorldLab,
       "proof-lab": renderProofLab,
       "causal-matrix": renderCausalMatrix,

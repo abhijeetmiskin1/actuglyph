@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from actuglyph import __version__
 from actuglyph.api.studio_routes import router as studio_router
+from actuglyph.api.twin_routes import router as twin_router
 from actuglyph.curriculum import generate_targeted_curriculum
 from actuglyph.datasets import generate_dataset, verify_dataset
 from actuglyph.domain import (
@@ -47,6 +48,7 @@ WEB_DIR = REPO_ROOT / "web"
 
 app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab", version=__version__)
 app.include_router(studio_router)
+app.include_router(twin_router)
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
