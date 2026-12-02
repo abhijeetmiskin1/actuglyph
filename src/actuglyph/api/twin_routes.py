@@ -28,6 +28,14 @@ from actuglyph.domain import MutationOperator, SolverDecision, to_jsonable
 from actuglyph.geometry import solve_action
 from actuglyph.mutations import apply_mutation
 from actuglyph.render import render_public_png
+from actuglyph.twin.scenario_studio import (
+    arena_request_view,
+    arena_submit_decision,
+    audit_multiview_cohort_zero_leakage,
+    compute_protocol_metrics,
+    create_blind_arena_session,
+    recommend_next_action,
+)
 from actuglyph.twin import (
     Cuboid3D,
     MovingBodyExtents,
@@ -775,3 +783,126 @@ def export_experiment_bundle(session_id: str) -> Dict[str, Any]:
             "gltf_provenance": gltf_pack["sidecar_manifest"],
         },
     }
+
+
+SCENARIO_DIR = REPO_ROOT / "runs" / "scenarios"
+
+
+class GuidanceRequest(BaseModel):
+    has_world: bool = False
+    verification_status: str = "UNKNOWN"
+    observation_ambiguous: bool = False
+    observation_resolved: bool = False
+    direct_decision: str = "UNKNOWN"
+    has_verified_path: bool = False
+    has_robust_check: bool = False
+    has_motion_plan: bool = False
+    has_recorded_failure: bool = True
+    inspected_failure: bool = False
+
+
+class ArenaCreateRequest(BaseModel):
+    seed_idx: int = 0
+    hidden_world_variant: str = "blocked"
+    budget: float = 2.5
+
+
+class ArenaViewRequest(BaseModel):
+    view: str
+
+
+class ArenaSubmitRequest(BaseModel):
+    decision: str
+
+
+class ScenarioSaveRequest(BaseModel):
+    name: str
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = 6.0
+    clearance_mm: float = 2.0
+    notes: str = ""
+
+
+@router.post("/guidance")
+def get_next_action_guidance(req: GuidanceRequest) -> Dict[str, Any]:
+    """Deterministic workflow next-action guidance derived from actual state (Directive 12 Sec 14)."""
+    return recommend_next_action(req.model_dump())
+
+
+@router.post("/arena/sessions")
+def create_arena_session_route(req: ArenaCreateRequest) -> Dict[str, Any]:
+    """Create a blind Active Perception Arena session with server-side truth isolation."""
+    if req.hidden_world_variant not in ("clear", "blocked"):
+        raise HTTPException(status_code=400, detail="hidden_world_variant must be clear or blocked")
+    return create_blind_arena_session(req.seed_idx, req.hidden_world_variant, req.budget)
+
+
+@router.post("/arena/sessions/{arena_id}/request-view")
+def request_arena_view_route(arena_id: str, req: ArenaViewRequest) -> Dict[str, Any]:
+    aid = _safe_id(arena_id)
+    try:
+        return arena_request_view(aid, req.view)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Arena session not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/arena/sessions/{arena_id}/submit")
+def submit_arena_decision_route(arena_id: str, req: ArenaSubmitRequest) -> Dict[str, Any]:
+    aid = _safe_id(arena_id)
+    try:
+        return arena_submit_decision(aid, req.decision)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Arena session not found")
+
+
+@router.get("/evidence/recorded-failure")
+def get_recorded_failure_evidence() -> Dict[str, Any]:
+    """Serve actual archived CounterForge & FaultTrace experiment clearly labeled RECORDED_REAL_INFERENCE."""
+    path = REPO_ROOT / "verification" / "live-failure-investigation-v1.0.0.json"
+    if not path.exists():
+        return {"available": False, "evidence_type": "RECORDED_REAL_INFERENCE", "reason": "Archived file not found"}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "available": True,
+        "evidence_type": "RECORDED_REAL_INFERENCE",
+        "source_file": "verification/live-failure-investigation-v1.0.0.json",
+        "note": "Genuine historical Gemini 3.5 Flash-Lite failure reduction & exploratory diagnostic probes; not live inference.",
+        "data": data,
+    }
+
+
+@router.get("/audit/multiview-cohort")
+def audit_multiview_cohort_route() -> Dict[str, Any]:
+    return audit_multiview_cohort_zero_leakage(REPO_ROOT / "runs" / "multiview-spatial-v1")
+
+
+@router.post("/scenarios")
+def save_scenario_route(req: ScenarioSaveRequest) -> Dict[str, Any]:
+    if req.template not in TEMPLATE_REGISTRY:
+        raise HTTPException(status_code=400, detail=f"Unknown template '{req.template}'")
+    SCENARIO_DIR.mkdir(parents=True, exist_ok=True)
+    sc_id = f"scen-{uuid.uuid4().hex[:8]}"
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rec = {
+        "scenario_id": sc_id,
+        "name": req.name[:120],
+        "template": req.template,
+        "seed": req.seed,
+        "target_margin_mm": req.target_margin_mm,
+        "clearance_mm": req.clearance_mm,
+        "notes": req.notes[:500],
+        "actuglyph_version": __version__,
+        "created_at_utc": now,
+    }
+    (SCENARIO_DIR / f"{sc_id}.json").write_text(json.dumps(rec, indent=2, sort_keys=True), encoding="utf-8")
+    return rec
+
+
+@router.get("/scenarios")
+def list_scenarios_route() -> Dict[str, Any]:
+    if not SCENARIO_DIR.exists():
+        return {"scenarios": []}
+    return {"scenarios": [json.loads(p.read_text(encoding="utf-8")) for p in sorted(SCENARIO_DIR.glob("scen-*.json"), reverse=True)[:50]]}

@@ -76,6 +76,14 @@ from actuglyph.twin.robust_twin import (
     plan_robust_3d_path,
     verify_robust_path_certificate,
 )
+from actuglyph.twin.scenario_studio import (
+    arena_request_view,
+    arena_submit_decision,
+    audit_multiview_cohort_zero_leakage,
+    compute_protocol_metrics,
+    create_blind_arena_session,
+    recommend_next_action,
+)
 from actuglyph.twin.viewforge import (
     MultiviewWorld,
     OUTCOME_CORRECT_UNCERTAINTY,

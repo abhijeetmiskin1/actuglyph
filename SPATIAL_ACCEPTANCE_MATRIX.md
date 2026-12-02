@@ -1,48 +1,51 @@
-# ActuGlyph v1.4.0-rc.1 — Spatial Intelligence & Active Perception Acceptance Matrix (`SI01–SI31` + `SP01–SP30`)
+# ActuGlyph v1.5.0-rc.1 — Final Completion Contract Acceptance Matrix (`U01–U28` & `US01–US03`)
 
-Linked baseline matrix: `TWINLAB_ACCEPTANCE_MATRIX.md` (`v1.2.0-rc.1`) & `v1.3.0-rc.1` (`SP01–SP30`).
-Release candidate status: **`v1.4.0-rc.1`** (held at RC pending host live browser inspection `SI28` and external scientific evaluations `SI-S01–S03`).
+Linked prior matrices: `TWINLAB_ACCEPTANCE_MATRIX.md` (`v1.2.0-rc.1`), `v1.3.0-rc.1` (`SP01–SP30`), `v1.4.0-rc.1` (`SI01–SI31`).
+Release candidate status: **`v1.5.0-rc.1`** (`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS` — held at RC pending host live browser verification `U25/U26` and external scientific evaluations `US01–US03`).
 
-## Directive 11 Scoped Gates (`SI01–SI31`)
+## Three-Level Application Acceptance Summary
 
-| Gate | Requirement | Status | Verification Evidence |
+- **Level 1 — Backend & Frontend Logic:** **PASS** (57/57 pytest tests passing, FastAPI TestClient API & isolation checks, exact-rational geometry/planning/robustness/pixel-equivalence fixtures, JS syntax checks)
+- **Level 2 — Browser Fixture (`BROWSER_FIXTURE_VERIFIED`):** **BLOCKED** (Playwright not installed in `.venv`; `/Applications/Google Chrome.app` sandbox-restricted)
+- **Level 3 — Live Browser E2E (`LIVE_BROWSER_E2E_VERIFIED`):** **BLOCKED** (Local TCP listening sockets and system browser execution restricted inside sandbox)
+
+## Product Acceptance Gates (`U01–U28`)
+
+| Gate | Requirement | Status | Verification Level & Evidence |
 | :--- | :--- | :--- | :--- |
-| **SI01** | Source and baseline integrity | **PASS** | Branched cleanly from `c1f8aaa`; `v1.0.0` (`81d7987`) and all prior archives untouched |
-| **SI02** | Rendering correctness | **PASS (Static/Logic)** | Sutherland-Hodgman convex polygon near-plane clipping (`clipPolyNearPlane`) + outward CCW back-face culling |
-| **SI03** | Camera and selection correctness | **PASS (Static/Logic)** | Back-faces, ghost geometry & uncertainty envelopes excluded from `hitRegions`; `fitSelected` & bookmarks |
-| **SI04** | Renderer lifecycle | **PASS (Static/Logic)** | On-demand render, `visibilitychange` auto-pause, `ResizeObserver` disconnect, full `dispose()` |
-| **SI05** | Professional workstation layout | **PASS (Static)** | Unified 7-tab workstation in `twinlab.js` (Constraints, PathForge, Robust, ViewForge, Clearance, Motion, Exps) |
-| **SI06** | Five-theme design quality | **PASS (Static)** | Studio White, Signature Gold, Titanium Silver, Classic Research, Spectrum RGB preserved |
-| **SI07** | Actual button behavior | **PASS (API/Static)** | Every toolbar & tab button bound to live backend endpoints / viewer handlers |
-| **SI08** | Physical editing correctness | **PASS** | Stale-revision HTTP 409, NaN/Inf rejection, primary + independent verification |
-| **SI09** | Whole-body workspace containment | **PASS** | `body_in_workspace_bounds` checks all corners `[ref + ext_min, ref + ext_max]`; tested on asymmetric extents |
-| **SI10** | Path feasibility verification | **PASS** | Dual exact-rational segment checks + `verify_path_certificate` rejecting hash/waypoint/cost tampering |
-| **SI11** | Honest optimality classification | **PASS** | `verify_path_optimality_independent` (bounded Dijkstra oracle) separates `VERIF_FEASIBILITY_ONLY` vs `VERIF_OPTIMALITY_INDEPENDENT` |
-| **SI12** | Route comparison | **PASS** | `compare_certified_routes` + binary-search `find_max_guaranteed_clearance` + non-dominated set (no invented combined score) |
-| **SI13** | Robust uncertainty contract | **PASS** | Immutable `UncertaintyContract` validating independent bounded intervals; rejects correlated models as `UNKNOWN` |
-| **SI14** | Robust enclosure verification | **PASS** | Exact `Fraction` union enclosure; `verify_robust_path_certificate` re-derives enclosure from scratch |
-| **SI15** | Robust path verification | **PASS** | Concrete admissible counterexample finder + `ROBUST_PATH_VERIFIED` planning + tampered contract rejection |
-| **SI16** | Controlled multiview observations | **PASS** | Deterministic offline PIL renderer (`top`, `front`, `side`, `isometric`, `cutaway`) with SHA-256 pixel hashing |
-| **SI17** | Minimum informative observation | **PASS** | Finite `O(W * A)` partition selector (`select_min_informative_observation`) verified on bit-for-bit equivalent pairs |
-| **SI18** | Observation-to-action integration | **PASS** | `evaluate_active_perception_step` classifies all explicit behavioral outcomes + `/v1/twin/viewforge/demo` |
-| **SI19** | Motion Composer integration | **PASS** | Cumulative-state sequential action validator + physical event stream + UI tab |
-| **SI20** | Experiment persistence | **PASS** | Save, list, rename (`PATCH`), confirm-gated delete (`DELETE ?confirm=true`), separated experiment bundle export |
-| **SI21** | Scientific visualization | **PASS (Static/Logic)** | Distinct overlays for verified paths, alt paths, Clearance Field slices, Ghost Overlay, and translucent Uncertainty Envelopes |
-| **SI22** | Visual benchmark validity | **PASS** | 24-task ViewForge Multiview Benchmark (`runs/multiview-spatial-v1/`, 40 PNGs, 16 bit-for-bit pixel-identical ambiguous tasks) separate from 28-task planner fixture cohort |
-| **SI23** | Public/private isolation | **PASS** | Direct API tests confirm HTTP 403 for `public_blind` on glTF, GLB, experiment-bundle, compose, measure; trusted local evaluator boundary explicitly documented |
-| **SI24** | Export validation | **PASS** | Meter-scaled glTF 2.0 + binary GLB 2.0 + independent structural buffer/bounds validators + separated experiment bundle |
-| **SI25** | Performance | **PASS** | Measured in `verification/performance-v1.4.0-rc.1.json` across PathForge, Robust Twin, ViewForge, glTF/GLB, and peak RSS |
-| **SI26** | Accessibility | **PASS (Static)** | `aria-label` controls, semantic badges + text, keyboard focus preservation |
-| **SI27** | Responsive layout | **BLOCKED** | Requires host browser viewport inspection (`SI28`) |
-| **SI28** | Actual browser verification | **BLOCKED** | Playwright not installed in `.venv`, `/Applications/Google Chrome.app` sandbox-restricted, local sockets restricted |
-| **SI29** | Existing scientific evidence preserved | **PASS** | Frozen `v1.0.0` (`81d7987`), pilot Gemini results, CounterForge/FaultTrace, and human audit records untouched |
-| **SI30** | Integrated Jury Demo | **PASS (Offline)** | Deterministic 8-stage offline demonstration supported via Jury Mode + Unified Workstation |
-| **SI31** | Final release integrity | **PASS** | `actuglyph-v1.4.0-rc.1.zip` archived from `feature/active-perception-studio`, SHA-256 verified, 0 secret hits |
+| **U01** | Source preservation | **PASS** | Branched from `9c7227d`; frozen `v1.0.0` (`81d7987`) and all prior archives/tags untouched |
+| **U02** | Canonical geometry correctness | **PASS** | Exact inverse mapping + dual exact-rational solvers (`test_twinlab_3d.py`, `test_spatial_workstation.py`) |
+| **U03** | Rendering correctness | **PARTIAL (Level 1)** | Sutherland-Hodgman near-plane clipping + back-face culling + HiDPI in `viewer3d.js`; live visual check blocked (`U26`) |
+| **U04** | Component selection | **PARTIAL (Level 1)** | Back-faces, ghost geometry & uncertainty envelopes excluded from `hitRegions`; `isolateSelected` added |
+| **U05** | Physical editing | **PASS (Level 1)** | Stale-revision HTTP 409, NaN/Inf rejection, primary + independent verification before commit |
+| **U06** | Professional workstation layout | **PARTIAL (Level 1)** | Unified 8-tab workstation + Next-Action Guidance banner + Focus Mode toggle in `twinlab.js` |
+| **U07** | Scenario workflow | **PASS (Level 1)** | Scenario Composer persistence (`/v1/twin/scenarios`) + deterministic `recommend_next_action` (`/v1/twin/guidance`) |
+| **U08** | Path verification | **PASS** | Whole-body containment + dual-engine continuous checks + independent bounded Dijkstra optimality oracle |
+| **U09** | Route comparison | **PASS** | 4 objectives + binary-search max clearance + non-dominated set (no invented combined safety score) |
+| **U10** | Robustness visualization | **PASS (Level 1)** | Exact `Fraction` union enclosures + admissible counterexample finder + translucent envelopes |
+| **U11** | Observation permissions | **PASS** | Server-side blind Active Perception Arena (`/v1/twin/arena/sessions/*`) strips private truth until locked |
+| **U12** | Active perception workflow | **PASS (Level 1)** | Request view within budget, filter compatible worlds by exact pixel hash, lock decision, unlock evidence |
+| **U13** | Motion integration | **PASS** | `follow_verified_path` in `motion_composer.py` re-verifies segments and invalidates stale world-hash certificates |
+| **U14** | Experiment persistence | **PASS** | Save, list, rename, confirm-gated delete, scenario persistence, separated experiment bundle |
+| **U15** | Evidence inspection | **PASS (Level 1)** | Evidence Inspector tab + `/v1/twin/evidence/recorded-failure` + separated public/evaluator export |
+| **U16** | Recorded experiment replay | **PASS (Level 1)** | Serves genuine archived `verification/live-failure-investigation-v1.0.0.json` badged `RECORDED_REAL_INFERENCE` |
+| **U17** | Five-theme consistency | **PARTIAL (Level 1)** | Studio White, Signature Gold, Titanium Silver, Classic Research, Spectrum RGB preserved; live visual check `U26` |
+| **U18** | Working controls | **PARTIAL (Level 1)** | All controls wired to live endpoints/handlers; live DOM click verification blocked (`U26`) |
+| **U19** | Accessibility | **PARTIAL (Level 1)** | `aria-label` controls, semantic text+badges, keyboard focus; live screen-reader/contrast check `U26` |
+| **U20** | Responsive layout | **BLOCKED** | Requires host browser viewport inspection (`U26`) |
+| **U21** | Performance and lifecycle | **PASS (Backend)** | Measured in `verification/performance-v1.5.0-rc.1.json`; `dispose()` / `ResizeObserver` / `visibilitychange` in `viewer3d.js` |
+| **U22** | Scientific evidence integrity | **PASS** | Multiview cohort zero-leakage & pixel-equivalence audit PASS; historical pilot & CounterForge records untouched |
+| **U23** | Public/private protection | **PASS** | Server-side Arena isolation + `public_blind` HTTP 403 on glTF/GLB/bundle/compose/measure; local evaluator boundary documented |
+| **U24** | Export integrity | **PASS** | Meter-scaled glTF 2.0 + GLB 2.0 structural validators + separated public/evaluator experiment bundle |
+| **U25** | Browser fixture acceptance | **BLOCKED** | Playwright unavailable in `.venv` and system Chrome restricted in sandbox |
+| **U26** | Live browser acceptance | **BLOCKED** | Local TCP listening sockets & browser execution restricted inside sandbox |
+| **U27** | Jury demonstration | **PASS (Offline)** | Deterministic 8-stage offline demonstration supported via Jury Mode + Unified Workstation |
+| **U28** | Release integrity | **PASS** | `actuglyph-v1.5.0-rc.1.zip` cleanly archived from `feature/physical-intelligence-studio-ultimate`, SHA-256 verified, 0 secret hits |
 
-## Conditional External Scientific Gates (`SI-S01–S03`)
+## External Scientific Requirements (`US01–US03`)
 
 | Gate | Requirement | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| **SI-S01** | Actual multiview model evaluation | **BLOCKED** | No authorized live VLM API key configured (exposed key strictly excluded); benchmark & runner ready |
-| **SI-S02** | Actual active-observation model evaluation | **BLOCKED** | Requires authorized live VLM credential; active-perception evaluator & protocol ready |
-| **SI-S03** | Fresh human visual validation | **BLOCKED** | Requires actual human participants on the corrected blind review UI (never synthesized) |
+| **US01** | Actual multiview evaluation | **BLOCKED** | No authorized live VLM API key configured (`GEMINI_API_KEY` etc. `not_configured`); Protocol A/B/C harness ready |
+| **US02** | Actual active-observation evaluation | **BLOCKED** | Requires fresh authorized VLM credential; blind Arena & metric denominators verified |
+| **US03** | Fresh human visual validation | **BLOCKED** | Fresh balanced 20-item cohort `runs/human-audit/blind_review_fresh_v3.jsonl` prepared; requires actual human reviewers |

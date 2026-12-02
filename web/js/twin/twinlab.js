@@ -43,7 +43,8 @@ window.AGTwinLabUI = (() => {
         </div>
       </div>
 
-      <div class="world-layout">
+      <div id="tlGuidanceBar" class="panel" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span><strong>Next Recommended Action:</strong> <span id="tlGuidanceTxt">Load a physical twin to begin.</span></span><button class="btn btn-ghost btn-sm" id="tlFocusBtn">Focus Mode</button></div>
+      <div class="world-layout" id="tlLayoutGrid">
         <section class="panel">
           <div class="panel-head"><h2 class="panel-title">Component Explorer</h2><button class="btn btn-ghost btn-sm" id="tlShowAll">Show All</button></div>
           <div id="tlTree" style="display:grid;gap:6px;"></div>
@@ -79,6 +80,7 @@ window.AGTwinLabUI = (() => {
               <button class="btn btn-ghost btn-sm" data-cam="front">Front</button>
               <button class="btn btn-ghost btn-sm" data-cam="left">Left</button>
               <button class="btn btn-ghost btn-sm" id="tlFitSel">Fit Sel</button>
+              <button class="btn btn-ghost btn-sm" id="tlIsolateBtn">Isolate</button>
               <button class="btn btn-ghost btn-sm" id="tlProjBtn">Ortho/Persp</button>
               <button class="btn btn-ghost btn-sm" id="tlBookmarkBtn">Save Cam</button>
             </div>
@@ -110,6 +112,7 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" data-tab="viewforge">ViewForge</button>
             <button class="btn btn-outline btn-sm" data-tab="clearance">Clearance</button>
             <button class="btn btn-outline btn-sm" data-tab="motion">Motion</button>
+            <button class="btn btn-outline btn-sm" data-tab="evidence">Evidence</button>
             <button class="btn btn-outline btn-sm" data-tab="experiments">Exps</button>
           </div>
           <div id="tlTabBody"></div>
@@ -299,6 +302,20 @@ window.AGTwinLabUI = (() => {
           document.getElementById("mcOut").textContent = JSON.stringify({ all_valid: res.all_valid, goal_reached: res.goal_reached, events: res.events }, null, 2);
           toast(res.all_valid ? "Sequence verified!" : "Sequence halted on failure");
         };
+      } else if (activeTab === "evidence") {
+        const rec = await api("/v1/twin/evidence/recorded-failure");
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:6px;"><span class="sci-badge sci-info">${esc(rec.evidence_type || "RECORDED_REAL_INFERENCE")}</span> Recorded Failure &amp; Evidence Inspector</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-secondary btn-sm" id="evExportBundle" style="flex:1;">Export Experiment Bundle</button>
+          </div>
+          <pre class="code-box" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
+        document.getElementById("evExportBundle").onclick = async () => {
+          const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);
+          const blob = new Blob([JSON.stringify(b, null, 2)], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${sess.twin_scene.scene_id}-bundle.json`; a.click();
+          toast("Exported separated public + evaluator experiment bundle");
+        };
       } else if (activeTab === "experiments") {
         const data = await api("/v1/twin/experiments");
         const exps = data.experiments || [];
@@ -340,6 +357,11 @@ window.AGTwinLabUI = (() => {
       selectedId = sess.twin_scene.components[0]?.component_id || null;
       activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
       renderTreeAndRightPanel();
+      try {
+        const gd = await api("/v1/twin/guidance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ has_world: true, verification_status: sess.twin_scene.verification_status, direct_decision: sess.twin_scene.verification_summary.independent_decision || "UNKNOWN", has_verified_path: Boolean(lastPathCert) }) });
+        const gt = document.getElementById("tlGuidanceTxt");
+        if (gt) gt.textContent = `${gd.action_label} — ${gd.reason}`;
+      } catch (_) {}
     }
 
     document.getElementById("tlCreateBtn").onclick = loadNewTwin;
@@ -356,6 +378,14 @@ window.AGTwinLabUI = (() => {
     el.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => activeViewer.setCameraPreset(b.dataset.cam));
     el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderRightTab(); });
     document.getElementById("tlFitSel").onclick = () => activeViewer.fitSelected();
+    document.getElementById("tlIsolateBtn").onclick = () => activeViewer.isolateSelected();
+    let focusMode = false;
+    document.getElementById("tlFocusBtn").onclick = () => {
+      focusMode = !focusMode;
+      const g = document.getElementById("tlLayoutGrid");
+      if (g) g.style.gridTemplateColumns = focusMode ? "1fr" : "";
+      toast(focusMode ? "Focus Mode enabled" : "Restored standard workstation layout");
+    };
     document.getElementById("tlBookmarkBtn").onclick = () => { activeViewer.saveBookmark("quick"); toast("Saved camera bookmark"); };
     let isOrtho = false;
     document.getElementById("tlProjBtn").onclick = () => { isOrtho = !isOrtho; activeViewer.setProjection(isOrtho ? "orthographic" : "perspective"); toast(`Projection: ${isOrtho ? "Orthographic" : "Perspective"}`); };

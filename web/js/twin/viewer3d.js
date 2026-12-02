@@ -476,6 +476,7 @@ window.AGTwinViewer3D = (() => {
       setClip(axis, val) { state.clipAxis = axis; state.clipValue = Number(val); render(); },
       setGrid(v) { state.showGrid = Boolean(v); render(); },
       toggleHide(id) { if (state.hiddenIds.has(id)) state.hiddenIds.delete(id); else state.hiddenIds.add(id); render(); },
+      isolateSelected() { if (!state.scene || !state.selectedId) return; state.hiddenIds.clear(); for (const c of state.scene.components) { if (c.component_id !== state.selectedId) state.hiddenIds.add(c.component_id); } render(); },
       restoreVisibility() { state.hiddenIds.clear(); render(); },
       setHighlights(ids) { state.highlightChangedIds = new Set(ids || []); render(); },
       setPlayT(t) { state.playT = Math.max(0, Math.min(1, Number(t) || 0)); render(); },
