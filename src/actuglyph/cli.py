@@ -11,6 +11,7 @@ from pathlib import Path
 from actuglyph import __version__
 from actuglyph.curriculum import generate_targeted_curriculum
 from actuglyph.datasets import (
+    build_advanced_benchmark_suite,
     export_blind_human_audit,
     export_organizer_jsonl,
     generate_dataset,
@@ -27,7 +28,7 @@ from actuglyph.domain import (
     to_jsonable,
 )
 from actuglyph.evaluation import create_adapter, run_evaluation
-from actuglyph.metrics import compute_evaluation_metrics, generate_markdown_report
+from actuglyph.metrics import audit_structural_diversity, compute_evaluation_metrics, generate_markdown_report
 from actuglyph.mutations import build_intervention_iq_case, build_nonmonotonic_blocker_atlas, build_opening_width_atlas
 from actuglyph.worlds import build_viewquest_case
 
@@ -231,6 +232,18 @@ def cmd_export_human_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_advanced_suite(args: argparse.Namespace) -> int:
+    manifest = build_advanced_benchmark_suite(Path(args.out), master_seed=args.seed)
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_diversity_audit(args: argparse.Namespace) -> int:
+    audit = audit_structural_diversity(Path(args.dataset))
+    print(json.dumps(audit, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -239,7 +252,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="actuglyph", description="ActuGlyph v0.3.0 Certified Physical Intelligence Lab")
+    p = argparse.ArgumentParser(prog="actuglyph", description=f"ActuGlyph {__version__} Certified Physical Intelligence Lab")
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("doctor", help="Inspect runtime, dependencies, and provider configuration").set_defaults(func=cmd_doctor)
@@ -260,6 +273,15 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--manifest", type=str, required=True)
     pr.add_argument("--out", type=str, required=True)
     pr.set_defaults(func=cmd_reproduce)
+
+    pas = sub.add_parser("advanced-suite", help="Build the 8-capability Advanced Physical Intelligence Benchmark Suite")
+    pas.add_argument("--seed", type=int, default=1001)
+    pas.add_argument("--out", type=str, default="runs/advanced-suite")
+    pas.set_defaults(func=cmd_advanced_suite)
+
+    pda = sub.add_parser("diversity-audit", help="Audit structural, dependency, action, parameter, and appearance diversity")
+    pda.add_argument("--dataset", type=str, required=True)
+    pda.set_defaults(func=cmd_diversity_audit)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

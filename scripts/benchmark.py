@@ -1,17 +1,15 @@
-"""Reproducible performance benchmark for ActuGlyph v0.3.0.
+"""Reproducible performance benchmark for ActuGlyph v1.0.0-rc.2.
 
-Measures median and p95 latency + peak memory across:
-- Primary translation & independent exact/SAT translation
-- Primary rotation & independent analytic rotation
-- Finite-state disassembly planning
-- Public PNG rendering + VisionGuard
-- End-to-end dataset generation & verification (12 families / 48 tasks)
+Measures median and p95 latency + BOTH Python tracemalloc peak AND actual OS process RSS
+(via resource.getrusage) across geometry solvers, planner, rendering, dataset factory,
+verification, and FastAPI TestClient routes.
 """
 
 from __future__ import annotations
 
 import json
 import platform
+import resource
 import statistics
 import sys
 import tempfile
@@ -19,7 +17,10 @@ import time
 import tracemalloc
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+
 from actuglyph import __version__
+from actuglyph.api.app import app
 from actuglyph.datasets import generate_dataset, verify_dataset
 from actuglyph.evidence import validate_visual_evidence
 from actuglyph.geometry import solve_action
@@ -28,6 +29,14 @@ from actuglyph.planner import plan_disassembly
 from actuglyph.render import render_public_png
 from actuglyph.verifier import verify_action
 from actuglyph.worlds import generate_battery_bay, generate_service_assembly, generate_tool_station
+
+
+def _process_rss_mb() -> float:
+    """Return actual OS peak resident set size in MB (macOS ru_maxrss is in bytes; Linux in KB)."""
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return round(rss / (1024 * 1024), 2)
+    return round(rss / 1024.0, 2)
 
 
 def _bench(fn, n: int = 25) -> dict:
@@ -51,6 +60,7 @@ def main() -> None:
     w_bb, q_bb = generate_battery_bay(seed=42, target_margin_mm=6.0)
     w_ts, _ = generate_tool_station(seed=43, target_margin_mm=6.0)
     w_sa, _ = generate_service_assembly(seed=44, bracket_blocks=True)
+    client = TestClient(app)
 
     tracemalloc.start()
     with tempfile.TemporaryDirectory() as td:
@@ -71,6 +81,11 @@ def main() -> None:
                     n=10,
                 ),
                 "boundary_atlas_binary_search": _bench(lambda: build_opening_width_atlas(seed=42, out_dir=None), n=10),
+                "api_health_route": _bench(lambda: client.get("/health"), n=25),
+                "api_create_scene_route": _bench(
+                    lambda: client.post("/v1/scenes", json={"template": "battery_bay", "seed": 42, "target_margin_mm": 6.0}),
+                    n=10,
+                ),
             },
         }
         t0 = time.perf_counter()
@@ -91,10 +106,12 @@ def main() -> None:
             "tasks_per_sec_generate": round(m.accepted_tasks / gen_s, 2) if gen_s > 0 else 0.0,
             "verification_seconds": round(ver_s, 3),
             "tasks_per_sec_verify": round(v.checked_tasks / ver_s, 2) if ver_s > 0 else 0.0,
-            "peak_python_memory_mb": round(peak_bytes / (1024 * 1024), 2),
+            "peak_python_tracemalloc_mb": round(peak_bytes / (1024 * 1024), 2),
+            "peak_os_process_rss_mb": _process_rss_mb(),
+            "memory_note": "peak_python_tracemalloc_mb measures Python heap allocations only; peak_os_process_rss_mb measures full OS process RSS including native libraries (Shapely/GEOS, NumPy, Pillow).",
         }
 
-    out = Path("verification/performance-baseline.json")
+    out = Path("verification/performance-v1.0.0-rc.2.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(results, indent=2, sort_keys=True), encoding="utf-8")
     print(json.dumps(results, indent=2, sort_keys=True))

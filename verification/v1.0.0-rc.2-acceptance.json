@@ -1,0 +1,51 @@
+{
+  "actuglyph_version": "1.0.0-rc.2",
+  "release_classification": "RELEASE_CANDIDATE_2_COMPLETE_EXTERNAL_BLOCKERS",
+  "recorded_at_utc": "2026-12-02T07:45:00Z",
+  "tests": {
+    "pytest_total": 31,
+    "pytest_passed": 31,
+    "pytest_failed": 0,
+    "duration_seconds": 1.90
+  },
+  "datasets": {
+    "smoke": {"tasks": 48, "verified_certificates": 48, "status": "PASS"},
+    "pilot": {"tasks": 24, "verified_certificates": 24, "status": "PASS"},
+    "fixed_320": {
+      "tasks": 320,
+      "verified_certificates": 320,
+      "unique_core_physical_structures": 5,
+      "unique_full_structural_signatures": 30,
+      "signature_inflation_from_auxiliary_components": 25,
+      "unique_dependency_graphs": 2,
+      "unique_action_space_structures": 4,
+      "unique_parameter_geometries": 160,
+      "appearance_only_variations": 160,
+      "composed_multi_mechanism_tasks": 0,
+      "status": "PASS"
+    },
+    "advanced_suite": {
+      "suite_id": "actuglyph-advanced-suite-s1001",
+      "suite_sha256": "e164857ac579225f3fd07a0782d3841ba7b1e1751cadb0ea2b00fbcee1c68932",
+      "determinate_core_tasks": 16,
+      "composed_multi_mechanism_tasks": 4,
+      "boundary_atlas_sweep_tasks": 6,
+      "intervention_iq_optimal": "C",
+      "tolerance_twin_cases": 3,
+      "viewquest_initial_identical": true,
+      "fingerprint_dimensions_verified": 10,
+      "status": "PASS"
+    }
+  },
+  "verification_evidence": {
+    "clean_isolated_install": "verification/clean-isolated-install-v1.0.0-rc.2.json",
+    "performance_with_os_rss": "verification/performance-v1.0.0-rc.2.json",
+    "resume_script": "scripts/resume_acceptance.py",
+    "human_reviewer_guide": "docs/human-reviewer-guide.md"
+  },
+  "external_blockers": [
+    "No hosted multimodal provider credentials or local vision model server configured/running.",
+    "Docker Desktop daemon is not running (unix:///var/run/docker.sock unavailable).",
+    "0 blind human review submissions recorded yet (requires independent human reviewers; never fabricated)."
+  ]
+}

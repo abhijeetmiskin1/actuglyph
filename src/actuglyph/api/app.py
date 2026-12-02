@@ -85,6 +85,7 @@ class ViewQuestRequest(BaseModel):
 
 
 class HumanReviewSubmission(BaseModel):
+    reviewer_id: str = "reviewer-default"
     public_task_id: str
     reviewer_answer: str
     reviewer_confidence: str = "medium"
@@ -317,7 +318,8 @@ def run_viewquest_endpoint(req: ViewQuestRequest) -> Dict[str, Any]:
 
 
 @app.get("/v1/review/next")
-def get_next_blind_review_item() -> Dict[str, Any]:
+def get_next_blind_review_item(reviewer_id: str = "reviewer-default") -> Dict[str, Any]:
+    rid = _safe_id(reviewer_id)
     blind_path = DATA_ROOT / "human-audit" / "blind_review.jsonl"
     sub_path = DATA_ROOT / "human-audit" / "submitted_reviews.jsonl"
     if not blind_path.exists():
@@ -327,18 +329,20 @@ def get_next_blind_review_item() -> Dict[str, Any]:
     if sub_path.exists():
         for line in sub_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                reviewed.add(json.loads(line)["public_task_id"])
+                rec = json.loads(line)
+                if rec.get("reviewer_id", "reviewer-default") == rid:
+                    reviewed.add(rec["public_task_id"])
 
     items = [json.loads(l) for l in blind_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     for item in items:
         if item["public_task_id"] not in reviewed:
-            # Attach public image as base64 data URL if present in runs/smoke
             img_file = DATA_ROOT / "smoke" / item["image"]
             img_url = ""
             if img_file.exists():
                 img_url = "data:image/png;base64," + base64.b64encode(img_file.read_bytes()).decode("ascii")
             return {
                 "status": "ready",
+                "reviewer_id": rid,
                 "reviewed_count": len(reviewed),
                 "total_count": len(items),
                 "item": {
@@ -349,25 +353,99 @@ def get_next_blind_review_item() -> Dict[str, Any]:
                     "image_data_url": img_url,
                 },
             }
-    return {"status": "completed", "reviewed_count": len(reviewed), "total_count": len(items)}
+    return {"status": "completed", "reviewer_id": rid, "reviewed_count": len(reviewed), "total_count": len(items)}
 
 
 @app.post("/v1/review/submit")
 def submit_blind_review(sub: HumanReviewSubmission) -> Dict[str, Any]:
-    _safe_id(sub.public_task_id)
+    rid = _safe_id(sub.reviewer_id)
+    tid = _safe_id(sub.public_task_id)
+    if sub.reviewer_confidence not in ("low", "medium", "high"):
+        raise HTTPException(status_code=400, detail="reviewer_confidence must be low, medium, or high")
+    if not sub.reviewer_answer or len(sub.reviewer_answer.strip()) > 16:
+        raise HTTPException(status_code=400, detail="Invalid reviewer_answer")
+
     sub_path = DATA_ROOT / "human-audit" / "submitted_reviews.jsonl"
     sub_path.parent.mkdir(parents=True, exist_ok=True)
+    if sub_path.exists():
+        for line in sub_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            prev = json.loads(line)
+            if prev.get("reviewer_id", "reviewer-default") == rid and prev.get("public_task_id") == tid:
+                raise HTTPException(status_code=409, detail=f"Duplicate review for ({rid}, {tid})")
+
     record = {
-        "public_task_id": sub.public_task_id,
-        "reviewer_answer": sub.reviewer_answer,
+        "reviewer_id": rid,
+        "public_task_id": tid,
+        "reviewer_answer": sub.reviewer_answer.strip().upper(),
         "reviewer_confidence": sub.reviewer_confidence,
         "ambiguity_flag": sub.ambiguity_flag,
-        "optional_comment": sub.optional_comment,
+        "optional_comment": sub.optional_comment[:500],
         "submitted_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     with sub_path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record, sort_keys=True) + "\n")
     return {"status": "recorded", "record": record}
+
+
+@app.get("/v1/review/agreement")
+def get_review_agreement() -> Dict[str, Any]:
+    """Evaluator-only endpoint comparing locked blind human submissions against private certificates."""
+    sub_path = DATA_ROOT / "human-audit" / "submitted_reviews.jsonl"
+    priv_path = DATA_ROOT / "smoke" / "private" / "tasks.jsonl"
+    if not sub_path.exists():
+        return {"status": "no_submissions", "submitted_reviews": 0, "unique_reviewers": 0}
+
+    subs = [json.loads(l) for l in sub_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    if not subs:
+        return {"status": "no_submissions", "submitted_reviews": 0, "unique_reviewers": 0}
+
+    ref_map: Dict[str, str] = {}
+    if priv_path.exists():
+        for line in priv_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                ref_map[rec["task_id"]] = rec["reference_answer"]
+
+    matched = agreed = flagged = 0
+    by_task: Dict[str, list[str]] = {}
+    reviewers: set[str] = set()
+    for s in subs:
+        reviewers.add(s.get("reviewer_id", "reviewer-default"))
+        if s.get("ambiguity_flag"):
+            flagged += 1
+        tid = s["public_task_id"]
+        by_task.setdefault(tid, []).append(s["reviewer_answer"])
+        if tid in ref_map:
+            matched += 1
+            if s["reviewer_answer"] == ref_map[tid]:
+                agreed += 1
+
+    multi_tasks = [ans for ans in by_task.values() if len(ans) >= 2]
+    inter_agreed = sum(1 for ans in multi_tasks if len(set(ans)) == 1)
+
+    return {
+        "status": "evaluated",
+        "submitted_reviews": len(subs),
+        "unique_reviewers": len(reviewers),
+        "matched_against_certificates": matched,
+        "human_certificate_agreement": round(agreed / matched, 4) if matched else None,
+        "ambiguity_flag_rate": round(flagged / len(subs), 4),
+        "multi_reviewer_tasks": len(multi_tasks),
+        "inter_annotator_exact_agreement": round(inter_agreed / len(multi_tasks), 4) if multi_tasks else None,
+    }
+
+
+@app.get("/v1/datasets/{dataset_name}/diversity")
+def get_dataset_diversity(dataset_name: str) -> Dict[str, Any]:
+    from actuglyph.metrics import audit_structural_diversity
+
+    dname = _safe_id(dataset_name)
+    ds_dir = DATA_ROOT / dname
+    if not (ds_dir / "private" / "tasks.jsonl").exists():
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    return audit_structural_diversity(ds_dir)
 
 
 @app.post("/v1/datasets")

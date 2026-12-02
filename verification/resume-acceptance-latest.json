@@ -1,0 +1,50 @@
+{
+  "actuglyph_version": "1.0.0-rc.2",
+  "checked_at_utc": "2026-12-02T07:44:45Z",
+  "env_keys_loaded_from_local_file": 0,
+  "gates": {
+    "blind_human_audit": {
+      "detail": "Only 0 blind reviews submitted (need >= 20).",
+      "status": "no_submissions",
+      "submitted_reviews": 0,
+      "unique_reviewers": 0
+    },
+    "datasets_verified": {
+      "fixed_320_checked": 320,
+      "smoke_checked": 48,
+      "status": "PASS"
+    },
+    "docker_clean_build": {
+      "detail": "[Errno 2] No such file or directory: 'docker'",
+      "status": "BLOCKED"
+    },
+    "fixed_320_diversity_audit": {
+      "appearance_only_variations": 160,
+      "composed_multi_mechanism_tasks": 0,
+      "dataset_dir": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/runs/fixed-320",
+      "mechanism_counts": {
+        "dependency_planning": 80,
+        "rotational_clearance": 80,
+        "translational_feasibility": 160
+      },
+      "signature_inflation_from_auxiliary_components": 25,
+      "tasks_with_auxiliary_or_distractor_parts": 308,
+      "template_counts": {
+        "battery_bay": 80,
+        "motor_cradle": 80,
+        "service_assembly": 80,
+        "tool_station": 80
+      },
+      "total_tasks": 320,
+      "unique_action_space_structures": 4,
+      "unique_core_physical_structures": 5,
+      "unique_dependency_graphs": 2,
+      "unique_full_structural_signatures": 30,
+      "unique_parameter_geometries": 160
+    },
+    "real_model_evaluation": {
+      "detail": "No frontier API credentials or local vision model configured yet.",
+      "status": "BLOCKED"
+    }
+  }
+}

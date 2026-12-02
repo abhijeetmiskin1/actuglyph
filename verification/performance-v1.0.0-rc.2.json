@@ -1,0 +1,72 @@
+{
+  "actuglyph_version": "1.0.0-rc.2",
+  "benchmarks": {
+    "api_create_scene_route": {
+      "median_ms": 24.1961,
+      "ops_per_sec": 41.3,
+      "p95_ms": 29.1797,
+      "samples": 10
+    },
+    "api_health_route": {
+      "median_ms": 16.3293,
+      "ops_per_sec": 61.2,
+      "p95_ms": 18.2485,
+      "samples": 25
+    },
+    "boundary_atlas_binary_search": {
+      "median_ms": 27.7391,
+      "ops_per_sec": 36.1,
+      "p95_ms": 35.6425,
+      "samples": 10
+    },
+    "disassembly_planning": {
+      "median_ms": 2.6767,
+      "ops_per_sec": 373.6,
+      "p95_ms": 3.0139,
+      "samples": 25
+    },
+    "independent_rotation": {
+      "median_ms": 0.1345,
+      "ops_per_sec": 7432.7,
+      "p95_ms": 0.152,
+      "samples": 50
+    },
+    "independent_translation": {
+      "median_ms": 1.1217,
+      "ops_per_sec": 891.5,
+      "p95_ms": 1.2018,
+      "samples": 50
+    },
+    "primary_rotation": {
+      "median_ms": 3.5279,
+      "ops_per_sec": 283.5,
+      "p95_ms": 4.1621,
+      "samples": 25
+    },
+    "primary_translation": {
+      "median_ms": 0.2605,
+      "ops_per_sec": 3838.8,
+      "p95_ms": 0.3134,
+      "samples": 50
+    },
+    "render_and_vision_guard": {
+      "median_ms": 8.424,
+      "ops_per_sec": 118.7,
+      "p95_ms": 22.143,
+      "samples": 10
+    }
+  },
+  "dataset_throughput": {
+    "accepted_tasks": 48,
+    "generation_seconds": 1.355,
+    "memory_note": "peak_python_tracemalloc_mb measures Python heap allocations only; peak_os_process_rss_mb measures full OS process RSS including native libraries (Shapely/GEOS, NumPy, Pillow).",
+    "peak_os_process_rss_mb": 88.45,
+    "peak_python_tracemalloc_mb": 7.62,
+    "tasks_per_sec_generate": 35.43,
+    "tasks_per_sec_verify": 429.07,
+    "verification_seconds": 0.112
+  },
+  "machine": "arm64",
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python": "3.11.18"
+}

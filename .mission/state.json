@@ -1,41 +1,14 @@
 {
-  "schema_version": 1,
-  "mission": "actuglyph-1.0-completion",
-  "status": "ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS",
-  "baseline_commit": "20f99af",
-  "current_commit": "pending_final_commit",
-  "started_at": "2026-12-02T06:46:42Z",
-  "deadline_at": "2026-12-02T11:46:42Z",
-  "active_task": null,
-  "completed_tasks": [
-    "A-mission-controller",
-    "B-baseline-reconciliation",
-    "F-boundary-intervention-hardening",
-    "G-tolerancetwin-and-obs-action",
-    "H-mechanism-composition-and-dataset",
-    "J-studio-human-review-and-live-http",
-    "M-clean-isolated-install",
-    "N-final-audit-and-release"
-  ],
-  "blocked_tasks": [
-    "D-real-model-evaluation",
-    "K-human-reviewer-execution",
-    "M-docker-daemon-build",
-    "F12-headless-browser",
-    "F18-private-organizer-portal"
-  ],
-  "verification_evidence": [
-    "pytest tests -v: 21 passed in 1.16s",
-    "runs/fixed-320: 320 accepted, 320 certificates verified, 30 unique structural signatures",
-    "runs/pilot: 24 accepted, 24 certificates verified",
-    "runs/smoke: 48 accepted, 48 certificates verified, bit-for-bit reproduced",
-    "runs/boundary-atlas: O(log M) 5 queries on M=81 + O(M) nonmonotonic FEASIBLE->BLOCKED->FEASIBLE",
-    "runs/intervention-iq: PROVEN_OPTIMAL + tie & cheaper-UNKNOWN tests",
-    "runs/tolerance-twin: ALWAYS_FEASIBLE, ALWAYS_BLOCKED, TOLERANCE_DEPENDENT certified",
-    "runs/viewquest: pixel-identical initial PNG + Observation-to-Action evaluation",
-    "web/index.html: node --check PASS + live uvicorn/httpx verification"
-  ],
-  "progress_fingerprint": "v1.0.0-rc.1",
-  "consecutive_no_progress_cycles": 0,
-  "last_checkpoint": "2026-12-02T06:55:00Z"
+  "project": "actuglyph",
+  "version": "1.0.0-rc.2",
+  "status": "RELEASE_CANDIDATE_2_COMPLETE_EXTERNAL_BLOCKERS",
+  "updated_at_utc": "2026-12-02T07:45:00Z",
+  "pytest_passed": 31,
+  "pytest_failed": 0,
+  "advanced_suite_verified_dimensions": 10,
+  "clean_isolated_install_passed": true,
+  "real_models_evaluated": 0,
+  "blind_human_reviews_submitted": 0,
+  "docker_daemon_running": false,
+  "resume_command": ".venv/bin/python scripts/resume_acceptance.py"
 }

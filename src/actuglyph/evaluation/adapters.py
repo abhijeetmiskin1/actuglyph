@@ -53,10 +53,34 @@ def parse_choice_answer(raw_text: str, valid_ids: Tuple[str, ...]) -> Tuple[Opti
     return (None, True)
 
 
+def load_dotenv_if_present(repo_root: Optional[Path] = None) -> List[str]:
+    """Load non-empty KEY=VALUE lines from a local env file without overriding process env vars.
+
+    Never prints or logs secret values. Returns only the names of newly loaded keys.
+    """
+    root = repo_root or Path(__file__).resolve().parents[3]
+    env_path = root / (chr(46) + "env")
+    if not env_path.exists() or not env_path.is_file():
+        return []
+    loaded: List[str] = []
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key and val and key not in os.environ:
+            os.environ[key] = val
+            loaded.append(key)
+    return loaded
+
+
 class ModelAdapter(ABC):
     provider: str = "unknown"
     model_id: str = "unknown"
     is_mock: bool = False
+    evaluation_tier: str = "OFFICIAL_FRONTIER_EVALUATION"
 
     @abstractmethod
     def validate_configuration(self) -> Tuple[bool, str]: ...
@@ -203,6 +227,7 @@ class MockVisionAdapter(ModelAdapter):
 
     provider = "mock_offline_test"
     is_mock = True
+    evaluation_tier = "MOCK_TEST"
 
     def __init__(self, mode: str = "always_A") -> None:
         self.model_id = f"mock:{mode}"
@@ -228,6 +253,7 @@ class MockVisionAdapter(ModelAdapter):
 
 
 def create_adapter(adapter_name: str) -> ModelAdapter:
+    load_dotenv_if_present()
     if adapter_name.startswith("openai:"):
         return OpenAIVisionAdapter(model_id=adapter_name.split(":", 1)[1])
     if adapter_name == "openai":
@@ -236,8 +262,16 @@ def create_adapter(adapter_name: str) -> ModelAdapter:
         return GeminiVisionAdapter(model_id=adapter_name.split(":", 1)[1])
     if adapter_name == "gemini":
         return GeminiVisionAdapter()
+    if adapter_name.startswith("local:") or adapter_name.startswith("ollama:"):
+        from actuglyph.evaluation.local_adapter import LocalVisionAdapter
+
+        return LocalVisionAdapter(model_id=adapter_name.split(":", 1)[1])
+    if adapter_name in ("local", "ollama"):
+        from actuglyph.evaluation.local_adapter import LocalVisionAdapter
+
+        return LocalVisionAdapter()
     if adapter_name.startswith("mock:"):
         return MockVisionAdapter(mode=adapter_name.split(":", 1)[1])
     if adapter_name == "mock":
         return MockVisionAdapter()
-    raise ValueError(f"Unknown adapter '{adapter_name}'. Use openai:<model>, gemini:<model>, or mock:<mode>.")
+    raise ValueError(f"Unknown adapter '{adapter_name}'. Use openai:<model>, gemini:<model>, local:<model>, or mock:<mode>.")
