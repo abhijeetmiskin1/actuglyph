@@ -1,4 +1,4 @@
-"""ActuGlyph v0.3.0 FastAPI service and Research Studio backend."""
+"""ActuGlyph v1.0.0-rc.1 FastAPI service and Research Studio backend."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import os
 import subprocess
 import tempfile
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -32,16 +33,17 @@ from actuglyph.mutations import (
     build_intervention_iq_case,
     build_nonmonotonic_blocker_atlas,
     build_opening_width_atlas,
+    build_tolerance_twin_suite,
 )
 from actuglyph.render import render_proof_overlay_png, render_public_png
 from actuglyph.verifier import build_certificate, check_agreement, verify_action, verify_certificate
-from actuglyph.worlds import TEMPLATE_REGISTRY, list_templates
+from actuglyph.worlds import TEMPLATE_REGISTRY, build_viewquest_case, list_templates
 
 DATA_ROOT = Path(os.getenv("ACTUGLYPH_DATA_DIR", "runs")).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO_ROOT / "web"
 
-app = FastAPI(title="ActuGlyph v0.3.0 Certified Physical Intelligence Lab", version=__version__)
+app = FastAPI(title="ActuGlyph v1.0.0-rc.1 Certified Physical Intelligence Lab", version=__version__)
 
 _SCENES: Dict[str, Dict[str, Any]] = {}
 _JOBS: Dict[str, Dict[str, Any]] = {}
@@ -72,6 +74,22 @@ class BoundaryAtlasRequest(BaseModel):
 class InterventionIQRequest(BaseModel):
     seed: int = 42
     allow_tie: bool = False
+
+
+class ToleranceTwinRequest(BaseModel):
+    seed: int = 42
+
+
+class ViewQuestRequest(BaseModel):
+    seed: int = 701
+
+
+class HumanReviewSubmission(BaseModel):
+    public_task_id: str
+    reviewer_answer: str
+    reviewer_confidence: str = "medium"
+    ambiguity_flag: bool = False
+    optional_comment: str = ""
 
 
 class CurriculumRequest(BaseModel):
@@ -142,7 +160,7 @@ def studio_home() -> HTMLResponse:
     idx = WEB_DIR / "index.html"
     if idx.exists():
         return HTMLResponse(idx.read_text(encoding="utf-8"))
-    return HTMLResponse("<h1>ActuGlyph v0.3.0 API Running</h1><p>Open /docs for OpenAPI schema.</p>")
+    return HTMLResponse("<h1>ActuGlyph v1.0.0-rc.1 API Running</h1><p>Open /docs for OpenAPI schema.</p>")
 
 
 @app.get("/health")
@@ -275,6 +293,81 @@ def run_boundary_atlas_endpoint(req: BoundaryAtlasRequest) -> Dict[str, Any]:
 @app.post("/v1/intervention-iq")
 def run_intervention_iq_endpoint(req: InterventionIQRequest) -> Dict[str, Any]:
     return build_intervention_iq_case(seed=req.seed, out_dir=None, allow_tie=req.allow_tie)
+
+
+@app.post("/v1/tolerance-twin")
+def run_tolerance_twin_endpoint(req: ToleranceTwinRequest) -> Dict[str, Any]:
+    return build_tolerance_twin_suite(seed=req.seed, out_dir=None)
+
+
+@app.post("/v1/viewquest")
+def run_viewquest_endpoint(req: ViewQuestRequest) -> Dict[str, Any]:
+    with tempfile.TemporaryDirectory() as td:
+        b = build_viewquest_case(Path(td), seed=req.seed)
+        return {
+            "initial_image_identical": b.initial_image_identical,
+            "initial_sha256": b.initial_sha256,
+            "optimal_resolving_view": b.optimal_resolving_view,
+            "optimal_view_cost": b.optimal_view_cost,
+            "views": b.views,
+        }
+
+
+# --- Blind Human Review Endpoints (ZERO ground truth exposed!) ---
+
+
+@app.get("/v1/review/next")
+def get_next_blind_review_item() -> Dict[str, Any]:
+    blind_path = DATA_ROOT / "human-audit" / "blind_review.jsonl"
+    sub_path = DATA_ROOT / "human-audit" / "submitted_reviews.jsonl"
+    if not blind_path.exists():
+        return {"status": "empty", "message": "No blind_review.jsonl exported yet."}
+
+    reviewed: set[str] = set()
+    if sub_path.exists():
+        for line in sub_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                reviewed.add(json.loads(line)["public_task_id"])
+
+    items = [json.loads(l) for l in blind_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    for item in items:
+        if item["public_task_id"] not in reviewed:
+            # Attach public image as base64 data URL if present in runs/smoke
+            img_file = DATA_ROOT / "smoke" / item["image"]
+            img_url = ""
+            if img_file.exists():
+                img_url = "data:image/png;base64," + base64.b64encode(img_file.read_bytes()).decode("ascii")
+            return {
+                "status": "ready",
+                "reviewed_count": len(reviewed),
+                "total_count": len(items),
+                "item": {
+                    "public_task_id": item["public_task_id"],
+                    "question": item["question"],
+                    "answer_options": item["answer_options"],
+                    "mechanism": item["mechanism"],
+                    "image_data_url": img_url,
+                },
+            }
+    return {"status": "completed", "reviewed_count": len(reviewed), "total_count": len(items)}
+
+
+@app.post("/v1/review/submit")
+def submit_blind_review(sub: HumanReviewSubmission) -> Dict[str, Any]:
+    _safe_id(sub.public_task_id)
+    sub_path = DATA_ROOT / "human-audit" / "submitted_reviews.jsonl"
+    sub_path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "public_task_id": sub.public_task_id,
+        "reviewer_answer": sub.reviewer_answer,
+        "reviewer_confidence": sub.reviewer_confidence,
+        "ambiguity_flag": sub.ambiguity_flag,
+        "optional_comment": sub.optional_comment,
+        "submitted_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    with sub_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+    return {"status": "recorded", "record": record}
 
 
 @app.post("/v1/datasets")

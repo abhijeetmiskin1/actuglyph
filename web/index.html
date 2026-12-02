@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>ActuGlyph v0.3.0 — Certified Physical Intelligence Lab</title>
+  <title>ActuGlyph v1.0.0-rc.1 — Certified Physical Intelligence Lab</title>
   <style>
     :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --pass:#22c55e; --fail:#ef4444; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--text); }
     header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; border-bottom:1px solid var(--border); background:#020617; }
-    header h1 { margin:0; font-size:18px; letter-spacing:0.04em; color:var(--accent); }
+    header h1 { margin:0; font-size:17px; letter-spacing:0.04em; color:var(--accent); }
     header span { color:var(--muted); font-size:12px; }
     main { display:grid; grid-template-columns:320px 1fr; gap:18px; padding:18px 24px; max-width:1460px; margin:0 auto; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr !important; } }
     .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px; }
     h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; color:var(--accent); letter-spacing:0.06em; }
     label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
@@ -23,13 +24,13 @@
     .badge { display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; margin-right:6px; }
     .ok { background:rgba(34,197,94,0.18); color:var(--pass); border:1px solid var(--pass); }
     .bad { background:rgba(239,68,68,0.18); color:var(--fail); border:1px solid var(--fail); }
-    pre { background:#020617; padding:10px; border-radius:6px; overflow:auto; font-size:11px; max-height:240px; color:#cbd5e1; }
+    pre { background:#020617; padding:10px; border-radius:6px; overflow:auto; font-size:11px; max-height:220px; color:#cbd5e1; }
   </style>
 </head>
 <body>
   <header>
-    <h1>ACTUGLYPH v0.3.0 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
-    <span>See. Reason. Act. Prove. | BoundaryAtlas · InterventionIQ · CertiMotion</span>
+    <h1>ACTUGLYPH v1.0.0-rc.1 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
+    <span>See. Reason. Act. Prove. | BoundaryAtlas · InterventionIQ · ToleranceTwin · ViewQuest</span>
   </header>
   <main>
     <div>
@@ -53,9 +54,12 @@
       </section>
 
       <section class="card">
-        <h2>v0.3.0 Research Labs</h2>
-        <button onclick="runBoundaryAtlas()">Run BoundaryAtlas Sweep (O(log M))</button>
-        <button class="secondary" onclick="runInterventionIQ()">Run InterventionIQ Min-Cost Proof</button>
+        <h2>Research Capabilities</h2>
+        <button onclick="runBoundaryAtlas()">BoundaryAtlas Sweep (O(log M))</button>
+        <button class="secondary" onclick="runInterventionIQ()">InterventionIQ Min-Cost Proof</button>
+        <button class="secondary" onclick="runToleranceTwin()">ToleranceTwin Exact Intervals</button>
+        <button class="secondary" onclick="runViewQuest()">ViewQuest Active Observation</button>
+        <button class="secondary" onclick="loadBlindReview()">Load Blind Human Review Item</button>
       </section>
 
       <section class="card">
@@ -85,12 +89,22 @@
 
       <div class="grid2">
         <section class="card">
-          <h2>BoundaryAtlas Panel</h2>
-          <pre id="atlasJson">Click "Run BoundaryAtlas Sweep" to compute certified physical decision boundary and O(log M) query evidence.</pre>
+          <h2>BoundaryAtlas / ToleranceTwin / ViewQuest</h2>
+          <pre id="atlasJson">Run BoundaryAtlas, ToleranceTwin, or ViewQuest to inspect certified physical bounds.</pre>
         </section>
         <section class="card">
-          <h2>InterventionIQ Panel</h2>
-          <pre id="iqJson">Click "Run InterventionIQ Min-Cost Proof" to compute finite-domain minimum-cost physical intervention certificate.</pre>
+          <h2>InterventionIQ &amp; Blind Human Review</h2>
+          <div id="reviewControls" style="display:none;margin-bottom:10px;">
+            <p id="reviewPrompt" style="font-size:12px;color:#e2e8f0;"></p>
+            <select id="reviewAnswer"></select>
+            <select id="reviewConfidence">
+              <option value="high">Confidence: High</option>
+              <option value="medium" selected>Confidence: Medium</option>
+              <option value="low">Confidence: Low</option>
+            </select>
+            <button onclick="submitBlindReview()">Submit Blind Review</button>
+          </div>
+          <pre id="iqJson">Run InterventionIQ or click "Load Blind Human Review Item" (zero ground truth exposed).</pre>
         </section>
       </div>
     </div>
@@ -99,6 +113,7 @@
   <script>
     let currentSceneId = null;
     let currentTemplate = "battery_bay";
+    let currentReviewTaskId = null;
 
     async function loadHealth() {
       const r = await fetch("/health");
@@ -191,6 +206,55 @@
         body: JSON.stringify({seed, allow_tie: false})
       });
       document.getElementById("iqJson").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function runToleranceTwin() {
+      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
+      const r = await fetch("/v1/tolerance-twin", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({seed})
+      });
+      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function runViewQuest() {
+      const r = await fetch("/v1/viewquest", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({seed: 701})
+      });
+      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function loadBlindReview() {
+      const r = await fetch("/v1/review/next");
+      const data = await r.json();
+      if (data.status !== "ready") {
+        document.getElementById("iqJson").textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+      currentReviewTaskId = data.item.public_task_id;
+      document.getElementById("reviewControls").style.display = "block";
+      document.getElementById("reviewPrompt").textContent = `[${data.reviewed_count}/${data.total_count}] ${data.item.question}`;
+      if (data.item.image_data_url) document.getElementById("publicImg").src = data.item.image_data_url;
+      const sel = document.getElementById("reviewAnswer");
+      sel.innerHTML = data.item.answer_options.map(o => `<option value="${o.id}">${o.id}) ${o.text}</option>`).join("");
+      document.getElementById("iqJson").textContent = `Blind review loaded for ${currentReviewTaskId} (ground truth hidden).`;
+    }
+
+    async function submitBlindReview() {
+      if (!currentReviewTaskId) return;
+      const r = await fetch("/v1/review/submit", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          public_task_id: currentReviewTaskId,
+          reviewer_answer: document.getElementById("reviewAnswer").value,
+          reviewer_confidence: document.getElementById("reviewConfidence").value,
+          ambiguity_flag: false,
+          optional_comment: ""
+        })
+      });
+      document.getElementById("iqJson").textContent = JSON.stringify(await r.json(), null, 2);
+      await loadBlindReview();
     }
 
     loadHealth();

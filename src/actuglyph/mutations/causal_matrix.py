@@ -1,4 +1,4 @@
-"""CausalMatrix (TwinMatrix): 2x2 physical x appearance verified mutation family builder."""
+"""CausalMatrix (TwinMatrix): 2x2 physical x appearance verified mutation family builder with structural diversity."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from actuglyph.geometry import solve_action
 from actuglyph.mutations.operators import apply_mutation
 from actuglyph.planner import plan_disassembly
 from actuglyph.verifier import check_agreement, verify_action
+from actuglyph.worlds.compositional import enrich_structural_diversity
 from actuglyph.worlds.templates import (
     generate_battery_bay,
     generate_motor_cradle,
@@ -93,8 +94,10 @@ def build_factorial_family(
     seed: int,
     margin_magnitude_mm: float = 6.0,
 ) -> Tuple[Optional[List[SolvedWorldSpec]], str]:
+    variant_code = seed % 16
     if template == "battery_bay":
         w_a1, q_base = generate_battery_bay(seed, target_margin_mm=+abs(margin_magnitude_mm), palette_index=0)
+        w_a1 = enrich_structural_diversity(w_a1, variant_code)
         w_a2, changed_p, preserved_p = apply_mutation(
             w_a1,
             MutationOperator.RESIZE_OPENING,
@@ -103,6 +106,7 @@ def build_factorial_family(
         phys_op = MutationOperator.RESIZE_OPENING
     elif template == "motor_cradle":
         w_a1, q_base = generate_motor_cradle(seed, target_margin_mm=+abs(margin_magnitude_mm), palette_index=0)
+        w_a1 = enrich_structural_diversity(w_a1, variant_code)
         w_a2, changed_p, preserved_p = apply_mutation(
             w_a1,
             MutationOperator.RESIZE_OPENING,
@@ -111,6 +115,7 @@ def build_factorial_family(
         phys_op = MutationOperator.RESIZE_OPENING
     elif template == "tool_station":
         w_a1, q_base = generate_tool_station(seed, target_margin_mm=+abs(margin_magnitude_mm), palette_index=0)
+        w_a1 = enrich_structural_diversity(w_a1, variant_code)
         w_a2, changed_p, preserved_p = apply_mutation(
             w_a1,
             MutationOperator.CHANGE_TOOL_DIMENSIONS,
@@ -119,6 +124,7 @@ def build_factorial_family(
         phys_op = MutationOperator.CHANGE_TOOL_DIMENSIONS
     elif template == "service_assembly":
         w_a1, q_base = generate_service_assembly(seed, bracket_blocks=False, palette_index=0)
+        w_a1 = enrich_structural_diversity(w_a1, variant_code)
         w_a2, changed_p, preserved_p = apply_mutation(
             w_a1,
             MutationOperator.SHIFT_BLOCKER,

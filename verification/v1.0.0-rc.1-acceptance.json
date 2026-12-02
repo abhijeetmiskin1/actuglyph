@@ -1,0 +1,28 @@
+{
+  "release_version": "1.0.0-rc.1",
+  "mission_status": "ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS",
+  "environment": "macOS-26.3-arm64 (Python 3.11.18)",
+  "tests_passed": 21,
+  "tests_failed": 0,
+  "datasets": {
+    "smoke": {"tasks": 48, "families": 12, "certificates_verified": 48, "manifest_sha256": "05e55ccb0467efee9fb0d18d11ac80a698c642bf8f9bf146d1ca7b2e4580f092"},
+    "pilot": {"tasks": 24, "families": 6, "certificates_verified": 24, "manifest_sha256": "eafcc3ffaddffc6d3d1ddbf86e1721c1b167cab03332d4ec8e077e1fc6a1b545"},
+    "fixed_320": {"tasks": 320, "families": 80, "unique_structural_signatures": 30, "certificates_verified": 320, "manifest_sha256": "3971f1cce1ac0cccbcb25436f1cc255b26624dc82f550a415268d874fa939693"}
+  },
+  "advanced_capabilities": {
+    "boundary_atlas": "HOST_VERIFIED",
+    "intervention_iq": "HOST_VERIFIED",
+    "viewquest_and_obs_to_action": "HOST_VERIFIED",
+    "tolerance_twin": "HOST_VERIFIED",
+    "mechanism_composition": "HOST_VERIFIED",
+    "blind_human_review_ui": "HOST_VERIFIED",
+    "after_agent_hook_6_cases": "HOST_VERIFIED"
+  },
+  "external_blockers": [
+    "F16/F19/F20: Authorized multimodal model provider credentials not configured in host environment.",
+    "F17: Human reviewers required to complete blind review in Research Studio or runs/human-audit/blind_review.jsonl.",
+    "F13-docker: Host Docker daemon not running.",
+    "F18: Private Hack2skill portal schema unavailable without login.",
+    "F12-browser: Playwright not installed and Chrome app outside sandbox permissions."
+  ]
+}
