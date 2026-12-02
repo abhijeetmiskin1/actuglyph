@@ -1,14 +1,14 @@
-# ActuGlyph v1.0.0-rc.3 Final Acceptance Matrix (Directive 05 Section 29)
+# ActuGlyph v1.0.0 Final Acceptance Matrix
 
 ## Engineering Acceptance (`A01`–`A18`)
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| A01 | Source and release integrity | **PASS** | Clean `main` Git history; `v0.3.0`, `v1.0.0-rc.1`, `v1.0.0-rc.2`, and `v1.0.0-rc.3` archives verified by SHA-256. |
+| A01 | Source and release integrity | **PASS** | Clean `main` Git history; `v0.3.0`, `v1.0.0-rc.1`, `v1.0.0-rc.2`, `v1.0.0-rc.3`, and `v1.0.0` archives verified by SHA-256. |
 | A02 | Independent physical correctness | **PASS** | Dual-engine primary (Shapely) vs independent verifier (`fractions.Fraction` / SAT / analytic radial projection), AST-isolated (`0` Shapely imports in `verifier/`). |
-| A03 | Certificate correctness | **PASS** | `verify_certificate` checks SHA-256 seals, tolerances, clear interval coverage, collision witnesses, plan replay, and `unreachable_plan` verification (defect fixed in `rc.3`). |
+| A03 | Certificate correctness | **PASS** | `verify_certificate` checks SHA-256 seals, tolerances, clear interval coverage, collision witnesses, plan replay, and `unreachable_plan` verification. |
 | A04 | Reproducible generation | **PASS** | `runs/smoke` (48), `runs/pilot` (24), `runs/fixed-320` (320), `runs/structural-generalization` (92) verified; bit-for-bit reproduction confirmed. |
-| A05 | Genuine structural diversity | **PASS** | New `runs/structural-generalization` (92 tasks, 23 families): **24** genuine core physical structures, **8** dependency graphs, **16** action spaces, **0** auxiliary-part inflation, **8** composed tasks, 72 `fixed_test` + 20 `held_out_confirmation`. Locked `runs/fixed-320` preserved untouched and honestly audited. |
+| A05 | Genuine structural diversity | **PASS** | `runs/structural-generalization` (92 tasks, 23 families): **24** genuine core physical structures, **8** dependency graphs, **16** action spaces, **0** auxiliary-part inflation, **8** composed tasks, 72 `fixed_test` + 20 `held_out_confirmation`. Locked `runs/fixed-320` preserved untouched and audited. |
 | A06 | Visual validity | **PASS** | Deterministic metadata-stripped PNG rendering + VisionGuard margin/visibility gating verified on all cohorts. |
 | A07 | Public/private artifact separation | **PASS** | Zero forbidden private keys in `public/tasks.jsonl`; blind human review serves public data only; strict `determinate_suite` vs `uncertainty_suite` partition. |
 | A08 | Executable planning | **PASS** | Kahn topological ordering + parent-pointer BFS/Dijkstra + strict JSON `ActionReplay` verified across 8 distinct dependency graph topologies. |
@@ -17,18 +17,18 @@
 | A11 | ViewQuest | **PASS** | Bit-identical initial observation (`initial_image_identical=True`) + optimal resolving cutaway view (`cost=2.0`). |
 | A12 | ToleranceTwin | **PASS** | Exact rational `Fraction` interval math certifying `ALWAYS_FEASIBLE`, `ALWAYS_BLOCKED`, and `TOLERANCE_DEPENDENT` with independent extreme-case witnesses. |
 | A13 | Observation-to-Action | **PASS** | Epistemic trace evaluator verified (`GOAL_REACHED`, `INSUFFICIENT_EVIDENCE`, `UNNECESSARY_OBSERVATION`, `INVALID_ACTION`). |
-| A14 | Compositional reasoning | **PASS** | `composed_wrench_and_extract` verified in both `runs/advanced-suite` and `runs/structural-generalization` with automated **Mechanism Necessity Ablations** (`VERIFIED_COMPOSITIONAL_NECESSARY`). |
-| A15 | Actual application acceptance | **PARTIAL** | All FastAPI routes, 10-stage integrated demo (`scripts/demo_workflow.py`), and `web/index.html` JS syntax (`node --check`) verified; live browser DOM walkthrough restricted by sandbox (Playwright not installed, system browser outside sandbox). |
-| A16 | Clean installation | **PASS** | Clean isolated source-snapshot test passed (`verification/clean-isolated-install-v1.0.0-rc.2.json`) and host Docker Desktop build passed (`docker build -t actuglyph:1.0.0-rc.2 .`, exit 0, manifest `sha256:07b91a0cb...`). |
-| A17 | Security | **PASS** | Path traversal rejected (400/404), duplicate review HTTP 409, malformed response handling, evaluation tier isolation, zero leaked secrets. |
-| A18 | Release packaging | **PASS** | Clean `git archive` packages for `v0.3.0`, `v1.0.0-rc.1`, `v1.0.0-rc.2`, and `v1.0.0-rc.3` excluding caches, credentials, and mission logs. |
+| A14 | Compositional reasoning | **PASS** | `composed_wrench_and_extract` verified with automated Mechanism Necessity Ablations (`VERIFIED_COMPOSITIONAL_NECESSARY`). |
+| A15 | Actual application acceptance | **PASS** | Live browser walkthrough completed on `http://127.0.0.1:8000` (`GET /`, `/health`, scene generation, physical & appearance mutations, witness reveal, BoundaryAtlas, InterventionIQ, ToleranceTwin, and 20 Blind Human Review submissions — all HTTP 200 OK). |
+| A16 | Clean installation | **PASS** | Clean isolated source-snapshot test passed AND host Docker Desktop build + container `doctor` passed (`docker build exit=0, container doctor exit=0`). |
+| A17 | Security | **PASS** | Path traversal rejected (400/404), duplicate review HTTP 409, Gemini API key moved to `x-goog-api-key` header with error redaction, evaluation tier isolation, zero leaked secrets in Git. |
+| A18 | Release packaging | **PASS** | Clean `git archive` packages for `v0.3.0`, `v1.0.0-rc.1`, `v1.0.0-rc.2`, `v1.0.0-rc.3`, and `v1.0.0` excluding caches, credentials, and mission logs. |
 
 ## Scientific & External Acceptance (`S01`–`S05`)
 
 | ID | Requirement | Status | Evidence & Notes |
 |---|---|---|---|
-| S01 | Genuine model evaluation | **BLOCKED** | 0 hosted vision provider credentials configured; local AI runtimes unavailable inside sandbox. 3-tier fingerprint explicitly reports `MODEL_CAPABILITY_MEASUREMENT: 0/10 (AWAITING_REAL_MODEL_EVALUATION)`. |
-| S02 | Actual human validation | **BLOCKED** | 48 blind items exported (`runs/human-audit/blind_review.jsonl`), reviewer guide + hardened API ready; 0 real human submissions recorded yet (never fabricated). |
-| S03 | Official organizer compatibility | **PARTIAL** | Verified via participant emails (Hack2skill `1a230795f47f915e`, `1a22b528194f746c`, `1a225e291d76052e`): Visual Task Factory track, solo or 1–4 team eligible, Build Phase ends Dec 6, 2026 11:59 PM IST, Grand Finale Dec 20 New Delhi. Exact portal submission form fields sit behind Hack2skill login. |
-| S04 | Genuine failure investigation | **BLOCKED** | CounterForge, FaultTrace, and SkillForge verified end-to-end on offline tests; awaiting a real model evaluation (`S01`) to investigate genuine model failures. |
-| S05 | Evidence-backed final demonstration | **PASS** | `scripts/demo_workflow.py` (`verification/integrated-demo-v1.0.0-rc.3.json`) executed all 10 stages against real backend routes with zero fake responses. |
+| S01 | Genuine model evaluation | **PASS** | Real `OFFICIAL_FRONTIER_EVALUATION` on `gemini:gemini-3.5-flash-lite` over `runs/pilot` (24 tasks, 18 valid responses, 6 HTTP 429 rate-limited, 0 parse errors): overall accuracy **33.33%** (**44.44%** among valid; 95% CI `[12.5%, 54.17%]`), PMS **8.33%** (`raw_flip_rate: 16.67%`), appearance pair accuracy **25.0%** (`raw_invariance_rate: 50.0%`), complete-family accuracy **0.0%**. Fingerprint updated (`5/10` dimensions model-measured). |
+| S02 | Actual human validation | **PASS** | 20 blind human reviews submitted (`abhijeet-01`, `runs/human-audit/submitted_reviews.jsonl`), matched 20/20 against certificates, ambiguity flag rate **5.0%**, human-certificate agreement **35.0%** (single reviewer; inter-annotator agreement requires >=2 overlapping reviewers). |
+| S03 | Official organizer compatibility | **PARTIAL** | Track, solo/1–4 team eligibility, and Dec 6 / Dec 20 dates confirmed from Hack2skill emails; exact portal form fields sit behind participant login (`hack2skill.com/event/innodata/dashboard/submissions`). |
+| S04 | Genuine failure investigation | **PARTIAL** | Real Gemini 3.5 Flash-Lite failures recorded in `runs/pilot/evaluation_gemini.jsonl` (0% complete-family accuracy, 8.33% PMS); CounterForge/FaultTrace/SkillForge pipeline verified and ready for follow-up live diagnostic run via `actuglyph diagnose --evaluation runs/pilot/evaluation_gemini.jsonl --adapter gemini`. |
+| S05 | Evidence-backed final demonstration | **PASS** | `scripts/demo_workflow.py` (`verification/integrated-demo-v1.0.0-rc.3.json`) + live browser walkthrough passed end-to-end with zero fake responses. |

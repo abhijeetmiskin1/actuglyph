@@ -1,13 +1,17 @@
 {
   "actuglyph_version": "1.0.0-rc.3",
-  "checked_at_utc": "2026-12-02T08:04:14Z",
-  "env_keys_loaded_from_local_file": 0,
+  "checked_at_utc": "2026-12-02T13:02:35Z",
+  "env_keys_loaded_from_local_file": 2,
   "gates": {
     "blind_human_audit": {
-      "detail": "Only 0 blind reviews submitted (need >= 20).",
-      "status": "no_submissions",
-      "submitted_reviews": 0,
-      "unique_reviewers": 0
+      "ambiguity_flag_rate": 0.05,
+      "human_certificate_agreement": 0.35,
+      "inter_annotator_exact_agreement": null,
+      "matched_against_certificates": 20,
+      "multi_reviewer_tasks": 0,
+      "status": "evaluated",
+      "submitted_reviews": 20,
+      "unique_reviewers": 1
     },
     "datasets_verified": {
       "fixed_320_checked": 320,
@@ -16,8 +20,8 @@
       "structural_generalization_checked": 92
     },
     "docker_clean_build": {
-      "detail": "docker build exit=0",
-      "note": "Preserved from prior host Docker Desktop verification; docker.sock unavailable in current sandbox.",
+      "detail": "docker build exit=0, container doctor exit=0",
+      "image_tag": "actuglyph:1.0.0-rc.3",
       "status": "PASS"
     },
     "fixed_320_diversity_audit": {
@@ -45,8 +49,56 @@
       "unique_parameter_geometries": 160
     },
     "real_model_evaluation": {
-      "detail": "No frontier API credentials or local vision model configured yet.",
-      "status": "BLOCKED"
+      "adapter": "gemini:gemini-3.5-flash-lite",
+      "evaluation_tier": "OFFICIAL_FRONTIER_EVALUATION",
+      "metrics": {
+        "accuracy_among_valid": 0.4444,
+        "appearance_pair_accuracy": 0.25,
+        "appearance_pairs_n": 12,
+        "complete_families_n": 6,
+        "complete_family_accuracy": 0.0,
+        "contains_mock": false,
+        "dataset_id": "actuglyph-fixed_test-s2026-f6",
+        "family_bootstrap_ci_95": [
+          0.125,
+          0.5417
+        ],
+        "manifest_sha256": "eafcc3ffaddffc6d3d1ddbf86e1721c1b167cab03332d4ec8e077e1fc6a1b545",
+        "model_ids": [
+          "gemini-3.5-flash-lite"
+        ],
+        "overall_accuracy": 0.3333,
+        "parse_errors": 0,
+        "per_mechanism_accuracy": {
+          "dependency_planning": {
+            "accuracy": 0.75,
+            "correct": 3,
+            "n": 4
+          },
+          "rotational_clearance": {
+            "accuracy": 0.25,
+            "correct": 2,
+            "n": 8
+          },
+          "translational_feasibility": {
+            "accuracy": 0.25,
+            "correct": 3,
+            "n": 12
+          }
+        },
+        "physical_mutation_pair_accuracy": 0.0833,
+        "physical_mutation_pairs_n": 12,
+        "raw_flip_rate": 0.1667,
+        "raw_invariance_rate": 0.5,
+        "standard_n": 24,
+        "total_requests": 24,
+        "transport_errors": 6,
+        "valid_responses_n": 18,
+        "validation_acceptance_rate": 1.0,
+        "warning": ""
+      },
+      "records": 24,
+      "status": "PASS"
     },
     "structural_generalization_diversity_audit": {
       "appearance_only_variations": 44,
@@ -87,5 +139,5 @@
       "unique_parameter_geometries": 36
     }
   },
-  "git_revision": "876bab7"
+  "git_revision": "076f6d8"
 }

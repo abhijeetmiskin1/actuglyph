@@ -200,26 +200,39 @@ class GeminiVisionAdapter(ModelAdapter):
         parts: list[dict[str, Any]] = [{"text": prompt}]
         if payload.get("has_image"):
             parts.append({"inline_data": {"mime_type": "image/png", "data": payload["image_b64"]}})
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent?key={os.environ['GEMINI_API_KEY']}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent"
+        headers = {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}
         t0 = time.perf_counter()
-        try:
-            resp = httpx.post(
-                url,
-                json={"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.0, "maxOutputTokens": 64}},
-                timeout=timeout_s,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            raw = data["candidates"][0]["content"]["parts"][0]["text"]
-            parsed, p_err = parse_choice_answer(raw, tuple(o.id for o in task.options))
-            meta = data.get("usageMetadata", {})
-            return AdapterResponse(
-                raw, parsed, p_err, False, latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
-                input_tokens=int(meta.get("promptTokenCount", 0)), output_tokens=int(meta.get("candidatesTokenCount", 0)),
-                model_version=self.model_id,
-            )
-        except Exception as exc:
-            return AdapterResponse("", None, False, True, failure_reason=f"Transport error: {type(exc).__name__}: {exc}", latency_ms=round((time.perf_counter() - t0) * 1000.0, 2))
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            try:
+                resp = httpx.post(
+                    url,
+                    headers=headers,
+                    json={"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.0, "maxOutputTokens": 64}},
+                    timeout=timeout_s,
+                )
+                if resp.status_code == 429 and attempt < 2:
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                raw = data["candidates"][0]["content"]["parts"][0]["text"]
+                parsed, p_err = parse_choice_answer(raw, tuple(o.id for o in task.options))
+                meta = data.get("usageMetadata", {})
+                return AdapterResponse(
+                    raw, parsed, p_err, False, latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                    input_tokens=int(meta.get("promptTokenCount", 0)), output_tokens=int(meta.get("candidatesTokenCount", 0)),
+                    model_version=self.model_id,
+                )
+            except Exception as exc:
+                last_exc = exc
+                if attempt < 2 and "429" in str(exc):
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                break
+        safe_msg = re.sub(r"key=[^&\s'\"]+", "key=REDACTED", str(last_exc))
+        return AdapterResponse("", None, False, True, failure_reason=f"Transport error: {type(last_exc).__name__}: {safe_msg}", latency_ms=round((time.perf_counter() - t0) * 1000.0, 2))
 
 
 class MockVisionAdapter(ModelAdapter):

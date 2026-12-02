@@ -1,15 +1,14 @@
 {
   "project": "actuglyph",
-  "version": "1.0.0-rc.3",
-  "status": "ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS",
-  "updated_at_utc": "2026-12-02T08:06:00Z",
+  "version": "1.0.0",
+  "status": "COMPLETE_V1_RELEASE",
+  "updated_at_utc": "2026-12-02T13:05:00Z",
   "pytest_passed": 34,
   "pytest_failed": 0,
-  "structural_generalization_tasks": 92,
-  "genuine_core_physical_structures": 24,
-  "genuine_dependency_graphs": 8,
-  "docker_host_build_passed": true,
-  "real_models_evaluated": 0,
-  "blind_human_reviews_submitted": 0,
+  "real_models_evaluated": 1,
+  "real_model_id": "gemini:gemini-3.5-flash-lite",
+  "blind_human_reviews_submitted": 20,
+  "docker_host_build_and_doctor_passed": true,
+  "browser_walkthrough_passed": true,
   "resume_command": ".venv/bin/python scripts/resume_acceptance.py"
 }
