@@ -35,6 +35,9 @@ from actuglyph.worlds import build_viewquest_case
 
 
 def cmd_doctor(_args: argparse.Namespace) -> int:
+    from actuglyph.evaluation import load_dotenv_if_present
+
+    loaded = load_dotenv_if_present()
     deps = {}
     for mod in ("pydantic", "numpy", "shapely", "PIL", "fastapi", "uvicorn", "httpx"):
         try:
@@ -47,11 +50,13 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         "OPENAI_API_KEY": "configured" if os.getenv("OPENAI_API_KEY") else "not_configured",
         "GEMINI_API_KEY": "configured" if os.getenv("GEMINI_API_KEY") else "not_configured",
         "ANTHROPIC_API_KEY": "configured" if os.getenv("ANTHROPIC_API_KEY") else "not_configured",
-        "OLLAMA_VISION_MODEL": os.getenv("OLLAMA_VISION_MODEL") or "not_configured",
+        "LOCAL_VISION_MODEL": os.getenv("LOCAL_VISION_MODEL") or os.getenv("OLLAMA_VISION_MODEL") or "not_configured",
+        "LOCAL_VISION_BASE_URL": os.getenv("LOCAL_VISION_BASE_URL") or "default",
     }
     report = {
         "actuglyph_version": __version__,
         "python": sys.version.split()[0],
+        "env_keys_loaded": len(loaded),
         "dependencies": deps,
         "model_providers": providers,
         "offline_factory_ready": all(v != "MISSING" for v in deps.values()),

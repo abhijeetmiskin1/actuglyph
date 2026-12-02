@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>ActuGlyph v1.0.0-rc.1 — Certified Physical Intelligence Lab</title>
+  <title>ActuGlyph v1.0.0-rc.3 — Certified Physical Intelligence Lab</title>
   <style>
     :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --pass:#22c55e; --fail:#ef4444; }
     * { box-sizing:border-box; }
@@ -29,7 +29,7 @@
 </head>
 <body>
   <header>
-    <h1>ACTUGLYPH v1.0.0-rc.1 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
+    <h1>ACTUGLYPH v1.0.0-rc.3 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
     <span>See. Reason. Act. Prove. | BoundaryAtlas · InterventionIQ · ToleranceTwin · ViewQuest</span>
   </header>
   <main>
@@ -95,14 +95,23 @@
         <section class="card">
           <h2>InterventionIQ &amp; Blind Human Review</h2>
           <div id="reviewControls" style="display:none;margin-bottom:10px;">
-            <p id="reviewPrompt" style="font-size:12px;color:#e2e8f0;"></p>
+            <label for="reviewerId">Reviewer ID</label>
+            <input id="reviewerId" type="text" value="abhijeet-01"/>
+            <p id="reviewPrompt" style="font-size:12px;color:#e2e8f0;margin-top:8px;"></p>
+            <label for="reviewAnswer">Your Answer</label>
             <select id="reviewAnswer"></select>
+            <label for="reviewConfidence">Confidence</label>
             <select id="reviewConfidence">
               <option value="high">Confidence: High</option>
               <option value="medium" selected>Confidence: Medium</option>
               <option value="low">Confidence: Low</option>
             </select>
-            <button onclick="submitBlindReview()">Submit Blind Review</button>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+              <input id="reviewAmbiguity" type="checkbox" style="width:auto;"/> Flag diagram as visually ambiguous
+            </label>
+            <label for="reviewComment">Optional Comment</label>
+            <input id="reviewComment" type="text" placeholder="Optional note if ambiguous"/>
+            <button onclick="submitBlindReview()">Submit Blind Review &amp; Next</button>
           </div>
           <pre id="iqJson">Run InterventionIQ or click "Load Blind Human Review Item" (zero ground truth exposed).</pre>
         </section>
@@ -226,35 +235,46 @@
     }
 
     async function loadBlindReview() {
-      const r = await fetch("/v1/review/next");
+      const rid = encodeURIComponent((document.getElementById("reviewerId")?.value || "abhijeet-01").trim() || "abhijeet-01");
+      const r = await fetch(`/v1/review/next?reviewer_id=${rid}`);
       const data = await r.json();
       if (data.status !== "ready") {
+        document.getElementById("reviewControls").style.display = "none";
         document.getElementById("iqJson").textContent = JSON.stringify(data, null, 2);
         return;
       }
       currentReviewTaskId = data.item.public_task_id;
       document.getElementById("reviewControls").style.display = "block";
-      document.getElementById("reviewPrompt").textContent = `[${data.reviewed_count}/${data.total_count}] ${data.item.question}`;
+      document.getElementById("reviewPrompt").textContent = `[Reviewed ${data.reviewed_count} / ${data.total_count} | Target: >=20] (${data.item.mechanism}) ${data.item.question}`;
+      document.getElementById("questionText").textContent = `[BLIND REVIEW ${data.reviewed_count + 1}/${data.total_count}] ${data.item.question}`;
+      document.getElementById("proofImg").removeAttribute("src");
+      document.getElementById("proofJson").textContent = "Blind review active — evaluator proof hidden.";
       if (data.item.image_data_url) document.getElementById("publicImg").src = data.item.image_data_url;
       const sel = document.getElementById("reviewAnswer");
       sel.innerHTML = data.item.answer_options.map(o => `<option value="${o.id}">${o.id}) ${o.text}</option>`).join("");
-      document.getElementById("iqJson").textContent = `Blind review loaded for ${currentReviewTaskId} (ground truth hidden).`;
+      document.getElementById("reviewAmbiguity").checked = false;
+      document.getElementById("reviewComment").value = "";
+      const targetNote = data.reviewed_count >= 20 ? " (Target >=20 reached! You can stop anytime or continue.)" : "";
+      document.getElementById("iqJson").textContent = `Blind review loaded for ${currentReviewTaskId} as ${data.reviewer_id}${targetNote}`;
     }
 
     async function submitBlindReview() {
       if (!currentReviewTaskId) return;
+      const rid = (document.getElementById("reviewerId")?.value || "abhijeet-01").trim() || "abhijeet-01";
       const r = await fetch("/v1/review/submit", {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({
+          reviewer_id: rid,
           public_task_id: currentReviewTaskId,
           reviewer_answer: document.getElementById("reviewAnswer").value,
           reviewer_confidence: document.getElementById("reviewConfidence").value,
-          ambiguity_flag: false,
-          optional_comment: ""
+          ambiguity_flag: document.getElementById("reviewAmbiguity").checked,
+          optional_comment: document.getElementById("reviewComment").value.trim()
         })
       });
-      document.getElementById("iqJson").textContent = JSON.stringify(await r.json(), null, 2);
-      await loadBlindReview();
+      const resp = await r.json();
+      document.getElementById("iqJson").textContent = JSON.stringify(resp, null, 2);
+      if (r.ok) await loadBlindReview();
     }
 
     loadHealth();

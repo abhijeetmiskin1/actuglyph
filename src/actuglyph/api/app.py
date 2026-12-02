@@ -43,7 +43,7 @@ DATA_ROOT = Path(os.getenv("ACTUGLYPH_DATA_DIR", "runs")).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO_ROOT / "web"
 
-app = FastAPI(title="ActuGlyph v1.0.0-rc.1 Certified Physical Intelligence Lab", version=__version__)
+app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab", version=__version__)
 
 _SCENES: Dict[str, Dict[str, Any]] = {}
 _JOBS: Dict[str, Dict[str, Any]] = {}
@@ -166,6 +166,10 @@ def studio_home() -> HTMLResponse:
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
+    from actuglyph.evaluation import load_dotenv_if_present
+
+    load_dotenv_if_present()
+    has_local = bool(os.getenv("LOCAL_VISION_MODEL") or os.getenv("OLLAMA_VISION_MODEL"))
     return {
         "service": "actuglyph",
         "version": __version__,
@@ -174,8 +178,9 @@ def health() -> Dict[str, Any]:
         "providers": {
             "openai": bool(os.getenv("OPENAI_API_KEY")),
             "gemini": bool(os.getenv("GEMINI_API_KEY")),
+            "local_vision": has_local,
         },
-        "real_model_evaluation_configured": bool(os.getenv("OPENAI_API_KEY") or os.getenv("GEMINI_API_KEY")),
+        "real_model_evaluation_configured": bool(os.getenv("OPENAI_API_KEY") or os.getenv("GEMINI_API_KEY") or has_local),
     }
 
 
