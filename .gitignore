@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.hypothesis/
+
+# Local runs & secrets
+.env
+.env.local
+runs/*
+!runs/.gitkeep
+
+# Node / Web
+web/node_modules/
+web/dist/
+
+# OS / IDE
+.DS_Store
+*.swp
+*.sqlite3-journal
