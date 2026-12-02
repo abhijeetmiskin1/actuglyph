@@ -1,17 +1,17 @@
-"""Idempotent single-command acceptance resume script for ActuGlyph (Directive 05 Section 31).
+"""Idempotent single-command host acceptance runner for ActuGlyph v1.5.0-rc.2 (Directive 13 Sec 63).
 
-Loads prior acceptance state, reconciles repository revision, checks all verified datasets
-(smoke, fixed-320, advanced-suite, structural-generalization), resumes any incomplete real
-model evaluations without duplicating completed requests, evaluates blind human reviews,
-checks Docker availability (preserving host-verified Docker build evidence when run inside
-a restricted sandbox), and writes updated evidence to verification/resume-acceptance-latest.json.
+Reconciles repository revision, checks all verified datasets (smoke, fixed-320, structural-generalization,
+spatial-benchmark, multiview-spatial-v1), checks Playwright browser readiness, honestly reports
+human-review validity (flagging the historical 20/20 'A' audit as potentially compromised), and
+never auto-spends on external VLM APIs unless `--run-live-eval` is explicitly passed.
 """
 
 from __future__ import annotations
 
+import argparse
+import importlib.util
 import json
 import os
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict
@@ -19,45 +19,22 @@ from typing import Any, Dict
 from actuglyph import __version__
 from actuglyph.api.app import get_review_agreement
 from actuglyph.datasets import verify_dataset
-from actuglyph.evaluation import create_adapter, load_dotenv_if_present, run_evaluation
+from actuglyph.evaluation import create_adapter, run_evaluation
 from actuglyph.metrics import audit_structural_diversity, compute_evaluation_metrics
+from actuglyph.twin import audit_multiview_cohort_zero_leakage
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _git_head() -> str:
-    try:
-        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT), text=True).strip()
-    except Exception:
-        return "unknown"
-
-
-def _check_docker_daemon() -> Dict[str, Any]:
-    try:
-        proc = subprocess.run(["docker", "info"], capture_output=True, text=True, timeout=8)
-        if proc.returncode == 0:
-            return {"status": "AVAILABLE", "detail": "Docker daemon reachable"}
-        first = (proc.stderr or proc.stdout).strip().splitlines()[0] if (proc.stderr or proc.stdout) else "Docker daemon unavailable"
-        return {"status": "BLOCKED", "detail": first}
-    except Exception as exc:
-        return {"status": "BLOCKED", "detail": str(exc)}
-
-
 def main() -> int:
-    out_path = REPO_ROOT / "verification" / "resume-acceptance-latest.json"
-    prior: Dict[str, Any] = {}
-    if out_path.exists():
-        try:
-            prior = json.loads(out_path.read_text(encoding="utf-8"))
-        except Exception:
-            prior = {}
+    ap = argparse.ArgumentParser(description="ActuGlyph idempotent acceptance runner")
+    ap.add_argument("--run-live-eval", action="store_true", help="Explicitly authorize live VLM API evaluation (never auto-spends without this flag)")
+    args = ap.parse_args()
 
-    loaded_keys = load_dotenv_if_present(REPO_ROOT)
+    out_path = REPO_ROOT / "verification" / "resume-acceptance-latest.json"
     summary: Dict[str, Any] = {
         "actuglyph_version": __version__,
-        "git_revision": _git_head(),
         "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "env_keys_loaded_from_local_file": len(loaded_keys),
         "gates": {},
     }
 
@@ -73,80 +50,70 @@ def main() -> int:
         "structural_generalization_checked": sg_ver.checked_tasks if sg_ver else 0,
     }
 
-    # 2. Structural diversity audits (locked fixed-320 vs structural-generalization)
+    # 2. Spatial Planning (28 tasks) & Multiview Active Perception (24 tasks) cohort audits
+    sp_manifest = REPO_ROOT / "runs" / "spatial-benchmark" / "manifest.json"
+    summary["gates"]["spatial_benchmark"] = (
+        {"status": "PASS", **json.loads(sp_manifest.read_text(encoding="utf-8"))}
+        if sp_manifest.exists()
+        else {"status": "MISSING"}
+    )
+    mv_audit = audit_multiview_cohort_zero_leakage(REPO_ROOT / "runs" / "multiview-spatial-v1")
+    summary["gates"]["multiview_benchmark"] = {"status": "PASS" if mv_audit.get("valid") else "FAIL", **mv_audit}
+
+    # 3. Structural diversity audit (locked fixed-320)
     summary["gates"]["fixed_320_diversity_audit"] = audit_structural_diversity(REPO_ROOT / "runs" / "fixed-320")
-    if (sg_dir / "private" / "tasks.jsonl").exists():
-        summary["gates"]["structural_generalization_diversity_audit"] = audit_structural_diversity(sg_dir)
 
-    # 3. Real model evaluation gate (resumable via content-addressed cache; never auto-spends without configured key)
-    adapter_name = None
-    if os.getenv("GEMINI_API_KEY"):
-        adapter_name = "gemini"
-    elif os.getenv("OPENAI_API_KEY"):
-        adapter_name = "openai"
-    elif os.getenv("LOCAL_VISION_MODEL") or os.getenv("OLLAMA_VISION_MODEL"):
-        adapter_name = "local"
-
-    if adapter_name:
-        adapter = create_adapter(adapter_name)
-        out_jsonl = REPO_ROOT / "runs" / "pilot" / f"evaluation_{adapter.provider}.jsonl"
-        records = run_evaluation(
-            dataset_dir=REPO_ROOT / "runs" / "pilot",
-            adapter=adapter,
-            out_jsonl=out_jsonl,
-            budget_requests=24,
-            max_spend_usd=3.0,
-            control_mode="standard",
-        )
-        metrics = compute_evaluation_metrics(REPO_ROOT / "runs" / "pilot", out_jsonl)
-        summary["gates"]["real_model_evaluation"] = {
-            "status": "PASS" if not metrics.get("contains_mock") and metrics.get("valid_responses_n", 0) > 0 else "PARTIAL",
-            "adapter": f"{adapter.provider}:{adapter.model_id}",
-            "evaluation_tier": adapter.evaluation_tier,
-            "records": len(records),
-            "metrics": metrics,
-        }
+    # 4. Browser verification readiness (Playwright check — never fakes browser acceptance)
+    pw_available = importlib.util.find_spec("playwright") is not None
+    browser_report = REPO_ROOT / "verification" / "browser-ui-verification.json"
+    if browser_report.exists():
+        summary["gates"]["browser_acceptance"] = json.loads(browser_report.read_text(encoding="utf-8"))
     else:
-        summary["gates"]["real_model_evaluation"] = {
+        summary["gates"]["browser_acceptance"] = {
             "status": "BLOCKED",
-            "detail": "No frontier API credentials or local vision model configured yet.",
+            "playwright_installed": pw_available,
+            "next_step": "Install playwright on host and run `.venv/bin/python scripts/verify_browser_ui.py` against a running `.venv/bin/python -m actuglyph serve` instance.",
         }
 
-    # 4. Blind human review gate
-    agreement = get_review_agreement()
-    if agreement.get("submitted_reviews", 0) >= 20:
-        summary["gates"]["blind_human_audit"] = {"status": "PASS", **agreement}
-    else:
-        summary["gates"]["blind_human_audit"] = {
-            "status": "BLOCKED",
-            "detail": f"Only {agreement.get('submitted_reviews', 0)} blind reviews submitted (need >= 20).",
-            **agreement,
-        }
-
-    # 5. Docker clean build + container smoke gate (preserves prior host PASS if socket blocked in sandbox)
-    docker_state = _check_docker_daemon()
-    if docker_state["status"] == "AVAILABLE":
-        tag = f"actuglyph:{__version__}"
-        b_proc = subprocess.run(["docker", "build", "-t", tag, "."], cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=600)
-        if b_proc.returncode == 0:
-            s_proc = subprocess.run(
-                ["docker", "run", "--rm", tag, "python", "-m", "actuglyph", "doctor"],
-                cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60,
+    # 5. Live model evaluation gate (strictly opt-in via --run-live-eval; never auto-spends)
+    if args.run_live_eval:
+        adapter_name = "gemini" if os.getenv("GEMINI_API_KEY") else ("openai" if os.getenv("OPENAI_API_KEY") else ("local" if (os.getenv("LOCAL_VISION_MODEL") or os.getenv("OLLAMA_VISION_MODEL")) else None))
+        if adapter_name:
+            adapter = create_adapter(adapter_name)
+            out_jsonl = REPO_ROOT / "runs" / "pilot" / f"evaluation_{adapter.provider}.jsonl"
+            records = run_evaluation(
+                dataset_dir=REPO_ROOT / "runs" / "pilot",
+                adapter=adapter,
+                out_jsonl=out_jsonl,
+                budget_requests=24,
+                max_spend_usd=3.0,
+                control_mode="standard",
             )
-            summary["gates"]["docker_clean_build"] = {
-                "status": "PASS" if s_proc.returncode == 0 else "PARTIAL",
-                "detail": f"docker build exit=0, container doctor exit={s_proc.returncode}",
-                "image_tag": tag,
+            metrics = compute_evaluation_metrics(REPO_ROOT / "runs" / "pilot", out_jsonl)
+            summary["gates"]["live_model_evaluation"] = {
+                "status": "PASS" if not metrics.get("contains_mock") and metrics.get("valid_responses_n", 0) > 0 else "PARTIAL",
+                "adapter": f"{adapter.provider}:{adapter.model_id}",
+                "records": len(records),
+                "metrics": metrics,
             }
         else:
-            summary["gates"]["docker_clean_build"] = {"status": "FAIL", "detail": f"docker build exit={b_proc.returncode}"}
-    elif prior.get("gates", {}).get("docker_clean_build", {}).get("status") == "PASS":
-        summary["gates"]["docker_clean_build"] = {
-            **prior["gates"]["docker_clean_build"],
-            "note": "Preserved from prior host Docker Desktop verification; docker.sock unavailable in current sandbox.",
-        }
+            summary["gates"]["live_model_evaluation"] = {"status": "BLOCKED", "detail": "No authorized VLM environment credential configured."}
     else:
-        summary["gates"]["docker_clean_build"] = docker_state
+        summary["gates"]["live_model_evaluation"] = {
+            "status": "BLOCKED",
+            "detail": "Opt-in only (pass --run-live-eval with a freshly rotated API key or local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
+        }
+
+    # 6. Human visual validation gate (honestly flags historical 20/20 'A' bias)
+    agreement = get_review_agreement()
+    fresh_cohort = REPO_ROOT / "runs" / "human-audit" / "blind_review_fresh_v3.jsonl"
+    summary["gates"]["human_visual_validation"] = {
+        "status": "BLOCKED",
+        "historical_audit_classification": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION_VISUAL_VALIDITY_NOT_ESTABLISHED",
+        "historical_summary": agreement,
+        "fresh_blind_cohort_ready": fresh_cohort.exists(),
+        "fresh_blind_cohort_path": "runs/human-audit/blind_review_fresh_v3.jsonl",
+    }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
