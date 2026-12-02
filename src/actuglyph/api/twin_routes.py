@@ -1,17 +1,27 @@
-"""TwinLab 3D FastAPI routes: revision-safe editing, undo/redo, measurement, TwinCompare, glTF export, experiments, certified 3D."""
+"""TwinLab 3D & Spatial Intelligence FastAPI routes (Directives 09 & 10).
+
+Provides revision-safe editing, undo/redo, canonical measurement, TwinCompare 2.0,
+glTF 2.0 & GLB export, experiment studio persistence, restricted certified 3D translation,
+PathForge 3D spatial planning, Clearance Field C-space slices, and Motion Composer.
+
+Trust boundary: designed for trusted local evaluator workstation use; strictly enforces
+`public_blind` isolation on blind review/model payloads so private truth/witnesses/exports
+are blocked (HTTP 403) regardless of frontend state.
+"""
 
 from __future__ import annotations
 
 import base64
 import json
+import math
 import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from actuglyph import __version__
 from actuglyph.domain import MutationOperator, SolverDecision, to_jsonable
@@ -20,20 +30,30 @@ from actuglyph.mutations import apply_mutation
 from actuglyph.render import render_public_png
 from actuglyph.twin import (
     Cuboid3D,
+    MovingBodyExtents,
+    POLICY_PENETRATION_FORBIDDEN,
     build_motion_trace,
+    compute_clearance_slice,
+    export_twin_to_glb,
     export_twin_to_gltf,
     measure_canonical_components,
+    plan_certified_3d_path,
     solve_3d_cuboid_translation,
+    validate_action_sequence,
     verify_3d_cuboid_translation_cspace,
+    verify_path_certificate,
     world_to_twin_scene,
 )
 from actuglyph.verifier import check_agreement, verify_action
 from actuglyph.worlds import TEMPLATE_REGISTRY
 
-router = APIRouter(prefix="/v1/twin", tags=["TwinLab 3D"])
+router = APIRouter(prefix="/v1/twin", tags=["TwinLab 3D & Spatial Intelligence"])
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EXP_DIR = REPO_ROOT / "runs" / "experiments"
+
+MAX_SESSION_HISTORY = 100
+MAX_OBSTACLES = 128
 
 # Revision-managed session store: scene_id -> {history: [entry...], cursor: int}
 _TWIN_SESSIONS: Dict[str, Dict[str, Any]] = {}
@@ -49,7 +69,7 @@ class TwinCreateRequest(BaseModel):
 class TwinEditRequest(BaseModel):
     expected_revision: int
     operator: str
-    parameters: Dict[str, Any] = {}
+    parameters: Dict[str, Any] = Field(default_factory=dict)
 
 
 class TwinMeasureRequest(BaseModel):
@@ -70,6 +90,21 @@ class ExperimentSaveRequest(BaseModel):
     notes: str = ""
 
 
+class ExperimentRenameRequest(BaseModel):
+    name: str
+    notes: Optional[str] = None
+
+
+class CuboidPayload(BaseModel):
+    id: str
+    cx: float
+    cy: float
+    cz: float
+    wx: float
+    wy: float
+    wz: float
+
+
 class Certified3DRequest(BaseModel):
     target_cx: float = 0.0
     target_cy: float = 0.0
@@ -83,10 +118,74 @@ class Certified3DRequest(BaseModel):
     obs_wx: float = 30.0
     obs_wy: float = 20.0
     obs_wz: float = 20.0
+    obstacles: Optional[List[CuboidPayload]] = None
     dx: float = 0.0
     dy: float = 120.0
     dz: float = 0.0
     clearance_mm: float = 2.0
+    contact_policy: str = POLICY_PENETRATION_FORBIDDEN
+    rotation_deg: float = 0.0
+
+
+class PathForgeRequest(BaseModel):
+    moving_id: str = "payload_cuboid"
+    wx: float = 24.0
+    wy: float = 24.0
+    wz: float = 16.0
+    start: Tuple[float, float, float] = (0.0, 0.0, 10.0)
+    goal: Tuple[float, float, float] = (120.0, 0.0, 10.0)
+    obstacles: List[CuboidPayload] = Field(
+        default_factory=lambda: [
+            CuboidPayload(id="wall_center", cx=60.0, cy=0.0, cz=10.0, wx=24.0, wy=70.0, wz=30.0)
+        ]
+    )
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]] = (
+        (-40.0, 180.0),
+        (-100.0, 100.0),
+        (-20.0, 80.0),
+    )
+    step_mm: float = 20.0
+    clearance_mm: float = 2.0
+    contact_policy: str = POLICY_PENETRATION_FORBIDDEN
+    algorithm: str = "astar"
+    max_expansions: int = 3000
+    time_budget_s: float = 1.5
+    simplify: bool = True
+
+
+class PathVerifyRequest(BaseModel):
+    certificate: Dict[str, Any]
+    wx: float = 24.0
+    wy: float = 24.0
+    wz: float = 16.0
+    obstacles: List[CuboidPayload]
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]]
+
+
+class ClearanceFieldRequest(BaseModel):
+    moving_id: str = "payload_cuboid"
+    wx: float = 24.0
+    wy: float = 24.0
+    wz: float = 16.0
+    obstacles: List[CuboidPayload] = Field(
+        default_factory=lambda: [
+            CuboidPayload(id="wall_center", cx=60.0, cy=0.0, cz=10.0, wx=24.0, wy=70.0, wz=30.0)
+        ]
+    )
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]] = (
+        (-40.0, 180.0),
+        (-100.0, 100.0),
+        (-20.0, 80.0),
+    )
+    slice_axis: str = "z"
+    slice_value_mm: float = 10.0
+    resolution: int = 16
+    clearance_mm: float = 2.0
+    contact_policy: str = POLICY_PENETRATION_FORBIDDEN
+
+
+class MotionComposeRequest(BaseModel):
+    steps: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 def _safe_id(val: str) -> str:
@@ -95,7 +194,19 @@ def _safe_id(val: str) -> str:
     return val
 
 
-def _evaluate_entry(world, question, revision: int, viewer_role: str = "evaluator") -> Dict[str, Any]:
+def _require_evaluator(entry: Dict[str, Any], action: str) -> None:
+    if entry.get("viewer_role") != "evaluator":
+        raise HTTPException(status_code=403, detail=f"{action} is restricted to authorized evaluator scenes")
+
+
+def _evaluate_entry(
+    world,
+    question,
+    revision: int,
+    viewer_role: str = "evaluator",
+    parent_revision: Optional[int] = None,
+    applied_operation: str = "initial_generation",
+) -> Dict[str, Any]:
     aid = world.goal_action_id or world.allowed_actions[0].id
     p_res = solve_action(world, aid)
     i_res = verify_action(world, aid)
@@ -122,6 +233,9 @@ def _evaluate_entry(world, question, revision: int, viewer_role: str = "evaluato
         "world": world,
         "question": question,
         "revision": revision,
+        "parent_revision": parent_revision,
+        "applied_operation": applied_operation,
+        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "viewer_role": viewer_role,
         "agreed": agreed,
         "agree_msg": agree_msg,
@@ -136,6 +250,9 @@ def _serialize_session(session_id: str, sess: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "session_id": session_id,
         "scene_revision": cur["revision"],
+        "parent_revision": cur.get("parent_revision"),
+        "applied_operation": cur.get("applied_operation"),
+        "timestamp_utc": cur.get("timestamp_utc"),
         "can_undo": sess["cursor"] > 0,
         "can_redo": sess["cursor"] < len(sess["history"]) - 1,
         "history_length": len(sess["history"]),
@@ -151,6 +268,8 @@ def create_twin_scene(req: TwinCreateRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail=f"Unknown template '{req.template}'")
     if req.viewer_role not in ("evaluator", "public_blind"):
         raise HTTPException(status_code=400, detail="viewer_role must be evaluator or public_blind")
+    if req.target_margin_mm is not None and not math.isfinite(req.target_margin_mm):
+        raise HTTPException(status_code=400, detail="target_margin_mm must be finite")
     gen = TEMPLATE_REGISTRY[req.template]
     world, question = gen(req.seed) if req.template == "service_assembly" else gen(req.seed, target_margin_mm=req.target_margin_mm)
     entry = _evaluate_entry(world, question, revision=1, viewer_role=req.viewer_role)
@@ -166,26 +285,37 @@ def edit_twin_scene(session_id: str, req: TwinEditRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="Twin session not found")
     sess = _TWIN_SESSIONS[sid]
     cur = sess["history"][sess["cursor"]]
+    _require_evaluator(cur, "Physical scene editing")
     if req.expected_revision != cur["revision"]:
         raise HTTPException(
             status_code=409,
             detail=f"Stale revision: expected {req.expected_revision}, current is {cur['revision']}",
         )
+    # Reject non-finite numeric parameter values
+    for k, v in req.parameters.items():
+        if isinstance(v, (int, float)) and not math.isfinite(float(v)):
+            raise HTTPException(status_code=400, detail=f"Non-finite parameter '{k}'")
     try:
         op = MutationOperator(req.operator)
         mut_world, _, _ = apply_mutation(cur["world"], op, req.parameters)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid edit rejected (previous world preserved): {exc}")
 
-    new_entry = _evaluate_entry(mut_world, cur["question"], revision=cur["revision"] + 1, viewer_role=cur["viewer_role"])
+    new_entry = _evaluate_entry(
+        mut_world,
+        cur["question"],
+        revision=cur["revision"] + 1,
+        viewer_role=cur["viewer_role"],
+        parent_revision=cur["revision"],
+        applied_operation=f"{req.operator}:{json.dumps(req.parameters, sort_keys=True)}",
+    )
     if not new_entry["agreed"]:
         raise HTTPException(
             status_code=422,
             detail=f"Independent verifier rejected edit ({new_entry['agree_msg']}); previous verified world preserved.",
         )
 
-    # Truncate redo stack and push new verified revision
-    sess["history"] = sess["history"][: sess["cursor"] + 1] + [new_entry]
+    sess["history"] = (sess["history"][: sess["cursor"] + 1] + [new_entry])[-MAX_SESSION_HISTORY:]
     sess["cursor"] = len(sess["history"]) - 1
     return _serialize_session(sid, sess)
 
@@ -218,11 +348,25 @@ def measure_twin_scene(session_id: str, req: TwinMeasureRequest) -> Dict[str, An
     if sid not in _TWIN_SESSIONS:
         raise HTTPException(status_code=404, detail="Twin session not found")
     cur = _TWIN_SESSIONS[sid]["history"][_TWIN_SESSIONS[sid]["cursor"]]
+    _require_evaluator(cur, "Canonical measurement")
     try:
         m = measure_canonical_components(cur["world"], req.component_a, req.component_b)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return to_jsonable(m)
+
+
+@router.post("/scenes/{session_id}/compose")
+def compose_motion_route(session_id: str, req: MotionComposeRequest) -> Dict[str, Any]:
+    sid = _safe_id(session_id)
+    if sid not in _TWIN_SESSIONS:
+        raise HTTPException(status_code=404, detail="Twin session not found")
+    cur = _TWIN_SESSIONS[sid]["history"][_TWIN_SESSIONS[sid]["cursor"]]
+    _require_evaluator(cur, "Motion Composer")
+    try:
+        return validate_action_sequence(cur["world"], req.steps)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/compare")
@@ -235,16 +379,35 @@ def compare_twin_scenes(req: TwinCompareRequest) -> Dict[str, Any]:
     ea = _evaluate_entry(wa, qa, revision=1, viewer_role="evaluator")
     eb = _evaluate_entry(wb, qb, revision=1, viewer_role="evaluator")
 
-    # O(N + M) ID-based component correspondence diff
     map_a = {c.component_id: c for c in ea["twin"].components}
     map_b = {c.component_id: c for c in eb["twin"].components}
-    changed_ids: List[str] = []
-    unmatched_ids: List[str] = []
+    added_ids: List[str] = []
+    removed_ids: List[str] = []
+    moved_ids: List[str] = []
+    dimension_changed_ids: List[str] = []
+    appearance_only_ids: List[str] = []
+
     for cid in sorted(set(map_a) | set(map_b)):
-        if cid not in map_a or cid not in map_b:
-            unmatched_ids.append(cid)
-        elif map_a[cid].position_mm != map_b[cid].position_mm or map_a[cid].geometry_parameters != map_b[cid].geometry_parameters:
-            changed_ids.append(cid)
+        if cid not in map_a:
+            added_ids.append(cid)
+        elif cid not in map_b:
+            removed_ids.append(cid)
+        else:
+            ca, cb = map_a[cid], map_b[cid]
+            pos_diff = ca.position_mm != cb.position_mm or ca.orientation_deg != cb.orientation_deg
+            dim_diff = ca.geometry_parameters != cb.geometry_parameters or ca.height_interval_mm != cb.height_interval_mm
+            mat_diff = ca.material_hint != cb.material_hint
+            if pos_diff:
+                moved_ids.append(cid)
+            if dim_diff:
+                dimension_changed_ids.append(cid)
+            if mat_diff and not pos_diff and not dim_diff:
+                appearance_only_ids.append(cid)
+
+    changed_ids = sorted(set(moved_ids) | set(dimension_changed_ids))
+    unmatched_ids = sorted(set(added_ids) | set(removed_ids))
+    ver_a = ea["twin"].verification_summary
+    ver_b = eb["twin"].verification_summary
 
     return {
         "scene_a": to_jsonable(ea["twin"]),
@@ -253,6 +416,20 @@ def compare_twin_scenes(req: TwinCompareRequest) -> Dict[str, Any]:
         "trace_b": to_jsonable(eb["motion_trace"]) if eb["motion_trace"] else None,
         "changed_component_ids": changed_ids,
         "unmatched_component_ids": unmatched_ids,
+        "physical_differences": {
+            "added": added_ids,
+            "removed": removed_ids,
+            "moved": moved_ids,
+            "dimensions_changed": dimension_changed_ids,
+        },
+        "appearance_differences": {"material_only_changed": appearance_only_ids},
+        "verification_differences": {
+            "decision_a": ver_a.get("independent_decision"),
+            "decision_b": ver_b.get("independent_decision"),
+            "decision_flipped": ver_a.get("independent_decision") != ver_b.get("independent_decision"),
+            "reference_answer_a": ver_a.get("reference_answer"),
+            "reference_answer_b": ver_b.get("reference_answer"),
+        },
     }
 
 
@@ -268,6 +445,22 @@ def export_twin_gltf_route(session_id: str) -> Dict[str, Any]:
         raise HTTPException(status_code=403, detail=str(exc))
 
 
+@router.get("/scenes/{session_id}/export/glb")
+def export_twin_glb_route(session_id: str) -> Dict[str, Any]:
+    sid = _safe_id(session_id)
+    if sid not in _TWIN_SESSIONS:
+        raise HTTPException(status_code=404, detail="Twin session not found")
+    cur = _TWIN_SESSIONS[sid]["history"][_TWIN_SESSIONS[sid]["cursor"]]
+    try:
+        glb_bytes, sidecar = export_twin_to_glb(cur["twin"])
+        return {
+            "glb_base64": base64.b64encode(glb_bytes).decode("ascii"),
+            "sidecar_manifest": sidecar,
+        }
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+
 @router.post("/experiments")
 def save_experiment(req: ExperimentSaveRequest) -> Dict[str, Any]:
     sid = _safe_id(req.scene_id)
@@ -275,8 +468,10 @@ def save_experiment(req: ExperimentSaveRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="Twin session not found")
     sess = _TWIN_SESSIONS[sid]
     cur = sess["history"][sess["cursor"]]
+    _require_evaluator(cur, "Experiment saving")
     EXP_DIR.mkdir(parents=True, exist_ok=True)
     exp_id = f"exp-{uuid.uuid4().hex[:8]}"
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     record = {
         "experiment_id": exp_id,
         "name": req.name[:120],
@@ -284,12 +479,14 @@ def save_experiment(req: ExperimentSaveRequest) -> Dict[str, Any]:
         "actuglyph_version": __version__,
         "session_id": sid,
         "scene_revision": cur["revision"],
+        "revision_count": len(sess["history"]),
         "world_hash": cur["twin"].world_hash,
         "geometry_hash": cur["twin"].geometry_hash,
         "template": cur["twin"].template,
         "verification_status": cur["twin"].verification_status,
         "verification_summary": cur["twin"].verification_summary,
-        "created_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "created_at_utc": now,
+        "modified_at_utc": now,
     }
     (EXP_DIR / f"{exp_id}.json").write_text(json.dumps(record, indent=2, sort_keys=True), encoding="utf-8")
     return record
@@ -303,16 +500,117 @@ def list_experiments() -> Dict[str, Any]:
     return {"experiments": items}
 
 
+@router.patch("/experiments/{exp_id}")
+def rename_experiment(exp_id: str, req: ExperimentRenameRequest) -> Dict[str, Any]:
+    eid = _safe_id(exp_id)
+    path = EXP_DIR / f"{eid}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    rec["name"] = req.name[:120]
+    if req.notes is not None:
+        rec["notes"] = req.notes[:500]
+    rec["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    path.write_text(json.dumps(rec, indent=2, sort_keys=True), encoding="utf-8")
+    return rec
+
+
+@router.delete("/experiments/{exp_id}")
+def delete_experiment(exp_id: str, confirm: bool = Query(default=False)) -> Dict[str, Any]:
+    if not confirm:
+        raise HTTPException(status_code=400, detail="Destructive deletion requires confirm=true")
+    eid = _safe_id(exp_id)
+    path = EXP_DIR / f"{eid}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    path.unlink()
+    return {"deleted": eid}
+
+
 @router.post("/certified-3d-check")
 def run_certified_3d_check(req: Certified3DRequest) -> Dict[str, Any]:
     """ADV3D-01: Restricted certified 3D axis-aligned cuboid straight-line translation dual-engine check."""
-    tgt = Cuboid3D("target_3d", req.target_cx, req.target_cy, req.target_cz, req.target_wx, req.target_wy, req.target_wz)
-    obs = Cuboid3D("obstacle_3d", req.obs_cx, req.obs_cy, req.obs_cz, req.obs_wx, req.obs_wy, req.obs_wz)
-    p = solve_3d_cuboid_translation(tgt, [obs], req.dx, req.dy, req.dz, clearance_mm=req.clearance_mm)
-    i = verify_3d_cuboid_translation_cspace(tgt, [obs], req.dx, req.dy, req.dz, clearance_mm=req.clearance_mm)
+    try:
+        tgt = Cuboid3D("target_3d", req.target_cx, req.target_cy, req.target_cz, req.target_wx, req.target_wy, req.target_wz)
+        if req.obstacles is not None:
+            if len(req.obstacles) > MAX_OBSTACLES:
+                raise ValueError(f"Too many obstacles (max {MAX_OBSTACLES})")
+            obs_list = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        else:
+            obs_list = [Cuboid3D("obstacle_3d", req.obs_cx, req.obs_cy, req.obs_cz, req.obs_wx, req.obs_wy, req.obs_wz)]
+        p = solve_3d_cuboid_translation(
+            tgt, obs_list, req.dx, req.dy, req.dz,
+            clearance_mm=req.clearance_mm, contact_policy=req.contact_policy, rotation_deg=req.rotation_deg,
+        )
+        i = verify_3d_cuboid_translation_cspace(
+            tgt, obs_list, req.dx, req.dy, req.dz,
+            clearance_mm=req.clearance_mm, contact_policy=req.contact_policy, rotation_deg=req.rotation_deg,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return {
         "scope": "RESTRICTED_AXIS_ALIGNED_CUBOID_3D_TRANSLATION",
         "agreed": p["decision"] == i["decision"],
         "primary": p,
         "independent": i,
     }
+
+
+@router.post("/pathforge/plan")
+def run_pathforge_plan(req: PathForgeRequest) -> Dict[str, Any]:
+    if len(req.obstacles) > MAX_OBSTACLES:
+        raise HTTPException(status_code=400, detail=f"Too many obstacles (max {MAX_OBSTACLES})")
+    try:
+        ext = MovingBodyExtents.centered(req.wx, req.wy, req.wz)
+        obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        cert = plan_certified_3d_path(
+            moving_id=req.moving_id,
+            moving_extents=ext,
+            start=req.start,
+            goal=req.goal,
+            obstacles=obs,
+            workspace_bounds=req.workspace_bounds,
+            step_mm=req.step_mm,
+            clearance_mm=req.clearance_mm,
+            contact_policy=req.contact_policy,
+            algorithm=req.algorithm,
+            max_expansions=req.max_expansions,
+            time_budget_s=req.time_budget_s,
+            simplify=req.simplify,
+        )
+        audit = verify_path_certificate(cert, ext, obs, req.workspace_bounds) if cert["path_positions"] else {"verified": True, "errors": [], "checked_segments": 0}
+        return {"certificate": cert, "independent_audit": audit}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/pathforge/verify")
+def run_pathforge_verify(req: PathVerifyRequest) -> Dict[str, Any]:
+    try:
+        ext = MovingBodyExtents.centered(req.wx, req.wy, req.wz)
+        obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        return verify_path_certificate(req.certificate, ext, obs, req.workspace_bounds)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/clearance-field")
+def run_clearance_field(req: ClearanceFieldRequest) -> Dict[str, Any]:
+    if len(req.obstacles) > MAX_OBSTACLES:
+        raise HTTPException(status_code=400, detail=f"Too many obstacles (max {MAX_OBSTACLES})")
+    try:
+        ext = MovingBodyExtents.centered(req.wx, req.wy, req.wz)
+        obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        return compute_clearance_slice(
+            moving_id=req.moving_id,
+            moving_extents=ext,
+            obstacles=obs,
+            workspace_bounds=req.workspace_bounds,
+            slice_axis=req.slice_axis,
+            slice_value_mm=req.slice_value_mm,
+            resolution=req.resolution,
+            clearance_mm=req.clearance_mm,
+            contact_policy=req.contact_policy,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

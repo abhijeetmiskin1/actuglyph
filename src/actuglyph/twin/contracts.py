@@ -101,6 +101,7 @@ class TwinMotionTrace(BaseModel):
     action_type: str
     component_id: str
     decision: str
+    event_type: str = "UNKNOWN"
     blocked_at_t: Optional[float] = None
     obstacle_id: Optional[str] = None
     pivot_mm: Optional[Tuple[float, float, float]] = None
@@ -110,6 +111,7 @@ class TwinMotionTrace(BaseModel):
     dy_mm: float = 0.0
     signed_margin_mm: Optional[float] = None
     witness_note: str = ""
+    events: Tuple[Dict[str, Any], ...] = ()
     keyframes: Tuple[TwinMotionKeyframe, ...] = ()
 
 

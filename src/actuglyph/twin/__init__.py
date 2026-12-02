@@ -1,6 +1,22 @@
-"""ActuGlyph TwinLab 3D Digital Twin package exports."""
+"""ActuGlyph TwinLab 3D & Spatial Intelligence package."""
 
-from actuglyph.twin.certified_3d import Cuboid3D, solve_3d_cuboid_translation, verify_3d_cuboid_translation_cspace
+from actuglyph.twin.certified_3d import (
+    Cuboid3D,
+    EVENT_CLEAR_PREFIX_VERIFIED,
+    EVENT_COLLISION_INTERVAL,
+    EVENT_COLLISION_WITNESS,
+    EVENT_FIRST_CONTACT_CERTIFIED,
+    EVENT_INITIAL_STATE,
+    EVENT_MOTION_COMPLETE,
+    EVENT_UNKNOWN,
+    POLICY_PENETRATION_FORBIDDEN,
+    POLICY_TOUCHING_FORBIDDEN,
+    check_3d_cuboid_point_clear,
+    solve_3d_cuboid_translation,
+    validate_cuboid,
+    verify_3d_cuboid_translation_cspace,
+)
+from actuglyph.twin.clearance_field import compute_clearance_slice
 from actuglyph.twin.contracts import (
     GeometryCertificationClass,
     MeasurementClass,
@@ -13,8 +29,27 @@ from actuglyph.twin.contracts import (
     TwinMotionTrace,
     TwinScene,
 )
-from actuglyph.twin.export import export_twin_to_gltf
+from actuglyph.twin.export import (
+    export_twin_to_glb,
+    export_twin_to_gltf,
+    validate_glb_bytes,
+    validate_gltf_export,
+)
+from actuglyph.twin.motion_composer import validate_action_sequence
 from actuglyph.twin.motion_trace import build_motion_trace
+from actuglyph.twin.pathforge import (
+    MovingBodyExtents,
+    STATUS_NO_PATH_GRAPH,
+    STATUS_NO_PATH_VERIFIED_SUBGRAPH,
+    STATUS_OPTIMAL_IN_GRAPH,
+    STATUS_SEARCH_LIMIT,
+    STATUS_UNKNOWN,
+    STATUS_VERIFIED_FEASIBLE,
+    expand_obstacle_cspace,
+    plan_certified_3d_path,
+    simplify_path_certificate,
+    verify_path_certificate,
+)
 from actuglyph.twin.projection import (
     backend_to_viewer,
     measure_canonical_components,
@@ -24,8 +59,24 @@ from actuglyph.twin.projection import (
 
 __all__ = [
     "Cuboid3D",
+    "EVENT_CLEAR_PREFIX_VERIFIED",
+    "EVENT_COLLISION_INTERVAL",
+    "EVENT_COLLISION_WITNESS",
+    "EVENT_FIRST_CONTACT_CERTIFIED",
+    "EVENT_INITIAL_STATE",
+    "EVENT_MOTION_COMPLETE",
+    "EVENT_UNKNOWN",
     "GeometryCertificationClass",
     "MeasurementClass",
+    "MovingBodyExtents",
+    "POLICY_PENETRATION_FORBIDDEN",
+    "POLICY_TOUCHING_FORBIDDEN",
+    "STATUS_NO_PATH_GRAPH",
+    "STATUS_NO_PATH_VERIFIED_SUBGRAPH",
+    "STATUS_OPTIMAL_IN_GRAPH",
+    "STATUS_SEARCH_LIMIT",
+    "STATUS_UNKNOWN",
+    "STATUS_VERIFIED_FEASIBLE",
     "TwinAttachment",
     "TwinCameraPreset",
     "TwinComponent",
@@ -36,10 +87,21 @@ __all__ = [
     "TwinScene",
     "backend_to_viewer",
     "build_motion_trace",
+    "check_3d_cuboid_point_clear",
+    "compute_clearance_slice",
+    "expand_obstacle_cspace",
+    "export_twin_to_glb",
     "export_twin_to_gltf",
     "measure_canonical_components",
+    "plan_certified_3d_path",
+    "simplify_path_certificate",
     "solve_3d_cuboid_translation",
+    "validate_action_sequence",
+    "validate_cuboid",
+    "validate_glb_bytes",
+    "validate_gltf_export",
     "verify_3d_cuboid_translation_cspace",
+    "verify_path_certificate",
     "viewer_to_backend",
     "world_to_twin_scene",
 ]

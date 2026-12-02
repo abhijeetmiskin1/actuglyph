@@ -1,0 +1,9 @@
+{
+  "all_independently_verified": true,
+  "benchmark_id": "actuglyph-spatial-planning-v1",
+  "cohort_sha256": "dca09b2e75924b935d3b5491423e50eea6e8483c97abb540df099940422bc1b9",
+  "feasible_count": 22,
+  "no_path_count": 6,
+  "scope_note": "Strictly restricted fixed-orientation axis-aligned cuboid 3D translation on declared 6-connected finite graph with L_infinity_axis_aligned clearance. Separate from locked v1.0.0 benchmarks.",
+  "task_count": 28
+}

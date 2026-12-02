@@ -1,4 +1,4 @@
-/* ActuGlyph TwinLab 3D Workstation & TwinCompare UI Module */
+/* ActuGlyph Spatial Intelligence Workstation — Integrated TwinLab, PathForge, Clearance Field, Motion Composer & TwinCompare 2.0 */
 window.AGTwinLabUI = (() => {
   let activeViewer = null;
   let compareViewerA = null;
@@ -18,23 +18,27 @@ window.AGTwinLabUI = (() => {
     cleanup();
     let sess = null;
     let selectedId = null;
-    let viewMode = "3d"; // 3d | 2d | split
+    let viewMode = "3d";
     let measureA = null;
+    let activeTab = "constraints"; // constraints | pathforge | clearance | motion | experiments
+    let lastPathCert = null;
+    let motionSteps = [{ type: "execute_world_action", parameters: {} }];
 
     el.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">TwinLab 3D — Physical Digital Twin</h1>
-          <p class="page-subtitle">Interactive right-handed 3D workstation driven by canonical backend verification (illustrative extrusion clearly distinguished from certified planar/layered physics)</p>
+          <h1 class="page-title">Spatial Intelligence Workstation</h1>
+          <p class="page-subtitle">Interactive 3D Twin · Constraint Studio · PathForge Certified 3D Planner · Clearance Field · Motion Composer</p>
         </div>
         <div class="header-actions">
-          <select id="tlTpl" class="select" style="width:165px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
-          <input id="tlSeed" class="input mono" type="number" value="42" style="width:82px;"/>
-          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:74px;" title="Signed margin (mm)"/>
-          <button class="btn btn-primary" id="tlCreateBtn">Load 3D Twin</button>
+          <select id="tlTpl" class="select" style="width:155px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
+          <input id="tlSeed" class="input mono" type="number" value="42" style="width:76px;" aria-label="Seed"/>
+          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:68px;" title="Signed margin (mm)" aria-label="Signed margin"/>
+          <button class="btn btn-primary btn-sm" id="tlCreateBtn">Load Twin</button>
           <button class="btn btn-outline btn-sm" id="tlUndoBtn" disabled>Undo</button>
           <button class="btn btn-outline btn-sm" id="tlRedoBtn" disabled>Redo</button>
-          <button class="btn btn-secondary btn-sm" id="tlExportGltf" disabled>Export glTF</button>
+          <button class="btn btn-secondary btn-sm" id="tlExportGltf" disabled>glTF</button>
+          <button class="btn btn-secondary btn-sm" id="tlExportGlb" disabled>GLB</button>
           <button class="btn btn-outline btn-sm" id="tlSaveExp" disabled>Save Exp</button>
         </div>
       </div>
@@ -44,17 +48,22 @@ window.AGTwinLabUI = (() => {
           <div class="panel-head"><h2 class="panel-title">Component Explorer</h2><button class="btn btn-ghost btn-sm" id="tlShowAll">Show All</button></div>
           <div id="tlTree" style="display:grid;gap:6px;"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
-          <h2 class="panel-title">Visualization Controls</h2>
-          <label class="field-label">Exploded View (Explanatory Only): <span class="mono" id="tlExpVal">0%</span></label>
+          <h2 class="panel-title">Display &amp; Section</h2>
+          <select id="tlDisplayMode" class="select" style="width:100%;margin-bottom:8px;">
+            <option value="shaded">Shaded (Mechanical)</option>
+            <option value="solid">Solid</option>
+            <option value="technical_edges">Technical Edges</option>
+            <option value="wireframe">Wireframe</option>
+            <option value="xray">X-Ray</option>
+          </select>
+          <label class="field-label">Exploded View: <span class="mono" id="tlExpVal">0%</span></label>
           <input id="tlExplode" type="range" min="0" max="100" value="0" style="width:100%;"/>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px;">
-            <label><input id="tlXray" type="checkbox"/> X-Ray</label>
-            <label><input id="tlWire" type="checkbox"/> Wireframe</label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;">
             <label><input id="tlGrid" type="checkbox" checked/> Grid</label>
           </div>
-          <label class="field-label">Section Clipping Plane</label>
+          <label class="field-label">Section Clipping</label>
           <div style="display:flex;gap:6px;">
-            <select id="tlClipAxis" class="select" style="width:86px;"><option value="none">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
+            <select id="tlClipAxis" class="select" style="width:76px;"><option value="none">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
             <input id="tlClipVal" type="range" min="-260" max="320" value="320" style="flex:1;"/>
           </div>
         </section>
@@ -63,46 +72,51 @@ window.AGTwinLabUI = (() => {
           <div class="canvas-toolbar">
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" data-vmode="3d">3D</button>
-              <button class="btn btn-outline btn-sm" data-vmode="2d">2D Fallback</button>
+              <button class="btn btn-outline btn-sm" data-vmode="2d">2D</button>
               <button class="btn btn-outline btn-sm" data-vmode="split">Split</button>
               <button class="btn btn-ghost btn-sm" data-cam="isometric">Iso</button>
               <button class="btn btn-ghost btn-sm" data-cam="top">Top</button>
               <button class="btn btn-ghost btn-sm" data-cam="front">Front</button>
               <button class="btn btn-ghost btn-sm" data-cam="left">Left</button>
-              <button class="btn btn-ghost btn-sm" data-cam="right">Right</button>
+              <button class="btn btn-ghost btn-sm" id="tlFitSel">Fit Sel</button>
               <button class="btn btn-ghost btn-sm" id="tlProjBtn">Ortho/Persp</button>
+              <button class="btn btn-ghost btn-sm" id="tlBookmarkBtn">Save Cam</button>
             </div>
             <span class="mono muted" id="tlRevBadge" style="font-size:11px;">Rev —</span>
           </div>
           <div id="tlStageWrap">
             <div id="tl3dWrap" class="canvas-stage" style="background:var(--surface-secondary);">
-              <canvas id="tlCanvas" width="680" height="420" style="width:100%;height:auto;cursor:grab;"></canvas>
+              <canvas id="tlCanvas" width="680" height="420" style="width:100%;height:400px;cursor:grab;"></canvas>
             </div>
             <div id="tl2dWrap" class="canvas-stage" style="display:none;margin-top:8px;">
               <img id="tl2dImg" alt="Canonical 2D public fallback"/>
             </div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;">
-            <button class="btn btn-primary btn-sm" id="tlPlay">Play Proof</button>
+            <button class="btn btn-primary btn-sm" id="tlPlay">Play</button>
             <button class="btn btn-secondary btn-sm" id="tlPause">Pause</button>
             <button class="btn btn-outline btn-sm" id="tlResetPlay">Restart</button>
-            <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:120px;"/>
+            <select id="tlSpeed" class="select" style="width:74px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+            <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:110px;"/>
             <span class="mono muted" id="tlPlayLbl" style="font-size:11px;">t=0.00</span>
           </div>
         </section>
 
         <section class="panel">
-          <h2 class="panel-title">Property Inspector &amp; Editing</h2>
-          <div id="tlInspector" class="muted" style="font-size:12.5px;">Click any 3D component or tree item to inspect canonical geometry &amp; apply verified physical mutations.</div>
-          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
-          <h2 class="panel-title">Canonical Measurements</h2>
-          <div id="tlMeasureOut" class="muted" style="font-size:12px;">Select a component and click "Measure" or measure distance to a second component.</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-outline btn-sm" data-tab="constraints">Constraints</button>
+            <button class="btn btn-outline btn-sm" data-tab="pathforge">PathForge</button>
+            <button class="btn btn-outline btn-sm" data-tab="clearance">Clearance</button>
+            <button class="btn btn-outline btn-sm" data-tab="motion">Motion</button>
+            <button class="btn btn-outline btn-sm" data-tab="experiments">Exps</button>
+          </div>
+          <div id="tlTabBody"></div>
         </section>
       </div>`;
 
     const canvas = document.getElementById("tlCanvas");
     activeViewer = window.AGTwinViewer3D.createViewer(canvas, {
-      onSelect: cid => { selectedId = cid; renderTreeAndInspector(); },
+      onSelect: cid => { selectedId = cid; renderTreeAndRightPanel(); },
       onPlayTick: t => {
         document.getElementById("tlPlaySlider").value = Math.round(t * 100);
         document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`;
@@ -114,13 +128,160 @@ window.AGTwinLabUI = (() => {
       document.getElementById("tl2dWrap").style.display = viewMode === "3d" ? "none" : "flex";
     }
 
-    function renderTreeAndInspector() {
+    async function renderRightTab() {
+      const body = document.getElementById("tlTabBody");
+      if (!sess) return;
+      const twin = sess.twin_scene;
+
+      if (activeTab === "constraints") {
+        const comp = twin.components.find(c => c.component_id === selectedId) || twin.components[0];
+        if (!comp) return;
+        selectedId = comp.component_id;
+        body.innerHTML = `
+          <div style="margin-bottom:6px;"><strong>${esc(comp.label)}</strong> <span class="mono muted">(${esc(comp.component_id)})</span></div>
+          <div style="margin-bottom:6px;"><span class="sci-badge sci-info">${esc(comp.certification_class)}</span> <span class="sci-badge">${comp.movable ? "MOVABLE" : "FIXED"}</span></div>
+          <pre class="code-box" style="max-height:125px;">${esc(JSON.stringify({ type: comp.geometry_type, params: comp.geometry_parameters, pose: comp.backend_pose, z_mm: comp.height_interval_mm }, null, 2))}</pre>
+          <label class="field-label">Precision Delta (mm, grid-snapped)</label>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input id="tlDeltaMm" class="input mono" type="number" step="2" value="-12" style="width:90px;"/>
+            <button class="btn btn-primary btn-sm" id="tlEditFlip" style="flex:1;">Apply Verified Edit</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm" id="tlMeasureSingle" style="flex:1;">Measure</button>
+            <button class="btn btn-outline btn-sm" id="tlMeasurePair" style="flex:1;">${measureA ? `Gap to ${esc(measureA)}` : "Anchor A"}</button>
+          </div>
+          <div id="tlMeasureOut" class="muted" style="font-size:11.5px;margin-top:8px;"></div>`;
+
+        document.getElementById("tlEditFlip").onclick = async () => {
+          const delta = parseFloat(document.getElementById("tlDeltaMm").value) || -12;
+          let operator = "resize_opening", parameters = { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: delta };
+          if (twin.template === "motor_cradle") parameters = { left_id: "bottom_stop", right_id: "top_stop", axis: "y", delta_each_mm: delta };
+          if (twin.template === "tool_station") { operator = "change_tool_dimensions"; parameters = { component_id: "wrench", delta_length_mm: -delta }; }
+          if (twin.template === "service_assembly") { operator = "shift_blocker"; parameters = { component_id: "bracket_b1", dx_mm: delta * 4, dy_mm: 0 }; }
+          try {
+            sess = await api(`/v1/twin/scenes/${sess.session_id}/edit`, {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ expected_revision: sess.scene_revision, operator, parameters }),
+            });
+            activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
+            toast(`Committed Rev ${sess.scene_revision} (${sess.twin_scene.verification_summary.independent_decision})`);
+            renderTreeAndRightPanel();
+          } catch (e) { toast(`Edit rejected: ${e.message}`); }
+        };
+        document.getElementById("tlMeasureSingle").onclick = async () => {
+          const m = await api(`/v1/twin/scenes/${sess.session_id}/measure`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ component_a: comp.component_id }) });
+          document.getElementById("tlMeasureOut").innerHTML = `<pre class="code-box">${esc(JSON.stringify(m.dimensions_a, null, 2))}</pre>`;
+        };
+        document.getElementById("tlMeasurePair").onclick = async () => {
+          if (!measureA || measureA === comp.component_id) { measureA = comp.component_id; renderRightTab(); toast(`Anchor A: ${measureA}`); return; }
+          const m = await api(`/v1/twin/scenes/${sess.session_id}/measure`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ component_a: measureA, component_b: comp.component_id }) });
+          measureA = null;
+          document.getElementById("tlMeasureOut").innerHTML = `<pre class="code-box">${esc(JSON.stringify({ center_mm: m.center_distance_mm, planar_gap_mm: m.planar_edge_gap_mm, z_gap_mm: m.vertical_layer_gap_mm }, null, 2))}</pre>`;
+        };
+      } else if (activeTab === "pathforge") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">Certified 3D Axis-Aligned Cuboid Path Search (A* / Dijkstra + Independent Verification)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+            <label class="field-label">Step (mm)<input id="pfStep" class="input mono" type="number" value="20"/></label>
+            <label class="field-label">Clearance (mm)<input id="pfClr" class="input mono" type="number" value="2"/></label>
+            <label class="field-label">Algorithm<select id="pfAlgo" class="select"><option value="astar">A* (Manhattan)</option><option value="dijkstra">Dijkstra</option></select></label>
+            <label class="field-label" style="display:flex;align-items:end;gap:4px;"><input id="pfSimp" type="checkbox" checked/> Simplify</label>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" id="pfRunBtn" style="flex:1;">Find Verified Path</button>
+            <button class="btn btn-outline btn-sm" id="pfClearBtn">Clear</button>
+          </div>
+          <pre class="code-box" id="pfOut" style="max-height:210px;">${lastPathCert ? esc(JSON.stringify({ status: lastPathCert.optimality_classification, waypoints: lastPathCert.path_positions.length, cost_mm: lastPathCert.total_declared_cost_mm, expanded: lastPathCert.expanded_nodes }, null, 2)) : "Click Find Verified Path to run PathForge."}</pre>`;
+        document.getElementById("pfRunBtn").onclick = async () => {
+          const r = await api("/v1/twin/pathforge/plan", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              step_mm: parseFloat(document.getElementById("pfStep").value) || 20,
+              clearance_mm: parseFloat(document.getElementById("pfClr").value) || 2,
+              algorithm: document.getElementById("pfAlgo").value,
+              simplify: document.getElementById("pfSimp").checked,
+            }),
+          });
+          lastPathCert = r.certificate;
+          activeViewer.setPathOverlay(lastPathCert, true);
+          document.getElementById("pfOut").textContent = JSON.stringify({
+            status: r.certificate.optimality_classification,
+            independent_verified: r.independent_audit.verified,
+            waypoints: r.certificate.path_positions.length,
+            cost_mm: r.certificate.total_declared_cost_mm,
+            expanded_nodes: r.certificate.expanded_nodes,
+            elapsed_ms: r.certificate.elapsed_ms,
+          }, null, 2);
+          toast(`PathForge: ${r.certificate.optimality_classification}`);
+        };
+        document.getElementById("pfClearBtn").onclick = () => { lastPathCert = null; activeViewer.setPathOverlay(null); document.getElementById("pfOut").textContent = "Cleared."; };
+      } else if (activeTab === "clearance") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">2D Configuration-Space Feasibility Slice (Exact Obstacle Outlines + Bounded Samples)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+            <label class="field-label">Axis<select id="cfAxis" class="select"><option value="z">Z-slice</option><option value="y">Y-slice</option><option value="x">X-slice</option></select></label>
+            <label class="field-label">Slice (mm)<input id="cfVal" class="input mono" type="number" value="10"/></label>
+            <label class="field-label">Resolution<input id="cfRes" class="input mono" type="number" min="4" max="32" value="14"/></label>
+            <label class="field-label">Clearance<input id="cfClr" class="input mono" type="number" value="2"/></label>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" id="cfRunBtn" style="flex:1;">Compute Slice</button>
+            <button class="btn btn-outline btn-sm" id="cfClearBtn">Hide</button>
+          </div>
+          <pre class="code-box" id="cfOut" style="max-height:200px;">Click Compute Slice to project C-space onto the 3D viewer.</pre>`;
+        document.getElementById("cfRunBtn").onclick = async () => {
+          const s = await api("/v1/twin/clearance-field", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              slice_axis: document.getElementById("cfAxis").value,
+              slice_value_mm: parseFloat(document.getElementById("cfVal").value) || 0,
+              resolution: parseInt(document.getElementById("cfRes").value, 10) || 14,
+              clearance_mm: parseFloat(document.getElementById("cfClr").value) || 2,
+            }),
+          });
+          activeViewer.setClearanceSlice(s);
+          document.getElementById("cfOut").textContent = JSON.stringify({
+            axis: s.slice_axis, slice_mm: s.slice_value_mm, resolution: s.resolution,
+            feasible: s.feasible_samples, blocked: s.blocked_samples,
+            exact_forbidden_regions: s.forbidden_regions.length,
+          }, null, 2);
+          toast(`Clearance Field: ${s.feasible_samples}/${s.total_samples} feasible`);
+        };
+        document.getElementById("cfClearBtn").onclick = () => { activeViewer.setClearanceSlice(null); document.getElementById("cfOut").textContent = "Hidden."; };
+      } else if (activeTab === "motion") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">Sequential Action Composer &amp; Physical Event Inspector</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-outline btn-sm" id="mcAddGoal">+ Goal Action</button>
+            <button class="btn btn-primary btn-sm" id="mcValidateBtn" style="flex:1;">Validate Sequence</button>
+          </div>
+          <pre class="code-box" id="mcOut" style="max-height:220px;">${esc(JSON.stringify(motionSteps, null, 2))}</pre>`;
+        document.getElementById("mcAddGoal").onclick = () => { motionSteps.push({ type: "execute_world_action", parameters: {} }); renderRightTab(); };
+        document.getElementById("mcValidateBtn").onclick = async () => {
+          const res = await api(`/v1/twin/scenes/${sess.session_id}/compose`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ steps: motionSteps }),
+          });
+          document.getElementById("mcOut").textContent = JSON.stringify({ all_valid: res.all_valid, goal_reached: res.goal_reached, events: res.events }, null, 2);
+          toast(res.all_valid ? "Sequence verified!" : "Sequence halted on failure");
+        };
+      } else if (activeTab === "experiments") {
+        const data = await api("/v1/twin/experiments");
+        const exps = data.experiments || [];
+        body.innerHTML = exps.length
+          ? exps.slice(0, 8).map(x => `<div class="choice-card" style="padding:8px;margin-bottom:6px;font-size:12px;"><strong>${esc(x.name)}</strong><div class="mono muted">${esc(x.experiment_id)} · Rev ${x.scene_revision} · ${esc(x.verification_status)}</div></div>`).join("")
+          : `<div class="muted" style="font-size:12px;">No saved experiments yet. Click Save Exp in the toolbar.</div>`;
+      }
+    }
+
+    function renderTreeAndRightPanel() {
       if (!sess) return;
       const twin = sess.twin_scene;
       document.getElementById("tlRevBadge").textContent = `Rev ${sess.scene_revision} · ${twin.verification_status} (${twin.verification_summary.independent_decision || "—"})`;
       document.getElementById("tlUndoBtn").disabled = !sess.can_undo;
       document.getElementById("tlRedoBtn").disabled = !sess.can_redo;
       document.getElementById("tlExportGltf").disabled = false;
+      document.getElementById("tlExportGlb").disabled = false;
       document.getElementById("tlSaveExp").disabled = false;
       document.getElementById("tl2dImg").src = sess.fallback_2d_data_url;
 
@@ -130,53 +291,11 @@ window.AGTwinLabUI = (() => {
           <button class="choice-card ${selectedId === c.component_id ? "selected" : ""}" data-cid="${esc(c.component_id)}" style="flex:1;padding:6px 8px;font-size:12px;">
             <span><strong>${esc(c.label)}</strong> <span class="muted mono">(${esc(c.role)})</span></span>
           </button>
-          <button class="btn btn-ghost btn-sm" data-hide="${esc(c.component_id)}" title="Hide/Show (viewer only)">👁</button>
+          <button class="btn btn-ghost btn-sm" data-hide="${esc(c.component_id)}" aria-label="Toggle visibility">👁</button>
         </div>`).join("");
-      tree.querySelectorAll("[data-cid]").forEach(b => b.onclick = () => { selectedId = b.dataset.cid; activeViewer.select(selectedId); renderTreeAndInspector(); });
+      tree.querySelectorAll("[data-cid]").forEach(b => b.onclick = () => { selectedId = b.dataset.cid; activeViewer.select(selectedId); renderTreeAndRightPanel(); });
       tree.querySelectorAll("[data-hide]").forEach(b => b.onclick = () => { activeViewer.toggleHide(b.dataset.hide); });
-
-      const comp = twin.components.find(c => c.component_id === selectedId) || twin.components[0];
-      if (!comp) return;
-      selectedId = comp.component_id;
-      const ins = document.getElementById("tlInspector");
-      ins.innerHTML = `
-        <div style="margin-bottom:8px;"><strong>${esc(comp.label)}</strong> <span class="mono muted">(${esc(comp.component_id)})</span></div>
-        <div style="margin-bottom:8px;"><span class="sci-badge sci-info">${esc(comp.certification_class)}</span></div>
-        <pre class="code-box" style="max-height:130px;">${esc(JSON.stringify({ type: comp.geometry_type, params: comp.geometry_parameters, pose: comp.backend_pose, z_mm: comp.height_interval_mm }, null, 2))}</pre>
-        <div style="display:grid;gap:6px;margin-top:10px;">
-          <button class="btn btn-secondary btn-sm" id="tlEditFlip">Apply Physical Mutation (Shift/Resize)</button>
-          <button class="btn btn-outline btn-sm" id="tlMeasureSingle">Measure Canonical Dimensions</button>
-          <button class="btn btn-outline btn-sm" id="tlMeasurePair">${measureA ? `Measure Gap to ${esc(measureA)}` : "Set as Measure Anchor A"}</button>
-        </div>`;
-
-      document.getElementById("tlEditFlip").onclick = async () => {
-        let operator = "resize_opening", parameters = { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: -12 };
-        if (twin.template === "motor_cradle") parameters = { left_id: "bottom_stop", right_id: "top_stop", axis: "y", delta_each_mm: -12 };
-        if (twin.template === "tool_station") { operator = "change_tool_dimensions"; parameters = { component_id: "wrench", delta_length_mm: 14 }; }
-        if (twin.template === "service_assembly") { operator = "shift_blocker"; parameters = { component_id: "bracket_b1", dx_mm: -88, dy_mm: 0 }; }
-        try {
-          sess = await api(`/v1/twin/scenes/${sess.session_id}/edit`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ expected_revision: sess.scene_revision, operator, parameters }),
-          });
-          activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
-          toast(`Committed Rev ${sess.scene_revision} (${sess.twin_scene.verification_summary.independent_decision})`);
-          renderTreeAndInspector();
-        } catch (e) { toast(`Edit rejected: ${e.message}`); }
-      };
-
-      document.getElementById("tlMeasureSingle").onclick = async () => {
-        const m = await api(`/v1/twin/scenes/${sess.session_id}/measure`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ component_a: comp.component_id }) });
-        document.getElementById("tlMeasureOut").innerHTML = `<span class="sci-badge sci-feasible">${esc(m.measurement_class)}</span><pre class="code-box" style="margin-top:6px;">${esc(JSON.stringify(m.dimensions_a, null, 2))}</pre>`;
-      };
-
-      document.getElementById("tlMeasurePair").onclick = async () => {
-        if (!measureA || measureA === comp.component_id) { measureA = comp.component_id; renderTreeAndInspector(); toast(`Anchor A set to ${measureA}`); return; }
-        const m = await api(`/v1/twin/scenes/${sess.session_id}/measure`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ component_a: measureA, component_b: comp.component_id }) });
-        measureA = null;
-        document.getElementById("tlMeasureOut").innerHTML = `<span class="sci-badge sci-feasible">${esc(m.measurement_class)}</span><pre class="code-box" style="margin-top:6px;">${esc(JSON.stringify({ pair: [m.component_a, m.component_b], center_distance_mm: m.center_distance_mm, planar_edge_gap_mm: m.planar_edge_gap_mm, vertical_layer_gap_mm: m.vertical_layer_gap_mm }, null, 2))}</pre>`;
-        renderTreeAndInspector();
-      };
+      renderRightTab();
     }
 
     async function loadNewTwin() {
@@ -186,25 +305,27 @@ window.AGTwinLabUI = (() => {
       });
       selectedId = sess.twin_scene.components[0]?.component_id || null;
       activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
-      renderTreeAndInspector();
+      renderTreeAndRightPanel();
     }
 
     document.getElementById("tlCreateBtn").onclick = loadNewTwin;
-    document.getElementById("tlUndoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/undo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndInspector(); };
-    document.getElementById("tlRedoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/redo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndInspector(); };
+    document.getElementById("tlUndoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/undo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndRightPanel(); };
+    document.getElementById("tlRedoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/redo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndRightPanel(); };
     document.getElementById("tlShowAll").onclick = () => activeViewer.restoreVisibility();
+    document.getElementById("tlDisplayMode").onchange = e => activeViewer.setDisplayMode(e.target.value);
     document.getElementById("tlExplode").oninput = e => { document.getElementById("tlExpVal").textContent = `${e.target.value}%`; activeViewer.setExplode(parseInt(e.target.value, 10) / 100); };
-    document.getElementById("tlXray").onchange = e => activeViewer.setXRay(e.target.checked);
-    document.getElementById("tlWire").onchange = e => activeViewer.setWireframe(e.target.checked);
     document.getElementById("tlGrid").onchange = e => activeViewer.setGrid(e.target.checked);
     const applyClip = () => activeViewer.setClip(document.getElementById("tlClipAxis").value, document.getElementById("tlClipVal").value);
     document.getElementById("tlClipAxis").onchange = applyClip;
     document.getElementById("tlClipVal").oninput = applyClip;
     el.querySelectorAll("[data-vmode]").forEach(b => b.onclick = () => { viewMode = b.dataset.vmode; syncViewMode(); });
     el.querySelectorAll("[data-cam]").forEach(b => b.onclick = () => activeViewer.setCameraPreset(b.dataset.cam));
+    el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderRightTab(); });
+    document.getElementById("tlFitSel").onclick = () => activeViewer.fitSelected();
+    document.getElementById("tlBookmarkBtn").onclick = () => { activeViewer.saveBookmark("quick"); toast("Saved camera bookmark"); };
     let isOrtho = false;
     document.getElementById("tlProjBtn").onclick = () => { isOrtho = !isOrtho; activeViewer.setProjection(isOrtho ? "orthographic" : "perspective"); toast(`Projection: ${isOrtho ? "Orthographic" : "Perspective"}`); };
-    document.getElementById("tlPlay").onclick = () => activeViewer.play(1.0, false);
+    document.getElementById("tlPlay").onclick = () => activeViewer.play(parseFloat(document.getElementById("tlSpeed").value) || 1.0, false);
     document.getElementById("tlPause").onclick = () => activeViewer.pause();
     document.getElementById("tlResetPlay").onclick = () => { activeViewer.pause(); activeViewer.setPlayT(0); document.getElementById("tlPlaySlider").value = 0; document.getElementById("tlPlayLbl").textContent = "t=0.00"; };
     document.getElementById("tlPlaySlider").oninput = e => { activeViewer.pause(); const t = parseInt(e.target.value, 10) / 100; activeViewer.setPlayT(t); document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`; };
@@ -212,11 +333,19 @@ window.AGTwinLabUI = (() => {
       const exp = await api(`/v1/twin/scenes/${sess.session_id}/export/gltf`);
       const blob = new Blob([JSON.stringify(exp.gltf, null, 2)], { type: "model/gltf+json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${sess.twin_scene.scene_id}.gltf`; a.click();
-      toast(`Exported glTF 2.0 (${exp.gltf.nodes.length} nodes)`);
+      toast(`Exported glTF 2.0 (meters, valid=${exp.sidecar_manifest.structural_validation.valid})`);
+    };
+    document.getElementById("tlExportGlb").onclick = async () => {
+      const exp = await api(`/v1/twin/scenes/${sess.session_id}/export/glb`);
+      const bin = Uint8Array.from(atob(exp.glb_base64), c => c.charCodeAt(0));
+      const blob = new Blob([bin], { type: "model/gltf-binary" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${sess.twin_scene.scene_id}.glb`; a.click();
+      toast(`Exported GLB 2.0 (${exp.sidecar_manifest.glb_byte_length} bytes)`);
     };
     document.getElementById("tlSaveExp").onclick = async () => {
       const rec = await api("/v1/twin/experiments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `${sess.twin_scene.template} rev ${sess.scene_revision}`, scene_id: sess.session_id }) });
       toast(`Saved experiment ${rec.experiment_id}`);
+      if (activeTab === "experiments") renderRightTab();
     };
 
     await loadNewTwin();
@@ -224,45 +353,63 @@ window.AGTwinLabUI = (() => {
 
   async function renderTwinCompare(el, { api, toast }) {
     cleanup();
+    let syncEnabled = true;
+    let ghostEnabled = false;
+    let lastDiffData = null;
+
     el.innerHTML = `
       <div class="page-header">
-        <div><h1 class="page-title">TwinCompare — Synchronized 3D Comparison</h1><p class="page-subtitle">Side-by-side feasible vs blocked 3D twins with loop-free camera sync and O(N+M) changed-component highlighting</p></div>
+        <div><h1 class="page-title">TwinCompare 2.0 — Counterfactual 3D Comparison</h1><p class="page-subtitle">Synchronized dual 3D viewers with Ghost Overlay and separated Physical / Appearance / Verification diffs</p></div>
         <div class="header-actions">
-          <select id="tcTpl" class="select" style="width:160px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option></select>
-          <button class="btn btn-primary" id="tcRunBtn">Compare Twins</button>
-          <button class="btn btn-outline btn-sm" id="tcCert3dBtn">Test Certified 3D Cuboid (ADV3D-01)</button>
+          <select id="tcTpl" class="select" style="width:155px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option></select>
+          <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input id="tcSync" type="checkbox" checked/> Sync Cams</label>
+          <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input id="tcGhost" type="checkbox"/> Ghost Overlay</label>
+          <button class="btn btn-primary btn-sm" id="tcRunBtn">Compare</button>
+          <button class="btn btn-outline btn-sm" id="tcCert3dBtn">Certified 3D Check</button>
         </div>
       </div>
       <div class="grid-2">
-        <section class="panel"><div class="panel-head"><h2 class="panel-title">World A (Feasible +6 mm)</h2><span class="sci-badge sci-feasible" id="tcBadgeA">—</span></div><div class="canvas-stage"><canvas id="tcCanvasA" width="520" height="340" style="width:100%;height:auto;"></canvas></div></section>
-        <section class="panel"><div class="panel-head"><h2 class="panel-title">World B (Blocked -6 mm)</h2><span class="sci-badge sci-blocked" id="tcBadgeB">—</span></div><div class="canvas-stage"><canvas id="tcCanvasB" width="520" height="340" style="width:100%;height:auto;"></canvas></div></section>
+        <section class="panel"><div class="panel-head"><h2 class="panel-title">World A (Feasible +6 mm)</h2><span class="sci-badge sci-feasible" id="tcBadgeA">—</span></div><div class="canvas-stage"><canvas id="tcCanvasA" width="520" height="340" style="width:100%;height:320px;"></canvas></div></section>
+        <section class="panel"><div class="panel-head"><h2 class="panel-title">World B (Blocked -6 mm)</h2><span class="sci-badge sci-blocked" id="tcBadgeB">—</span></div><div class="canvas-stage"><canvas id="tcCanvasB" width="520" height="340" style="width:100%;height:320px;"></canvas></div></section>
       </div>
-      <section class="panel"><h2 class="panel-title">Component Diff &amp; Certified 3D Check</h2><pre class="code-box" id="tcDiff">Loading comparison…</pre></section>`;
+      <section class="panel"><h2 class="panel-title">Separated Physical, Appearance &amp; Verification Diff</h2><pre class="code-box" id="tcDiff">Loading comparison…</pre></section>`;
 
     let syncing = false;
     compareViewerA = window.AGTwinViewer3D.createViewer(document.getElementById("tcCanvasA"), {
-      onCameraChange: cam => { if (syncing) return; syncing = true; compareViewerB.syncCamera(cam); syncing = false; },
+      onCameraChange: cam => { if (!syncEnabled || syncing) return; syncing = true; compareViewerB.syncCamera(cam); syncing = false; },
     });
     compareViewerB = window.AGTwinViewer3D.createViewer(document.getElementById("tcCanvasB"), {
-      onCameraChange: cam => { if (syncing) return; syncing = true; compareViewerA.syncCamera(cam); syncing = false; },
+      onCameraChange: cam => { if (!syncEnabled || syncing) return; syncing = true; compareViewerA.syncCamera(cam); syncing = false; },
     });
+
+    document.getElementById("tcSync").onchange = e => { syncEnabled = e.target.checked; };
+    document.getElementById("tcGhost").onchange = e => {
+      ghostEnabled = e.target.checked;
+      if (lastDiffData) compareViewerA.setGhostScene(ghostEnabled ? lastDiffData.scene_b : null);
+    };
 
     async function runCompare() {
       const d = await api("/v1/twin/compare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: document.getElementById("tcTpl").value, seed: 42, margin_a_mm: 6.0, margin_b_mm: -6.0 }) });
+      lastDiffData = d;
       compareViewerA.loadScene(d.scene_a, d.trace_a);
       compareViewerB.loadScene(d.scene_b, d.trace_b);
       compareViewerA.setHighlights(d.changed_component_ids);
       compareViewerB.setHighlights(d.changed_component_ids);
+      compareViewerA.setGhostScene(ghostEnabled ? d.scene_b : null);
       document.getElementById("tcBadgeA").textContent = d.scene_a.verification_summary.independent_decision || "—";
       document.getElementById("tcBadgeB").textContent = d.scene_b.verification_summary.independent_decision || "—";
-      document.getElementById("tcDiff").textContent = JSON.stringify({ changed_component_ids: d.changed_component_ids, unmatched_component_ids: d.unmatched_component_ids }, null, 2);
+      document.getElementById("tcDiff").textContent = JSON.stringify({
+        physical_differences: d.physical_differences,
+        appearance_differences: d.appearance_differences,
+        verification_differences: d.verification_differences,
+      }, null, 2);
     }
 
     document.getElementById("tcRunBtn").onclick = runCompare;
     document.getElementById("tcCert3dBtn").onclick = async () => {
       const r = await api("/v1/twin/certified-3d-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       document.getElementById("tcDiff").textContent = JSON.stringify(r, null, 2);
-      toast(`Certified 3D check agreed=${r.agreed} (${r.primary.decision})`);
+      toast(`Certified 3D agreed=${r.agreed} (${r.primary.decision} · ${r.primary.event_type})`);
     };
     await runCompare();
   }
