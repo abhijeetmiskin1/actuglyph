@@ -178,7 +178,7 @@ def build_advanced_benchmark_suite(out_dir: Path, master_seed: int = 1001) -> Di
         },
         "minimum_cost_intervention": {
             "verified_items": len(iq_res.get("options", [])),
-            "status": "VERIFIED" if iq_res.get("certificate", {}).get("optimality_status") == "proven_optimal" else "PARTIAL",
+            "status": "VERIFIED" if str(iq_res.get("certificate", {}).get("optimality_status", "")).upper() == "PROVEN_OPTIMAL" else "PARTIAL",
         },
         "tolerance_uncertainty_abstention": {
             "verified_items": len(tt_res.get("cases", [])),

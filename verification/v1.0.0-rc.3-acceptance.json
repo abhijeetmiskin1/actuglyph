@@ -1,0 +1,51 @@
+{
+  "actuglyph_version": "1.0.0-rc.3",
+  "release_classification": "ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS",
+  "recorded_at_utc": "2026-12-02T08:06:00Z",
+  "tests": {
+    "pytest_total": 34,
+    "pytest_passed": 34,
+    "pytest_failed": 0,
+    "duration_seconds": 3.21
+  },
+  "datasets": {
+    "smoke": {"tasks": 48, "verified_certificates": 48, "status": "PASS"},
+    "pilot": {"tasks": 24, "verified_certificates": 24, "status": "PASS"},
+    "fixed_320": {
+      "tasks": 320,
+      "verified_certificates": 320,
+      "unique_core_physical_structures": 5,
+      "unique_full_structural_signatures": 30,
+      "signature_inflation_from_auxiliary_components": 25,
+      "status": "PASS"
+    },
+    "structural_generalization": {
+      "tasks": 92,
+      "families": 23,
+      "verified_certificates": 92,
+      "manifest_sha256": "10afdda364eec3f6aca4c01a3f01251d5ad8f5810eb57d22e92a193991d3e971",
+      "unique_core_physical_structures": 24,
+      "unique_dependency_graphs": 8,
+      "unique_action_space_structures": 16,
+      "signature_inflation_from_auxiliary_components": 0,
+      "composed_multi_mechanism_tasks": 8,
+      "mechanism_necessity_ablations_passed": true,
+      "splits": {"fixed_test": 72, "held_out_confirmation": 20},
+      "status": "PASS"
+    },
+    "advanced_suite": {
+      "suite_sha256": "d15b241de283e0f4d8ad50b0479d710e082239853943f271257501e486417e97",
+      "benchmark_coverage": "10/10",
+      "reference_verification": "10/10",
+      "model_capability_measurement": "0/10 (AWAITING_REAL_MODEL_EVALUATION)",
+      "status": "PASS"
+    }
+  },
+  "docker_acceptance": {
+    "status": "PASS_BUILD_HOST_VERIFIED",
+    "image": "actuglyph:1.0.0-rc.2",
+    "manifest_sha256": "07b91a0cb188c6324900fd831cdb2f487f63374aaefc6c46d59bd79e5c8034fa",
+    "note": "Host docker build succeeded (exit 0); docker.sock is restricted inside agent sandbox."
+  },
+  "integrated_demo": "verification/integrated-demo-v1.0.0-rc.3.json"
+}

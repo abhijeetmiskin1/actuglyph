@@ -12,6 +12,7 @@ from actuglyph import __version__
 from actuglyph.curriculum import generate_targeted_curriculum
 from actuglyph.datasets import (
     build_advanced_benchmark_suite,
+    build_structural_generalization_cohort,
     export_blind_human_audit,
     export_organizer_jsonl,
     generate_dataset,
@@ -238,6 +239,12 @@ def cmd_advanced_suite(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_structural_generalization(args: argparse.Namespace) -> int:
+    report = build_structural_generalization_cohort(Path(args.out), master_seed=args.seed)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_diversity_audit(args: argparse.Namespace) -> int:
     audit = audit_structural_diversity(Path(args.dataset))
     print(json.dumps(audit, indent=2, sort_keys=True))
@@ -278,6 +285,11 @@ def build_parser() -> argparse.ArgumentParser:
     pas.add_argument("--seed", type=int, default=1001)
     pas.add_argument("--out", type=str, default="runs/advanced-suite")
     pas.set_defaults(func=cmd_advanced_suite)
+
+    psg = sub.add_parser("structural-generalization", help="Build the 18-structure Structural Generalization Cohort")
+    psg.add_argument("--seed", type=int, default=3001)
+    psg.add_argument("--out", type=str, default="runs/structural-generalization")
+    psg.set_defaults(func=cmd_structural_generalization)
 
     pda = sub.add_parser("diversity-audit", help="Audit structural, dependency, action, parameter, and appearance diversity")
     pda.add_argument("--dataset", type=str, required=True)

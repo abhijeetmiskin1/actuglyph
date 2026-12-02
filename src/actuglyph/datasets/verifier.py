@@ -80,14 +80,16 @@ def verify_dataset(dataset_dir: Path) -> DatasetVerificationReport:
             pub = pub_records[rec.task_id]
             if rec.world is not None and rec.certificate is not None:
                 prefix = rec.world.world_id.split("-")[2] if len(rec.world.world_id.split("-")) >= 3 else "bb"
-                req_ids = {
+                default_req_ids = {
                     "battery_bay": ("target", "left_wall", "right_wall"),
                     "motor_cradle": ("motor", "top_stop", "bottom_stop"),
                     "tool_station": ("wrench", "post_1"),
                     "service_assembly": ("module_m1", "bracket_b1"),
                 }.get(rec.world.template, ())
+                qid = str(rec.provenance.get("question_id") or f"ag-q-{prefix}-{rec.world.seed}")
+                req_ids = tuple(rec.provenance.get("required_evidence_ids") or default_req_ids)
                 q_for_check = QuestionContract(
-                    question_id=f"ag-q-{prefix}-{rec.world.seed}",
+                    question_id=qid,
                     mechanism=pub.mechanism,
                     prompt_text=pub.question,
                     answer_type=pub.answer_type,

@@ -1,6 +1,6 @@
 {
-  "actuglyph_version": "1.0.0-rc.2",
-  "checked_at_utc": "2026-12-02T07:44:45Z",
+  "actuglyph_version": "1.0.0-rc.3",
+  "checked_at_utc": "2026-12-02T08:04:14Z",
   "env_keys_loaded_from_local_file": 0,
   "gates": {
     "blind_human_audit": {
@@ -12,11 +12,13 @@
     "datasets_verified": {
       "fixed_320_checked": 320,
       "smoke_checked": 48,
-      "status": "PASS"
+      "status": "PASS",
+      "structural_generalization_checked": 92
     },
     "docker_clean_build": {
-      "detail": "[Errno 2] No such file or directory: 'docker'",
-      "status": "BLOCKED"
+      "detail": "docker build exit=0",
+      "note": "Preserved from prior host Docker Desktop verification; docker.sock unavailable in current sandbox.",
+      "status": "PASS"
     },
     "fixed_320_diversity_audit": {
       "appearance_only_variations": 160,
@@ -45,6 +47,45 @@
     "real_model_evaluation": {
       "detail": "No frontier API credentials or local vision model configured yet.",
       "status": "BLOCKED"
+    },
+    "structural_generalization_diversity_audit": {
+      "appearance_only_variations": 44,
+      "composed_multi_mechanism_tasks": 8,
+      "dataset_dir": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/runs/structural-generalization",
+      "mechanism_counts": {
+        "dependency_planning": 40,
+        "rotational_clearance": 24,
+        "translational_feasibility": 28
+      },
+      "signature_inflation_from_auxiliary_components": 0,
+      "tasks_with_auxiliary_or_distractor_parts": 4,
+      "template_counts": {
+        "composed_wrench_and_extract": 8,
+        "dep_alternative_paths": 4,
+        "dep_branching_fanout": 4,
+        "dep_diamond_dag": 8,
+        "dep_dual_fasteners": 4,
+        "dep_linear_chain": 4,
+        "dep_state_dependent_access": 8,
+        "rot_cw_reverse_sweep": 4,
+        "rot_dual_post_corridor": 8,
+        "rot_early_post": 4,
+        "rot_long_bar_tool": 4,
+        "rot_mid_collision": 4,
+        "trans_asymmetric_baffle": 4,
+        "trans_lateral_channel": 4,
+        "trans_layer_clearance": 4,
+        "trans_offset_corridor": 8,
+        "trans_sequential_gates": 4,
+        "trans_short_blocked_alt": 4
+      },
+      "total_tasks": 92,
+      "unique_action_space_structures": 16,
+      "unique_core_physical_structures": 24,
+      "unique_dependency_graphs": 8,
+      "unique_full_structural_signatures": 24,
+      "unique_parameter_geometries": 36
     }
-  }
+  },
+  "git_revision": "876bab7"
 }

@@ -1,4 +1,10 @@
-"""Physical Intelligence Fingerprint (upgraded FrontierMap) across 10 physical reasoning dimensions."""
+"""Physical Intelligence Fingerprint (upgraded FrontierMap) with explicit 3-tier reporting separation.
+
+Strictly separates:
+- BENCHMARK_COVERAGE (deterministic task generation coverage)
+- REFERENCE_VERIFICATION (deterministic dual-engine / certificate verification)
+- MODEL_CAPABILITY_MEASUREMENT (actual non-mock vision model inference scores ONLY)
+"""
 
 from __future__ import annotations
 
@@ -26,8 +32,7 @@ def build_physical_intelligence_fingerprint(
 ) -> Dict[str, Any]:
     """Assemble the 10-dimension Physical Intelligence Fingerprint.
 
-    Never fabricates model scores. If `real_model_metrics` is None or contains mock data,
-    model performance fields remain explicitly marked AWAITING_REAL_MODEL_EVALUATION.
+    Never fabricates model scores or conflates benchmark coverage with AI model capability.
     """
     has_real_eval = bool(real_model_metrics and not real_model_metrics.get("contains_mock", False))
     dimensions_out: List[Dict[str, Any]] = []
@@ -35,33 +40,57 @@ def build_physical_intelligence_fingerprint(
     for dim in FINGERPRINT_DIMENSIONS:
         did = dim["id"]
         cov = capability_coverage.get(did, {"verified_items": 0, "status": "NOT_COVERED"})
+        v_items = int(cov.get("verified_items", 0))
+        ref_status = cov.get("status", "VERIFIED" if v_items > 0 else "NOT_COVERED")
         entry: Dict[str, Any] = {
             "dimension_id": did,
             "label": dim["label"],
             "suite_partition": dim["suite"],
-            "benchmark_status": cov.get("status", "VERIFIED" if cov.get("verified_items", 0) > 0 else "NOT_COVERED"),
-            "verified_items": int(cov.get("verified_items", 0)),
+            "BENCHMARK_COVERAGE": {"covered": v_items > 0, "items": v_items},
+            "REFERENCE_VERIFICATION": {"status": ref_status, "verified_items": v_items},
+            "MODEL_CAPABILITY_MEASUREMENT": {
+                "status": "AWAITING_REAL_MODEL_EVALUATION",
+                "score": None,
+                "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+            },
+            # Legacy flat aliases preserved for backward compatibility
+            "benchmark_status": ref_status,
+            "verified_items": v_items,
             "model_score": None,
             "model_status": "AWAITING_REAL_MODEL_EVALUATION",
         }
         if has_real_eval and real_model_metrics is not None:
             per_mech = real_model_metrics.get("per_mechanism_accuracy", {})
+            score = None
             if did in per_mech:
-                entry["model_score"] = per_mech[did].get("accuracy")
-                entry["model_status"] = "MEASURED"
+                score = per_mech[did].get("accuracy")
             elif did == "physical_mutation_sensitivity" and real_model_metrics.get("physical_mutation_pairs_n", 0) > 0:
-                entry["model_score"] = real_model_metrics.get("physical_mutation_pair_accuracy")
-                entry["model_status"] = "MEASURED"
+                score = real_model_metrics.get("physical_mutation_pair_accuracy")
             elif did == "appearance_invariance" and real_model_metrics.get("appearance_pairs_n", 0) > 0:
-                entry["model_score"] = real_model_metrics.get("appearance_pair_accuracy")
+                score = real_model_metrics.get("appearance_pair_accuracy")
+            if score is not None:
+                entry["MODEL_CAPABILITY_MEASUREMENT"] = {"status": "MEASURED", "score": score}
+                entry["model_score"] = score
                 entry["model_status"] = "MEASURED"
         dimensions_out.append(entry)
 
-    covered = sum(1 for d in dimensions_out if d["verified_items"] > 0)
+    covered = sum(1 for d in dimensions_out if d["BENCHMARK_COVERAGE"]["covered"])
+    ref_verified = sum(1 for d in dimensions_out if d["REFERENCE_VERIFICATION"]["status"] == "VERIFIED")
+    model_measured = sum(1 for d in dimensions_out if d["MODEL_CAPABILITY_MEASUREMENT"]["status"] == "MEASURED")
     return {
-        "schema": "actuglyph.physical_intelligence_fingerprint.v1",
+        "schema": "actuglyph.physical_intelligence_fingerprint.v2",
+        "reporting_tiers": {
+            "BENCHMARK_COVERAGE": f"{covered}/{len(dimensions_out)} dimensions covered by generated tasks",
+            "REFERENCE_VERIFICATION": f"{ref_verified}/{len(dimensions_out)} dimensions independently verified",
+            "MODEL_CAPABILITY_MEASUREMENT": (
+                f"{model_measured}/{len(dimensions_out)} dimensions measured on real models"
+                if has_real_eval
+                else "0/10 dimensions measured (AWAITING_REAL_MODEL_EVALUATION — no real model evaluated yet)"
+            ),
+        },
         "dimensions_total": len(dimensions_out),
-        "dimensions_benchmark_verified": covered,
+        "dimensions_benchmark_verified": ref_verified,
+        "dimensions_model_measured": model_measured,
         "real_model_evaluation_present": has_real_eval,
         "model_ids": real_model_metrics.get("model_ids", []) if has_real_eval and real_model_metrics else [],
         "dimensions": dimensions_out,

@@ -48,7 +48,11 @@ def build_certificate(
         "contact_policy": world.constraints.contact_policy.value,
         "rotation_allowed": world.constraints.rotation_allowed,
     }
-    proof_type = witness.witness_type if witness else "valid_plan"
+    proof_type = (
+        witness.witness_type
+        if witness
+        else ("unreachable_plan" if independent_result.decision == SolverDecision.BLOCKED else "valid_plan")
+    )
     cert = ProofCertificate(
         scene_hash=world.canonical_hash(),
         question_hash=question.canonical_hash(),
@@ -129,6 +133,34 @@ def verify_certificate(
         )
 
     # Validate finite-state plan certificates by independent replay
+    if certificate.proof_type == "unreachable_plan":
+        from actuglyph.planner.search import plan_disassembly
+        from actuglyph.verifier.checker import verify_action
+
+        indep_plan = plan_disassembly(world, motion_checker=verify_action)
+        if indep_plan.decision != SolverDecision.BLOCKED:
+            return ValidationResult(
+                checker_name="proof_certificate_checker",
+                decision=SolverDecision.INVALID,
+                passed=False,
+                reason=f"Certificate claims unreachable plan but independent planner returned {indep_plan.decision.value}",
+            )
+        if question.options:
+            no_ids = {o.id for o in question.options if o.text.strip().lower() == "no"}
+            if no_ids and certificate.reference_answer not in no_ids:
+                return ValidationResult(
+                    checker_name="proof_certificate_checker",
+                    decision=SolverDecision.INVALID,
+                    passed=False,
+                    reason=f"Unreachable plan reference_answer '{certificate.reference_answer}' contradicts 'No' option",
+                )
+        return ValidationResult(
+            checker_name="proof_certificate_checker",
+            decision=SolverDecision.BLOCKED,
+            passed=True,
+            reason="Finite-state plan unreachability independently verified",
+        )
+
     if certificate.proof_type == "valid_plan":
         if not certificate.plan_action_ids:
             return ValidationResult(

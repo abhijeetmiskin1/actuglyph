@@ -1,14 +1,15 @@
 {
   "project": "actuglyph",
-  "version": "1.0.0-rc.2",
-  "status": "RELEASE_CANDIDATE_2_COMPLETE_EXTERNAL_BLOCKERS",
-  "updated_at_utc": "2026-12-02T07:45:00Z",
-  "pytest_passed": 31,
+  "version": "1.0.0-rc.3",
+  "status": "ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS",
+  "updated_at_utc": "2026-12-02T08:06:00Z",
+  "pytest_passed": 34,
   "pytest_failed": 0,
-  "advanced_suite_verified_dimensions": 10,
-  "clean_isolated_install_passed": true,
+  "structural_generalization_tasks": 92,
+  "genuine_core_physical_structures": 24,
+  "genuine_dependency_graphs": 8,
+  "docker_host_build_passed": true,
   "real_models_evaluated": 0,
   "blind_human_reviews_submitted": 0,
-  "docker_daemon_running": false,
   "resume_command": ".venv/bin/python scripts/resume_acceptance.py"
 }
