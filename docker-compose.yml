@@ -1,0 +1,9 @@
+services:
+  actuglyph:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - ACTUGLYPH_DATA_DIR=/app/runs
+    volumes:
+      - ./runs:/app/runs

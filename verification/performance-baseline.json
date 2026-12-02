@@ -1,0 +1,58 @@
+{
+  "actuglyph_version": "0.3.0",
+  "benchmarks": {
+    "boundary_atlas_binary_search": {
+      "median_ms": 23.6621,
+      "ops_per_sec": 42.3,
+      "p95_ms": 28.4975,
+      "samples": 10
+    },
+    "disassembly_planning": {
+      "median_ms": 2.8242,
+      "ops_per_sec": 354.1,
+      "p95_ms": 2.8944,
+      "samples": 25
+    },
+    "independent_rotation": {
+      "median_ms": 0.1271,
+      "ops_per_sec": 7870.1,
+      "p95_ms": 0.1423,
+      "samples": 50
+    },
+    "independent_translation": {
+      "median_ms": 1.1179,
+      "ops_per_sec": 894.5,
+      "p95_ms": 1.1772,
+      "samples": 50
+    },
+    "primary_rotation": {
+      "median_ms": 3.3392,
+      "ops_per_sec": 299.5,
+      "p95_ms": 3.3923,
+      "samples": 25
+    },
+    "primary_translation": {
+      "median_ms": 0.2452,
+      "ops_per_sec": 4078.2,
+      "p95_ms": 0.3031,
+      "samples": 50
+    },
+    "render_and_vision_guard": {
+      "median_ms": 7.2322,
+      "ops_per_sec": 138.3,
+      "p95_ms": 19.8303,
+      "samples": 10
+    }
+  },
+  "dataset_throughput": {
+    "accepted_tasks": 48,
+    "generation_seconds": 1.032,
+    "peak_python_memory_mb": 2.91,
+    "tasks_per_sec_generate": 46.53,
+    "tasks_per_sec_verify": 592.7,
+    "verification_seconds": 0.081
+  },
+  "machine": "arm64",
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python": "3.11.18"
+}

@@ -1,26 +1,8 @@
-# ActuGlyph Architecture Decisions Log
+# ActuGlyph Architecture Decisions Log (v0.3.0)
 
-## ADR-001: Dedicated Repository Location
-- **Date:** 2026-12-02
-- **Decision:** Initialize ActuGlyph in `/Users/abhijeetmiskin/AppData/Hack2s/actuglyph` on branch `main`, preserving `../ActuGlyph.md` untouched.
-- **Rationale:** Greenfield project; avoids polluting parent folder.
-
-## ADR-002: Python 3.11+ with Immutable Pydantic v2 Contracts
-- **Date:** 2026-12-02
-- **Decision:** Use `/opt/homebrew/bin/python3.11` (3.11.18) with Pydantic v2 `frozen=True` models and canonical SHA-256 hashing.
-- **Rationale:** Guarantees immutability across solver, verifier, renderer, and dataset export; satisfies Python 3.11+ requirement.
-
-## ADR-003: Strict Independence Between `geometry/` and `verifier/`
-- **Date:** 2026-12-02
-- **Decision:** Prohibit any import from `actuglyph.geometry` inside `actuglyph.verifier`. Use `fractions.Fraction` exact arithmetic for AABB translation, SAT for convex polygons, and analytic clamped radial projection for capsule-vs-circle rotation.
-- **Rationale:** Reduces shared-assumption defects and enables genuine disagreement detection.
-
-## ADR-004: Deterministic Dual-Output Rendering (Pillow PNG + Clean SVG)
-- **Date:** 2026-12-02
-- **Decision:** Render orthographic public PNGs, private component-ID masks, and evaluator-only proof overlays directly from canonical `World` mm coordinates using Pillow and deterministic SVG serialization.
-- **Rationale:** Zero external headless-browser or GPU dependency; deterministic pixel hashes; strict alignment between rendered geometry and physics.
-
-## ADR-005: Configurable Organizer Adapter
-- **Date:** 2026-12-02
-- **Decision:** Implement an explicit organizer export adapter in `datasets/` since private Hack2skill participant portal schemas are not publicly accessible.
-- **Rationale:** Keeps internal canonical schema clean while allowing one-step mapping once private requirements are retrieved.
+- **ADR-001 (Pydantic v2 Immutable Contracts):** Frozen domain models with `extra="forbid"`, canonical SHA-256, physics-only `geometry_hash()`, and role-dependency `structural_signature()`.
+- **ADR-002 (Strict Verifier Independence & Disagreement Artifacts):** `verifier/` is AST-enforced to never import `geometry/` or `shapely`; any solver disagreement rejects the candidate and emits a structured `DisagreementArtifact`.
+- **ADR-003 (Reconciled Euclidean Clearance Semantics):** Both primary Shapely solver and independent exact-rational `Fraction` AABB verifier enforce exact Euclidean surface distance >= `clearance_mm`, avoiding L-infinity vs. Euclidean mismatches.
+- **ADR-004 (BoundaryAtlas Monotonicity Discipline):** Use `O(log M)` binary search ONLY for domains with declared monotonicity proofs (`opening_width_mm`), and fall back to complete `O(M)` finite-domain enumeration for nonmonotonic domains (`blocker_x_mm`).
+- **ADR-005 (InterventionIQ Optimality Soundness):** An unresolved (`UNKNOWN`) cheaper candidate prevents proving optimality (`BEST_KNOWN_UNPROVEN`), and equal-cost ties are explicitly preserved (`PROVEN_TIED_OPTIMAL`).
+- **ADR-006 (Current Gemini API Models):** Updated default Gemini model from deprecated `gemini-2.5-flash` to `gemini-3.5-flash-lite` with live `discover_models()` support per official Gemini API docs (Dec 2026).

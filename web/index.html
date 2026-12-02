@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>ActuGlyph v0.3.0 — Certified Physical Intelligence Lab</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --pass:#22c55e; --fail:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--text); }
+    header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; border-bottom:1px solid var(--border); background:#020617; }
+    header h1 { margin:0; font-size:18px; letter-spacing:0.04em; color:var(--accent); }
+    header span { color:var(--muted); font-size:12px; }
+    main { display:grid; grid-template-columns:320px 1fr; gap:18px; padding:18px 24px; max-width:1460px; margin:0 auto; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px; }
+    h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; color:var(--accent); letter-spacing:0.06em; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+    select, input, button { width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-family:inherit; font-size:13px; }
+    button { cursor:pointer; background:#0284c7; border-color:#0369a1; font-weight:600; margin-top:8px; }
+    button.secondary { background:#334155; border-color:#475569; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    img.stage { width:100%; border-radius:6px; border:1px solid var(--border); background:#f8fafc; min-height:200px; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; margin-right:6px; }
+    .ok { background:rgba(34,197,94,0.18); color:var(--pass); border:1px solid var(--pass); }
+    .bad { background:rgba(239,68,68,0.18); color:var(--fail); border:1px solid var(--fail); }
+    pre { background:#020617; padding:10px; border-radius:6px; overflow:auto; font-size:11px; max-height:240px; color:#cbd5e1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ACTUGLYPH v0.3.0 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
+    <span>See. Reason. Act. Prove. | BoundaryAtlas · InterventionIQ · CertiMotion</span>
+  </header>
+  <main>
+    <div>
+      <section class="card">
+        <h2>World Lab &amp; CausalMatrix</h2>
+        <label for="tpl">Mechanical Template</label>
+        <select id="tpl">
+          <option value="battery_bay">Battery Service Bay (Translation)</option>
+          <option value="motor_cradle">Motor Cradle Slide (Translation)</option>
+          <option value="tool_station">Tool-Access Station (Rotation)</option>
+          <option value="service_assembly">Modular Service Assembly (Planning)</option>
+        </select>
+        <label for="seed">Judge Seed</label>
+        <input id="seed" type="number" value="42"/>
+        <label for="margin">Signed Physical Margin (mm)</label>
+        <input id="margin" type="number" step="1" value="6"/>
+        <button onclick="generateScene()">Generate &amp; Independently Verify</button>
+        <button class="secondary" onclick="mutatePhysical()">Flip Physical Constraint</button>
+        <button class="secondary" onclick="mutateAppearance()">Mutate Appearance Only (Recolor)</button>
+        <button class="secondary" onclick="revealProof()">Reveal Evaluator Proof &amp; Certificate</button>
+      </section>
+
+      <section class="card">
+        <h2>v0.3.0 Research Labs</h2>
+        <button onclick="runBoundaryAtlas()">Run BoundaryAtlas Sweep (O(log M))</button>
+        <button class="secondary" onclick="runInterventionIQ()">Run InterventionIQ Min-Cost Proof</button>
+      </section>
+
+      <section class="card">
+        <h2>Provenance &amp; Provider Status</h2>
+        <pre id="health">Checking backend...</pre>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2>Public Task vs. Evaluator Proof</h2>
+        <div id="statusBadges" style="margin-bottom:10px;"></div>
+        <p id="questionText" style="font-size:13px;line-height:1.5;color:#e2e8f0;">Select a seed and click Generate to create an unseen verified mechanical task.</p>
+        <div class="grid2">
+          <div>
+            <label>Public Model-Facing View (Zero Ground Truth)</label>
+            <img id="publicImg" class="stage" alt="Public task diagram"/>
+          </div>
+          <div>
+            <label>Evaluator-Only Motion Witness Overlay</label>
+            <img id="proofImg" class="stage" alt="Click Reveal Proof to inspect"/>
+          </div>
+        </div>
+        <label style="margin-top:12px;">Independent Verification &amp; Certificate Evidence</label>
+        <pre id="proofJson">No proof revealed yet.</pre>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h2>BoundaryAtlas Panel</h2>
+          <pre id="atlasJson">Click "Run BoundaryAtlas Sweep" to compute certified physical decision boundary and O(log M) query evidence.</pre>
+        </section>
+        <section class="card">
+          <h2>InterventionIQ Panel</h2>
+          <pre id="iqJson">Click "Run InterventionIQ Min-Cost Proof" to compute finite-domain minimum-cost physical intervention certificate.</pre>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let currentSceneId = null;
+    let currentTemplate = "battery_bay";
+
+    async function loadHealth() {
+      const r = await fetch("/health");
+      document.getElementById("health").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    function renderResult(data) {
+      currentSceneId = data.scene_id || data.child_scene_id;
+      document.getElementById("questionText").textContent = data.public.question + "  Options: " +
+        data.public.options.map(o => `${o.id}) ${o.text}`).join(" | ");
+      document.getElementById("publicImg").src = data.public.image_data_url;
+      document.getElementById("proofImg").removeAttribute("src");
+      document.getElementById("proofJson").textContent = "Proof hidden until evaluator reveal.";
+      const v = data.validation_summary;
+      document.getElementById("statusBadges").innerHTML =
+        `<span class="badge ${v.agreed?'ok':'bad'}">CertiMotion: ${v.agreed?'AGREED':'REJECTED'}</span>` +
+        `<span class="badge ${v.visual_passed?'ok':'bad'}">VisionGuard: ${v.visual_passed?'PASS':'FAIL'}</span>` +
+        `<span class="badge ${v.certificate_valid?'ok':'bad'}">Certificate: ${v.certificate_valid?'VALID':'INVALID'}</span>`;
+    }
+
+    async function generateScene() {
+      currentTemplate = document.getElementById("tpl").value;
+      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
+      const margin = parseFloat(document.getElementById("margin").value);
+      const r = await fetch("/v1/scenes", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({template: currentTemplate, seed, target_margin_mm: margin})
+      });
+      renderResult(await r.json());
+    }
+
+    async function mutatePhysical() {
+      if (!currentSceneId) return;
+      let operator = "resize_opening", parameters = {left_id:"left_wall", right_id:"right_wall", axis:"x", delta_each_mm:-12};
+      if (currentTemplate === "motor_cradle") parameters = {left_id:"bottom_stop", right_id:"top_stop", axis:"y", delta_each_mm:-12};
+      if (currentTemplate === "tool_station") { operator = "change_tool_dimensions"; parameters = {component_id:"wrench", delta_length_mm:14}; }
+      if (currentTemplate === "service_assembly") { operator = "shift_blocker"; parameters = {component_id:"bracket_b1", dx_mm:-88, dy_mm:0}; }
+      const r = await fetch(`/v1/scenes/${currentSceneId}/mutations`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({operator, parameters})
+      });
+      const data = await r.json();
+      renderResult(data);
+      document.getElementById("proofJson").textContent = JSON.stringify({
+        operator: data.operator, answer_flipped: data.answer_flipped, geometry_hash_preserved: data.geometry_hash_preserved
+      }, null, 2);
+    }
+
+    async function mutateAppearance() {
+      if (!currentSceneId) return;
+      const r = await fetch(`/v1/scenes/${currentSceneId}/mutations`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({operator:"recolor", parameters:{palette_index:2, pattern:"hatch"}})
+      });
+      const data = await r.json();
+      renderResult(data);
+      document.getElementById("proofJson").textContent = JSON.stringify({
+        operator: data.operator, answer_flipped: data.answer_flipped, geometry_hash_preserved: data.geometry_hash_preserved
+      }, null, 2);
+    }
+
+    async function revealProof() {
+      if (!currentSceneId) return;
+      const r = await fetch(`/v1/tasks/${currentSceneId}/witness`);
+      const data = await r.json();
+      if (data.proof_image_data_url) document.getElementById("proofImg").src = data.proof_image_data_url;
+      document.getElementById("proofJson").textContent = JSON.stringify({
+        reference_answer: data.reference_answer,
+        agreed: data.agreed,
+        certificate_valid: data.certificate_valid,
+        primary_decision: data.primary.decision,
+        independent_decision: data.independent.decision,
+        certificate_hash: data.certificate.certificate_hash
+      }, null, 2);
+    }
+
+    async function runBoundaryAtlas() {
+      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
+      const r = await fetch("/v1/boundary-atlas", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({seed, include_nonmonotonic: true})
+      });
+      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    async function runInterventionIQ() {
+      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
+      const r = await fetch("/v1/intervention-iq", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({seed, allow_tie: false})
+      });
+      document.getElementById("iqJson").textContent = JSON.stringify(await r.json(), null, 2);
+    }
+
+    loadHealth();
+  </script>
+</body>
+</html>

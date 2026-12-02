@@ -1,12 +1,12 @@
-"""Canonical immutable physical world, task, witness, certificate, and evaluation models.
+"""Canonical immutable v0.3.0 domain contracts for ActuGlyph.
 
 Coordinate conventions:
 - Units: millimeters (mm) for all spatial coordinates and dimensions.
 - Angles: degrees (deg) counter-clockwise (CCW) at external interfaces; radians internally.
-- Poses: (x, y) refers to the geometric center for rect/circle, the pivot origin for capsule,
-  and the local origin (0, 0) for polygon vertices.
-- Projection: orthographic 2D top-down view (Y increases upward in world coordinates;
-  renderer maps world +Y to screen -Y).
+- Poses: (x, y) refers to geometric center for rect/circle, pivot origin for capsule,
+  and local origin (0, 0) for polygon vertices.
+- Clearance: Euclidean surface-to-surface distance >= clearance_mm (strictly distinguished from
+  numerical tolerance_mm).
 """
 
 from __future__ import annotations
@@ -20,63 +20,59 @@ from actuglyph.domain.enums import (
     AnswerType,
     ContactPolicy,
     DatasetSplit,
+    MonotonicityKind,
     MutationOperator,
     MutationRelation,
+    OptimalityStatus,
     PlanReplayStatus,
     ReasoningMechanism,
     ShapeKind,
     SolverDecision,
     TaskLifecycleStatus,
 )
-from actuglyph.domain.hashing import sha256_canonical
+from actuglyph.domain.hashing import sha256_canonical, to_jsonable
 
 
 class FrozenModel(BaseModel):
-    """Base immutable domain model."""
+    """Base immutable domain model (Pydantic v2)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    def to_dict(self) -> dict[str, Any]:
+        return to_jsonable(self)
+
+    def with_updates(self, **updates: Any):
+        return self.model_copy(update=updates)
+
 
 class Point2D(FrozenModel):
-    """2D point in millimeters."""
-
     x: float
     y: float
 
 
 class Pose(FrozenModel):
-    """Rigid-body planar pose in mm and CCW degrees."""
-
     x: float = 0.0
     y: float = 0.0
     angle_deg: float = 0.0
 
 
 class RectShape(FrozenModel):
-    """Axis-aligned (in local frame) rectangle centered at pose (x, y)."""
-
     kind: Literal[ShapeKind.RECT] = ShapeKind.RECT
     width_mm: float = Field(gt=0)
     height_mm: float = Field(gt=0)
 
 
 class CircleShape(FrozenModel):
-    """Circle centered at pose (x, y)."""
-
     kind: Literal[ShapeKind.CIRCLE] = ShapeKind.CIRCLE
     radius_mm: float = Field(gt=0)
 
 
 class PolygonShape(FrozenModel):
-    """Simple polygon defined by local-frame vertices in mm (CCW)."""
-
     kind: Literal[ShapeKind.POLYGON] = ShapeKind.POLYGON
     vertices_mm: tuple[Point2D, ...] = Field(min_length=3)
 
 
 class CapsuleShape(FrozenModel):
-    """Rigid radial capsule / wrench arm from local (0, 0) to (length_mm, 0) with half-width radius_mm."""
-
     kind: Literal[ShapeKind.CAPSULE] = ShapeKind.CAPSULE
     length_mm: float = Field(gt=0)
     radius_mm: float = Field(gt=0)
@@ -89,8 +85,6 @@ Geometry = Annotated[
 
 
 class ComponentStyle(FrozenModel):
-    """Appearance-only visual metadata; excluded from physical geometry hashing."""
-
     fill_hex: str = "#64748B"
     stroke_hex: str = "#1E293B"
     pattern: Literal["solid", "hatch", "dots", "brushed"] = "solid"
@@ -98,8 +92,6 @@ class ComponentStyle(FrozenModel):
 
 
 class Component(FrozenModel):
-    """A rigid mechanical component in the canonical physical world."""
-
     id: str = Field(min_length=1, max_length=64)
     label: str = Field(min_length=1, max_length=64)
     role: Literal[
@@ -124,16 +116,12 @@ class Component(FrozenModel):
 
 
 class ContactRule(FrozenModel):
-    """Explicitly permitted contact between two component IDs."""
-
     component_a: str
     component_b: str
     allowed_contact: bool = True
 
 
 class Fastener(FrozenModel):
-    """Fastener securing one or more components."""
-
     id: str
     label: str
     position: Point2D
@@ -144,8 +132,6 @@ class Fastener(FrozenModel):
 
 
 class Attachment(FrozenModel):
-    """Directed attachment constraint between parent and child components."""
-
     id: str
     parent_id: str
     child_id: str
@@ -154,24 +140,18 @@ class Attachment(FrozenModel):
 
 
 class ActionPrecondition(FrozenModel):
-    """State preconditions required before executing an action."""
-
     required_released_fasteners: tuple[str, ...] = ()
     required_removed_components: tuple[str, ...] = ()
 
 
 class ActionPrimitive(FrozenModel):
-    """An explicitly declared, bounded physical action."""
-
     id: str = Field(min_length=1, max_length=64)
     type: ActionType
     label: str = ""
     component_id: str | None = None
     fastener_id: str | None = None
-    # Translation parameters (mm)
     dx_mm: float = 0.0
     dy_mm: float = 0.0
-    # Rotation parameters (pivot in world mm, start & sweep in CCW degrees; negative = CW)
     pivot_x_mm: float | None = None
     pivot_y_mm: float | None = None
     start_angle_deg: float = 0.0
@@ -181,8 +161,6 @@ class ActionPrimitive(FrozenModel):
 
 
 class ActionTransition(FrozenModel):
-    """Deterministic state transition produced by an action."""
-
     action_id: str
     added_removed_components: tuple[str, ...] = ()
     added_released_fasteners: tuple[str, ...] = ()
@@ -190,8 +168,6 @@ class ActionTransition(FrozenModel):
 
 
 class Camera(FrozenModel):
-    """Deterministic orthographic camera specification."""
-
     projection: Literal["orthographic"] = "orthographic"
     pixels_per_mm: float = Field(default=3.0, gt=0)
     width_px: int = Field(default=960, ge=256, le=2048)
@@ -204,8 +180,6 @@ class Camera(FrozenModel):
 
 
 class Constraints(FrozenModel):
-    """Physical collision, clearance, and numerical tolerance rules."""
-
     clearance_mm: float = Field(default=2.0, ge=0.0)
     tolerance_mm: float = Field(default=0.05, gt=0.0)
     rotation_allowed: bool = False
@@ -214,9 +188,7 @@ class Constraints(FrozenModel):
 
 
 class World(FrozenModel):
-    """Canonical physical world driving solving, verification, rendering, and replay."""
-
-    schema_version: str = "1.0.0"
+    schema_version: str = "1.1.0"
     world_id: str
     seed: int
     template: str
@@ -241,11 +213,9 @@ class World(FrozenModel):
         return value
 
     def canonical_hash(self) -> str:
-        """Full content hash including appearance and camera."""
         return sha256_canonical(self)
 
     def geometry_hash(self) -> str:
-        """Physics-only hash excluding component styles, camera background, and world_id."""
         physical_payload = {
             "schema_version": self.schema_version,
             "template": self.template,
@@ -255,8 +225,8 @@ class World(FrozenModel):
                 {
                     "id": c.id,
                     "role": c.role,
-                    "shape": c.shape.model_dump(mode="json"),
-                    "pose": c.pose.model_dump(mode="json"),
+                    "shape": to_jsonable(c.shape),
+                    "pose": to_jsonable(c.pose),
                     "movable": c.movable,
                     "removable": c.removable,
                     "layer_z_min_mm": c.layer_z_min_mm,
@@ -266,14 +236,30 @@ class World(FrozenModel):
                 for c in self.components
                 if not c.is_distractor
             ],
-            "fasteners": [f.model_dump(mode="json") for f in self.fasteners],
-            "attachments": [a.model_dump(mode="json") for a in self.attachments],
-            "allowed_actions": [a.model_dump(mode="json") for a in self.allowed_actions],
-            "constraints": self.constraints.model_dump(mode="json"),
+            "fasteners": [to_jsonable(f) for f in self.fasteners],
+            "attachments": [to_jsonable(a) for a in self.attachments],
+            "allowed_actions": [to_jsonable(a) for a in self.allowed_actions],
+            "constraints": to_jsonable(self.constraints),
             "goal_action_id": self.goal_action_id,
             "goal_component_id": self.goal_component_id,
         }
         return sha256_canonical(physical_payload)
+
+    def structural_signature(self) -> str:
+        """Role-and-dependency structural descriptor for diversity tracking."""
+        roles = sorted(c.role for c in self.components if not c.is_distractor)
+        act_types = sorted(a.type.value for a in self.allowed_actions)
+        dep_edges = sorted((a.parent_id, a.child_id, bool(a.fastener_id)) for a in self.attachments if a.active)
+        return sha256_canonical(
+            {
+                "template": self.template,
+                "mechanism": self.mechanism.value,
+                "roles": roles,
+                "fastener_count": len(self.fasteners),
+                "action_types": act_types,
+                "dep_edges": dep_edges,
+            }
+        )[:16]
 
     def component_map(self) -> dict[str, Component]:
         return {c.id: c for c in self.components}
@@ -283,16 +269,12 @@ class World(FrozenModel):
 
 
 class AnswerOption(FrozenModel):
-    """Single answer option in a multiple-choice or binary question."""
-
     id: str
     text: str
     action_id: str | None = None
 
 
 class QuestionContract(FrozenModel):
-    """Public question specification."""
-
     question_id: str
     mechanism: ReasoningMechanism
     prompt_text: str
@@ -305,8 +287,6 @@ class QuestionContract(FrozenModel):
 
 
 class AnswerContract(FrozenModel):
-    """Private ground-truth answer specification."""
-
     reference_answer: str
     valid_answers: tuple[str, ...] = ()
     explanation: str = ""
@@ -314,8 +294,6 @@ class AnswerContract(FrozenModel):
 
 
 class ClearInterval(FrozenModel):
-    """Certified collision-free parameter interval [t_start, t_end] or [theta_start_deg, theta_end_deg]."""
-
     start: float
     end: float
     min_distance_mm: float
@@ -324,8 +302,6 @@ class ClearInterval(FrozenModel):
 
 
 class PhysicalWitness(FrozenModel):
-    """Machine-checkable geometric witness for a feasible or blocked motion."""
-
     witness_type: Literal[
         "clear_translation",
         "blocked_translation",
@@ -351,9 +327,7 @@ class PhysicalWitness(FrozenModel):
 
 
 class ProofCertificate(FrozenModel):
-    """Compact proof-carrying task certificate independently checked by verifier."""
-
-    certificate_version: str = "1.0.0"
+    certificate_version: str = "1.1.0"
     scene_hash: str
     question_hash: str
     reference_answer: str
@@ -362,25 +336,24 @@ class ProofCertificate(FrozenModel):
     checked_obstacles: tuple[str, ...] = ()
     collision_witness: PhysicalWitness | None = None
     clear_interval_partition: tuple[ClearInterval, ...] = ()
+    plan_action_ids: tuple[str, ...] = ()
     applicable_tolerances: dict[str, float] = Field(default_factory=dict)
     verification_method: str
-    checker_version: str = "1.0.0"
+    checker_version: str = "1.1.0"
     certificate_hash: str = ""
 
     def compute_hash(self) -> str:
-        payload = self.model_dump(mode="json")
+        payload = to_jsonable(self)
         payload.pop("certificate_hash", None)
         return sha256_canonical(payload)
 
-    def with_hash(self) -> ProofCertificate:
-        return self.model_copy(update={"certificate_hash": self.compute_hash()})
+    def with_hash(self) -> "ProofCertificate":
+        return self.with_updates(certificate_hash=self.compute_hash())
 
 
 class ValidationResult(FrozenModel):
-    """Result returned by a solver, verifier, or certificate checker."""
-
     checker_name: str
-    checker_version: str = "1.0.0"
+    checker_version: str = "1.1.0"
     decision: SolverDecision
     passed: bool
     witness: PhysicalWitness | None = None
@@ -388,9 +361,19 @@ class ValidationResult(FrozenModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-class VisualValidationResult(FrozenModel):
-    """Result returned by VisionGuard / EvidenceLock."""
+class DisagreementArtifact(FrozenModel):
+    """Diagnostic record preserved whenever primary solver and independent verifier disagree."""
 
+    world_id: str
+    scene_hash: str
+    action_id: str
+    discrepancy_class: str
+    primary_result: ValidationResult
+    independent_result: ValidationResult
+    notes: str = ""
+
+
+class VisualValidationResult(FrozenModel):
     passed: bool
     pixels_per_mm: float
     critical_edge_separation_px: float | None = None
@@ -407,8 +390,6 @@ class VisualValidationResult(FrozenModel):
 
 
 class MutationRecord(FrozenModel):
-    """Auditable record of a physical or appearance mutation."""
-
     operator: MutationOperator
     parent_scene_hash: str
     child_scene_hash: str
@@ -421,9 +402,100 @@ class MutationRecord(FrozenModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
 
 
-class PublicTaskRecord(FrozenModel):
-    """Model-facing public payload. MUST NEVER contain ground truth or private witnesses."""
+class PlanSearchStats(FrozenModel):
+    expanded_states: int = 0
+    generated_edges: int = 0
+    peak_frontier: int = 0
+    visited_states: int = 0
+    termination_reason: str = ""
+    elapsed_time_ms: float = 0.0
 
+
+# --- v0.3.0 BoundaryAtlas Contracts ---
+
+
+class BoundaryParameterSpec(FrozenModel):
+    parameter_name: str
+    parameter_unit: str = "mm"
+    domain_min: float
+    domain_max: float
+    step: float = Field(gt=0)
+    mutation_operator: MutationOperator
+    expected_monotonicity: MonotonicityKind
+    monotonicity_evidence: str
+
+
+class BoundarySweepPoint(FrozenModel):
+    parameter_value: float
+    decision: SolverDecision
+    signed_margin_mm: float | None = None
+    perceptual_margin_px: float | None = None
+    scene_hash: str
+    visual_passed: bool = True
+
+
+class BoundaryCertificate(FrozenModel):
+    spec: BoundaryParameterSpec
+    base_world_id: str
+    base_scene_hash: str
+    certified_assumptions: dict[str, Any] = Field(default_factory=dict)
+    analytic_threshold: float | None = None
+    reference_intervals: tuple[dict[str, Any], ...] = ()
+    nearest_verified_blocked: BoundarySweepPoint | None = None
+    nearest_verified_feasible: BoundarySweepPoint | None = None
+    numerical_exclusion_band_mm: float = 0.05
+    unresolved_intervals: tuple[tuple[float, float], ...] = ()
+    reference_queries_executed: int = 0
+    search_algorithm: str = "binary_search"
+    certificate_hash: str = ""
+
+    def compute_hash(self) -> str:
+        payload = to_jsonable(self)
+        payload.pop("certificate_hash", None)
+        return sha256_canonical(payload)
+
+    def with_hash(self) -> "BoundaryCertificate":
+        return self.with_updates(certificate_hash=self.compute_hash())
+
+
+# --- v0.3.0 InterventionIQ Contracts ---
+
+
+class InterventionCandidate(FrozenModel):
+    candidate_id: str
+    label: str
+    operator: MutationOperator
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    cost: float = Field(ge=0.0)
+    preconditions: tuple[str, ...] = ()
+
+
+class InterventionOptimalityCertificate(FrozenModel):
+    base_world_id: str
+    base_scene_hash: str
+    optimality_status: OptimalityStatus
+    selected_candidate_id: str | None = None
+    selected_cost: float | None = None
+    resulting_world_hash: str | None = None
+    equal_cost_alternatives: tuple[str, ...] = ()
+    lower_cost_candidate_results: tuple[dict[str, Any], ...] = ()
+    enumerated_candidate_ids: tuple[str, ...] = ()
+    feasibility_certificate: ProofCertificate | None = None
+    certificate_hash: str = ""
+
+    def compute_hash(self) -> str:
+        payload = to_jsonable(self)
+        payload.pop("certificate_hash", None)
+        return sha256_canonical(payload)
+
+    def with_hash(self) -> "InterventionOptimalityCertificate":
+        return self.with_updates(certificate_hash=self.compute_hash())
+
+
+# --- Public / Private Dataset & Evaluation Contracts ---
+
+
+class PublicTaskRecord(FrozenModel):
     task_id: str
     image_relpath: str
     question: str
@@ -434,8 +506,6 @@ class PublicTaskRecord(FrozenModel):
 
 
 class PrivateTaskRecord(FrozenModel):
-    """Evaluator-only private record containing ground truth, world, witness, and certificate."""
-
     task_id: str
     family_id: str
     dataset_split: DatasetSplit
@@ -445,6 +515,7 @@ class PrivateTaskRecord(FrozenModel):
     world_id: str
     scene_sha256: str
     geometry_sha256: str
+    structural_signature: str = ""
     question_sha256: str
     image_sha256: str
     signed_margin_mm: float | None = None
@@ -458,9 +529,21 @@ class PrivateTaskRecord(FrozenModel):
     provenance: dict[str, Any] = Field(default_factory=dict)
 
 
-class TaskFamily(FrozenModel):
-    """A verified factorial or structured family of related tasks."""
+class HumanAuditItem(FrozenModel):
+    """Blind human-review export record (zero ground-truth fields)."""
 
+    public_task_id: str
+    image: str
+    question: str
+    answer_options: tuple[AnswerOption, ...]
+    mechanism: ReasoningMechanism
+    reviewer_answer: str = ""
+    reviewer_confidence: str = ""
+    ambiguity_flag: bool = False
+    optional_comment: str = ""
+
+
+class TaskFamily(FrozenModel):
     family_id: str
     template: str
     mechanism: ReasoningMechanism
@@ -474,15 +557,14 @@ class TaskFamily(FrozenModel):
 
 
 class DatasetManifest(FrozenModel):
-    """Immutable dataset manifest for reproduction and verification."""
-
-    manifest_version: str = "1.0.0"
+    manifest_version: str = "1.1.0"
     dataset_id: str
     generator_version: str
     created_at_utc: str
     master_seed: int
     split_counts: dict[str, int] = Field(default_factory=dict)
     mechanism_counts: dict[str, int] = Field(default_factory=dict)
+    unique_structural_signatures: int = 0
     total_candidates: int = 0
     accepted_tasks: int = 0
     rejected_tasks: int = 0
@@ -495,9 +577,8 @@ class DatasetManifest(FrozenModel):
 
 
 class EvaluationRecord(FrozenModel):
-    """Immutable record of a single model evaluation request."""
-
     run_id: str
+    trial_id: str = "trial-0"
     task_id: str
     family_id: str
     dataset_hash: str
@@ -526,8 +607,6 @@ class EvaluationRecord(FrozenModel):
 
 
 class DiagnosticRecord(FrozenModel):
-    """Record of CounterForge reduction or FaultTrace controlled diagnostic probe."""
-
     diagnostic_id: str
     kind: Literal["counterforge_reduction", "faulttrace_probe"]
     source_task_id: str
@@ -536,18 +615,18 @@ class DiagnosticRecord(FrozenModel):
     timestamp_utc: str
     repeatable_failure_confirmed: bool = False
     repeat_outcomes: tuple[bool, ...] = ()
+    confirmation_outcomes: tuple[bool, ...] = ()
     original_complexity: tuple[int, int, int, int] = (0, 0, 0, 0)
     reduced_complexity: tuple[int, int, int, int] | None = None
     reduced_task_id: str | None = None
     reduction_steps: tuple[dict[str, Any], ...] = ()
     interventions: tuple[dict[str, Any], ...] = ()
     behavioral_profile: tuple[str, ...] = ()
+    termination_reason: str = ""
     requests_consumed: int = 0
 
 
 class CurriculumRecord(FrozenModel):
-    """Record of SkillForge failure-targeted curriculum generation."""
-
     curriculum_id: str
     source_task_id: str
     target_mechanism: ReasoningMechanism

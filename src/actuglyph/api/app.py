@@ -1,0 +1,320 @@
+"""ActuGlyph v0.3.0 FastAPI service and Research Studio backend."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import tempfile
+import uuid
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+
+from actuglyph import __version__
+from actuglyph.curriculum import generate_targeted_curriculum
+from actuglyph.datasets import generate_dataset, verify_dataset
+from actuglyph.domain import (
+    DatasetSplit,
+    MutationOperator,
+    ReasoningMechanism,
+    SolverDecision,
+    to_jsonable,
+)
+from actuglyph.evidence import validate_visual_evidence
+from actuglyph.geometry import solve_action
+from actuglyph.mutations import (
+    apply_mutation,
+    build_intervention_iq_case,
+    build_nonmonotonic_blocker_atlas,
+    build_opening_width_atlas,
+)
+from actuglyph.render import render_proof_overlay_png, render_public_png
+from actuglyph.verifier import build_certificate, check_agreement, verify_action, verify_certificate
+from actuglyph.worlds import TEMPLATE_REGISTRY, list_templates
+
+DATA_ROOT = Path(os.getenv("ACTUGLYPH_DATA_DIR", "runs")).resolve()
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WEB_DIR = REPO_ROOT / "web"
+
+app = FastAPI(title="ActuGlyph v0.3.0 Certified Physical Intelligence Lab", version=__version__)
+
+_SCENES: Dict[str, Dict[str, Any]] = {}
+_JOBS: Dict[str, Dict[str, Any]] = {}
+
+
+class SceneCreateRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: Optional[float] = 6.0
+
+
+class MutationRequest(BaseModel):
+    operator: str
+    parameters: Dict[str, Any] = {}
+
+
+class DatasetCreateRequest(BaseModel):
+    seed: int = 42
+    families: int = 8
+    split: str = DatasetSplit.FIXED_TEST.value
+
+
+class BoundaryAtlasRequest(BaseModel):
+    seed: int = 42
+    include_nonmonotonic: bool = True
+
+
+class InterventionIQRequest(BaseModel):
+    seed: int = 42
+    allow_tie: bool = False
+
+
+class CurriculumRequest(BaseModel):
+    source_task_id: str = "studio-target"
+    mechanism: str = ReasoningMechanism.ROTATIONAL_CLEARANCE.value
+    weakness: str = "Observed clearance misjudgment"
+    seed: int = 9001
+    families: int = 2
+
+
+def _safe_id(value: str) -> str:
+    if not value or "/" in value or "\\" in value or ".." in value:
+        raise HTTPException(status_code=400, detail="Invalid identifier")
+    return value
+
+
+def _git_short_head() -> str:
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT), text=True).strip()
+    except Exception:
+        return "unknown"
+
+
+def _solve_render_scene(world, question) -> Dict[str, Any]:
+    action_id = world.goal_action_id or world.allowed_actions[0].id
+    p_res = solve_action(world, action_id)
+    i_res = verify_action(world, action_id)
+    agreed, agree_msg, _ = check_agreement(p_res, i_res, world=world, action_id=action_id)
+    is_feas = p_res.decision == SolverDecision.FEASIBLE
+    ref_ans = next((o.id for o in question.options if o.text.lower() == ("yes" if is_feas else "no")), "A")
+
+    with tempfile.TemporaryDirectory() as td:
+        pub_path = Path(td) / f"scene_{world.seed}.png"
+        pub_sha = render_public_png(world, question, pub_path)
+        pub_b64 = base64.b64encode(pub_path.read_bytes()).decode("ascii")
+        margin = i_res.witness.signed_margin_mm if i_res.witness else None
+        vis = validate_visual_evidence(world, question, pub_path, signed_margin_mm=margin)
+
+        proof_b64 = ""
+        witness = i_res.witness or p_res.witness
+        if witness is not None:
+            ovl_path = Path(td) / "proof.png"
+            render_proof_overlay_png(world, witness, ovl_path)
+            proof_b64 = base64.b64encode(ovl_path.read_bytes()).decode("ascii")
+
+    cert = build_certificate(world, question, ref_ans, action_id, p_res, i_res)
+    cert_check = verify_certificate(world, question, cert)
+
+    return {
+        "world": world,
+        "question": question,
+        "public_image_b64": pub_b64,
+        "public_image_sha256": pub_sha,
+        "proof_image_b64": proof_b64,
+        "agreed": agreed,
+        "agreement_message": agree_msg,
+        "reference_answer": ref_ans,
+        "primary": p_res,
+        "independent": i_res,
+        "certificate": cert,
+        "certificate_valid": cert_check.passed,
+        "visual_validation": vis,
+    }
+
+
+@app.get("/", response_class=HTMLResponse)
+def studio_home() -> HTMLResponse:
+    idx = WEB_DIR / "index.html"
+    if idx.exists():
+        return HTMLResponse(idx.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>ActuGlyph v0.3.0 API Running</h1><p>Open /docs for OpenAPI schema.</p>")
+
+
+@app.get("/health")
+def health() -> Dict[str, Any]:
+    return {
+        "service": "actuglyph",
+        "version": __version__,
+        "git_revision": _git_short_head(),
+        "status": "ok",
+        "providers": {
+            "openai": bool(os.getenv("OPENAI_API_KEY")),
+            "gemini": bool(os.getenv("GEMINI_API_KEY")),
+        },
+        "real_model_evaluation_configured": bool(os.getenv("OPENAI_API_KEY") or os.getenv("GEMINI_API_KEY")),
+    }
+
+
+@app.get("/v1/templates")
+def get_templates() -> Dict[str, Any]:
+    return {"templates": list_templates()}
+
+
+@app.post("/v1/scenes")
+def create_scene(req: SceneCreateRequest) -> Dict[str, Any]:
+    if req.template not in TEMPLATE_REGISTRY:
+        raise HTTPException(status_code=400, detail=f"Unknown template '{req.template}'")
+    gen_fn = TEMPLATE_REGISTRY[req.template]
+    world, question = gen_fn(req.seed) if req.template == "service_assembly" else gen_fn(req.seed, target_margin_mm=req.target_margin_mm)
+    bundle = _solve_render_scene(world, question)
+    scene_id = world.world_id
+    _SCENES[scene_id] = bundle
+    return {
+        "scene_id": scene_id,
+        "template": req.template,
+        "seed": req.seed,
+        "public": {
+            "question": question.prompt_text,
+            "options": [to_jsonable(o) for o in question.options],
+            "image_data_url": f"data:image/png;base64,{bundle['public_image_b64']}",
+            "image_sha256": bundle["public_image_sha256"],
+        },
+        "validation_summary": {
+            "agreed": bundle["agreed"],
+            "visual_passed": bundle["visual_validation"].passed,
+            "certificate_valid": bundle["certificate_valid"],
+        },
+    }
+
+
+@app.get("/v1/tasks/{scene_id}/public")
+def get_task_public(scene_id: str) -> Dict[str, Any]:
+    sid = _safe_id(scene_id)
+    if sid not in _SCENES:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    b = _SCENES[sid]
+    return {
+        "task_id": sid,
+        "question": b["question"].prompt_text,
+        "options": [to_jsonable(o) for o in b["question"].options],
+        "image_data_url": f"data:image/png;base64,{b['public_image_b64']}",
+        "image_sha256": b["public_image_sha256"],
+    }
+
+
+@app.get("/v1/tasks/{scene_id}/witness")
+def get_task_witness(scene_id: str) -> Dict[str, Any]:
+    sid = _safe_id(scene_id)
+    if sid not in _SCENES:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    b = _SCENES[sid]
+    return {
+        "scene_id": sid,
+        "reference_answer": b["reference_answer"],
+        "agreed": b["agreed"],
+        "agreement_message": b["agreement_message"],
+        "primary": to_jsonable(b["primary"]),
+        "independent": to_jsonable(b["independent"]),
+        "certificate": to_jsonable(b["certificate"]),
+        "certificate_valid": b["certificate_valid"],
+        "visual_validation": to_jsonable(b["visual_validation"]),
+        "proof_image_data_url": f"data:image/png;base64,{b['proof_image_b64']}" if b["proof_image_b64"] else "",
+    }
+
+
+@app.post("/v1/scenes/{scene_id}/mutations")
+def mutate_scene(scene_id: str, req: MutationRequest) -> Dict[str, Any]:
+    sid = _safe_id(scene_id)
+    if sid not in _SCENES:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    parent = _SCENES[sid]
+    try:
+        op = MutationOperator(req.operator)
+        mut_world, changed, preserved = apply_mutation(parent["world"], op, req.parameters)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    bundle = _solve_render_scene(mut_world, parent["question"])
+    child_id = f"{mut_world.world_id}-{uuid.uuid4().hex[:6]}"
+    _SCENES[child_id] = bundle
+    return {
+        "parent_scene_id": sid,
+        "child_scene_id": child_id,
+        "operator": op.value,
+        "changed_fields": list(changed),
+        "preserved_fields": list(preserved),
+        "geometry_hash_preserved": parent["world"].geometry_hash() == mut_world.geometry_hash(),
+        "answer_flipped": bundle["reference_answer"] != parent["reference_answer"],
+        "public": {
+            "question": parent["question"].prompt_text,
+            "options": [to_jsonable(o) for o in parent["question"].options],
+            "image_data_url": f"data:image/png;base64,{bundle['public_image_b64']}",
+        },
+        "validation_summary": {
+            "agreed": bundle["agreed"],
+            "visual_passed": bundle["visual_validation"].passed,
+            "certificate_valid": bundle["certificate_valid"],
+        },
+    }
+
+
+@app.post("/v1/boundary-atlas")
+def run_boundary_atlas_endpoint(req: BoundaryAtlasRequest) -> Dict[str, Any]:
+    atlas = build_opening_width_atlas(seed=req.seed, out_dir=None)
+    resp: Dict[str, Any] = {"opening_width_atlas": atlas}
+    if req.include_nonmonotonic:
+        resp["nonmonotonic_blocker_certificate"] = to_jsonable(build_nonmonotonic_blocker_atlas(seed=req.seed))
+    return resp
+
+
+@app.post("/v1/intervention-iq")
+def run_intervention_iq_endpoint(req: InterventionIQRequest) -> Dict[str, Any]:
+    return build_intervention_iq_case(seed=req.seed, out_dir=None, allow_tie=req.allow_tie)
+
+
+@app.post("/v1/datasets")
+def create_dataset_endpoint(req: DatasetCreateRequest) -> Dict[str, Any]:
+    job_id = f"job-{uuid.uuid4().hex[:8]}"
+    out_dir = DATA_ROOT / f"api_{job_id}"
+    manifest = generate_dataset(out_dir=out_dir, master_seed=req.seed, num_families=min(req.families, 50), split=DatasetSplit(req.split))
+    vrep = verify_dataset(out_dir)
+    _JOBS[job_id] = {"job_id": job_id, "status": "succeeded" if vrep.passed else "failed", "dataset_dir": str(out_dir), "manifest": to_jsonable(manifest), "verified": vrep.passed}
+    return _JOBS[job_id]
+
+
+@app.get("/v1/jobs/{job_id}")
+def get_job(job_id: str) -> Dict[str, Any]:
+    jid = _safe_id(job_id)
+    if jid not in _JOBS:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return _JOBS[jid]
+
+
+@app.post("/v1/jobs/{job_id}/cancel")
+def cancel_job(job_id: str) -> Dict[str, Any]:
+    jid = _safe_id(job_id)
+    if jid not in _JOBS:
+        raise HTTPException(status_code=404, detail="Job not found")
+    _JOBS[jid]["status"] = "cancelled"
+    return _JOBS[jid]
+
+
+@app.post("/v1/curriculum")
+def create_curriculum_endpoint(req: CurriculumRequest) -> Dict[str, Any]:
+    out_dir = DATA_ROOT / f"curriculum_{uuid.uuid4().hex[:6]}"
+    rec = generate_targeted_curriculum(req.source_task_id, ReasoningMechanism(req.mechanism), req.weakness, out_dir, seed=req.seed, num_families=min(req.families, 10))
+    return to_jsonable(rec)
+
+
+@app.get("/v1/datasets/{dataset_name}/export")
+def export_dataset_manifest(dataset_name: str) -> Dict[str, Any]:
+    dname = _safe_id(dataset_name)
+    mpath = DATA_ROOT / dname / "manifest.json"
+    if not mpath.exists():
+        raise HTTPException(status_code=404, detail="Dataset manifest not found")
+    return json.loads(mpath.read_text(encoding="utf-8"))

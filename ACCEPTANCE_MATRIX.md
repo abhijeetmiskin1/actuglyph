@@ -1,19 +1,18 @@
-# ActuGlyph Acceptance Matrix
+# ActuGlyph v0.3.0 Acceptance Matrix
 
-Status values: `NOT_STARTED`, `IN_PROGRESS`, `PASS`, `FAIL`, `BLOCKED`, `NOT_APPLICABLE`.
+Granular status taxonomy: `IMPLEMENTED`, `UNIT_VERIFIED`, `INTEGRATION_VERIFIED`, `HOST_VERIFIED`, `REAL_EXPERIMENT_VERIFIED`, `BLOCKED`, `FAILED`.
 
 | Gate | Description | Status | Evidence / Blocker |
 |---|---|---|---|
-| G0 | Official requirements mapped or explicitly marked unavailable | IN_PROGRESS | Public Hack2skill page verified; private participant portal schema unavailable without login (`docs/organizer-requirements.md`) |
-| G1 | Vertical slice: fresh seed -> world -> image -> reference -> checked proof | NOT_STARTED | Pending Wave 1-2 |
-| G2 | Geometry integrity: independent verification + disagreement/unknown rejection | NOT_STARTED | Pending Team B & Team C |
-| G3 | Meaningful variation: >=3 distinct verified reasoning mechanisms | NOT_STARTED | Translational, Rotational, Dependency Planning |
-| G4 | Controlled mutations: verified flip & appearance-preserving families | NOT_STARTED | Pending Team D |
-| G5 | Visual validity: VisionGuard checks, leakage controls, blind human audit | NOT_STARTED | Pending Team E & human audit |
-| G6 | Reproduction: locked dataset verified & reproduced via CLI | NOT_STARTED | Pending Team E |
-| G7 | Real model evaluation: actual multimodal model run recorded | BLOCKED | No provider API key in current environment; adapter & budget controls will be built and tested |
-| G8 | Executable action intelligence: ActionReplay plan verification | NOT_STARTED | Pending Team F |
-| G9 | Signature feature: CounterForge / FaultTrace / SkillForge workflow | NOT_STARTED | Pending Team G |
-| G10 | Clean installation: clean checkout / venv / container smoke test | NOT_STARTED | Pending Team I |
-| G11 | Submission integrity: candidate commit + checksums + manifests | NOT_STARTED | Pending Campaign 6 |
-| G12 | Final demonstration: live seed + mutation + proof reveal studio | NOT_STARTED | Pending Team H |
+| V3-G1 | Source integrity & authoritative provenance | `HOST_VERIFIED` | Authoritative macOS repo `/Users/abhijeetmiskin/AppData/Hack2s/actuglyph` committed cleanly on `main`; v0.3.0 archive checksummed |
+| V3-G2 | Mathematical correctness (adversarial geometry & planning) | `HOST_VERIFIED` | `tests/geometry/test_geometry_audit.py` + `tests/integration/test_v3_system.py` pass on macOS; `verification/geometry-audit.json` |
+| V3-G3 | Certificate integrity & fault rejection | `HOST_VERIFIED` | 8 corruption vectors + AST zero-import isolation verified in `tests/adversarial/test_verifier_certificates.py` |
+| V3-G4 | Visual validity & invalid-candidate rejection | `HOST_VERIFIED` (automated) / `BLOCKED` (human review) | 5 adversarial visual invalid modes rejected; 48-item blind review sheet exported to `runs/human-audit/blind_review.jsonl`; awaiting human reviewers |
+| V3-G5 | BoundaryAtlas (certified physical boundary + sweep) | `HOST_VERIFIED` | `runs/boundary-atlas/boundary_atlas.json` (5 queries on M=81 via `O(log M)` binary search; nonmonotonic blocker enumeration verified) |
+| V3-G6 | InterventionIQ (finite-domain minimum-cost proof) | `HOST_VERIFIED` | `runs/intervention-iq/intervention_iq_s42.json` (`PROVEN_OPTIMAL` + tie & cheaper-`UNKNOWN` tests passing) |
+| V3-G7 | Real authorized multimodal model evaluation | `BLOCKED` | No `GEMINI_API_KEY` or `OPENAI_API_KEY` configured in host environment; adapters updated to Gemini 3.5/3.8 & tested |
+| V3-G8 | Research evidence from real model runs | `BLOCKED` | Dependent on V3-G7 credentials; mock results strictly excluded from research claims |
+| V3-G9 | Measured performance baseline | `HOST_VERIFIED` | `verification/performance-baseline.json` (46.53 tasks/s gen, 592.7 tasks/s verify, 2.91 MB peak RAM on macOS arm64) |
+| V3-G10 | Product integration (FastAPI + Research Studio + CLI) | `HOST_VERIFIED` | Live `TestClient` + CLI smoke tests pass across scenes, mutations, proofs, BoundaryAtlas, InterventionIQ, ViewQuest |
+| V3-G11 | Reproducibility & manifest verification | `HOST_VERIFIED` | `runs/smoke` (48 tasks, 48 certs, 7 structural signatures) verified and reproduced bit-for-bit in `runs/reproduction` |
+| V3-G12 | Clean installation & container verification | `HOST_VERIFIED` (venv) / `BLOCKED` (Docker daemon) | Host Python 3.11.18 `.venv` verified; Docker binary installed but daemon not running (`unix:///var/run/docker.sock` absent) |

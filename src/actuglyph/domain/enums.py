@@ -1,4 +1,4 @@
-"""Canonical enumerations for ActuGlyph domain contracts."""
+"""Canonical enumerations for ActuGlyph v0.3.0 domain contracts."""
 
 from __future__ import annotations
 
@@ -6,8 +6,6 @@ from enum import Enum
 
 
 class SolverDecision(str, Enum):
-    """Canonical decision returned by every geometric solver and verifier."""
-
     FEASIBLE = "FEASIBLE"
     BLOCKED = "BLOCKED"
     UNKNOWN = "UNKNOWN"
@@ -16,8 +14,6 @@ class SolverDecision(str, Enum):
 
 
 class TaskLifecycleStatus(str, Enum):
-    """Lifecycle states of a generated visual reasoning task."""
-
     DRAFT = "DRAFT"
     PRIMARY_SOLVED = "PRIMARY_SOLVED"
     INDEPENDENTLY_CHECKED = "INDEPENDENTLY_CHECKED"
@@ -30,8 +26,6 @@ class TaskLifecycleStatus(str, Enum):
 
 
 class PlanReplayStatus(str, Enum):
-    """Structured outcome of ActionReplay plan verification."""
-
     VALID_PLAN = "VALID_PLAN"
     INVALID_PRECONDITION = "INVALID_PRECONDITION"
     GEOMETRIC_COLLISION = "GEOMETRIC_COLLISION"
@@ -43,8 +37,6 @@ class PlanReplayStatus(str, Enum):
 
 
 class ShapeKind(str, Enum):
-    """Supported 2D rigid-body geometric primitives."""
-
     RECT = "rect"
     CIRCLE = "circle"
     POLYGON = "polygon"
@@ -52,8 +44,6 @@ class ShapeKind(str, Enum):
 
 
 class ActionType(str, Enum):
-    """Supported finite action primitives."""
-
     TRANSLATE = "translate"
     ROTATE = "rotate"
     RELEASE_FASTENER = "release_fastener"
@@ -61,25 +51,20 @@ class ActionType(str, Enum):
 
 
 class ContactPolicy(str, Enum):
-    """Collision and touching policy for rigid bodies."""
-
     STRICT = "strict"
     STRICT_EXCEPT_DECLARED = "strict_except_declared"
     TOUCH_ALLOWED = "touch_allowed"
 
 
 class ReasoningMechanism(str, Enum):
-    """Distinct physical reasoning mechanisms."""
-
     TRANSLATIONAL_FEASIBILITY = "translational_feasibility"
     ROTATIONAL_CLEARANCE = "rotational_clearance"
     DEPENDENCY_PLANNING = "dependency_planning"
     MINIMUM_INTERVENTION = "minimum_intervention"
+    ACTIVE_OBSERVATION = "active_observation"
 
 
 class MutationOperator(str, Enum):
-    """Typed operator registry for CausalMatrix / Physics Mutation Testing."""
-
     SHIFT_BLOCKER = "shift_blocker"
     RESIZE_OPENING = "resize_opening"
     CHANGE_TOOL_DIMENSIONS = "change_tool_dimensions"
@@ -96,8 +81,6 @@ class MutationOperator(str, Enum):
 
 
 class MutationRelation(str, Enum):
-    """Expected or verified relationship between parent and mutated worlds."""
-
     FLIP = "flip"
     PRESERVE = "preserve"
     CHANGE_SET = "change_set"
@@ -105,8 +88,6 @@ class MutationRelation(str, Enum):
 
 
 class DatasetSplit(str, Enum):
-    """Isolated dataset partition namespaces."""
-
     DEVELOPMENT = "development"
     FIXED_TEST = "fixed_test"
     ADAPTIVE_DISCOVERY = "adaptive_discovery"
@@ -116,9 +97,21 @@ class DatasetSplit(str, Enum):
 
 
 class AnswerType(str, Enum):
-    """Supported public answer contract formats."""
-
     CHOICE = "choice"
     BOOLEAN = "boolean"
     INTEGER = "integer"
     ACTION_PLAN = "action_plan"
+
+
+class MonotonicityKind(str, Enum):
+    NONDECREASING_FEASIBILITY = "nondecreasing_feasibility"
+    NONINCREASING_FEASIBILITY = "nonincreasing_feasibility"
+    NONMONOTONIC_OR_UNPROVEN = "nonmonotonic_or_unproven"
+
+
+class OptimalityStatus(str, Enum):
+    PROVEN_OPTIMAL = "PROVEN_OPTIMAL"
+    PROVEN_TIED_OPTIMAL = "PROVEN_TIED_OPTIMAL"
+    BEST_KNOWN_UNPROVEN = "BEST_KNOWN_UNPROVEN"
+    INFEASIBLE = "INFEASIBLE"
+    UNKNOWN = "UNKNOWN"

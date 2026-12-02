@@ -1,3 +1,3 @@
-"""ActuGlyph: Visual-to-Action Intelligence Engine."""
+"""ActuGlyph: Certified Physical Intelligence Lab."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

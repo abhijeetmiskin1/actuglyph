@@ -1,0 +1,26 @@
+{
+  "release_version": "0.3.0",
+  "environment": "macOS-26.3-arm64 (Python 3.11.18)",
+  "gates": {
+    "V3-G1_source_integrity": "HOST_VERIFIED",
+    "V3-G2_mathematical_correctness": "HOST_VERIFIED",
+    "V3-G3_certificate_integrity": "HOST_VERIFIED",
+    "V3-G4_visual_validity_automated": "HOST_VERIFIED",
+    "V3-G4_blind_human_review": "BLOCKED",
+    "V3-G5_boundary_atlas": "HOST_VERIFIED",
+    "V3-G6_intervention_iq": "HOST_VERIFIED",
+    "V3-G7_real_model_evaluation": "BLOCKED",
+    "V3-G8_research_evidence_real_models": "BLOCKED",
+    "V3-G9_performance_baseline": "HOST_VERIFIED",
+    "V3-G10_product_integration": "HOST_VERIFIED",
+    "V3-G11_reproducibility": "HOST_VERIFIED",
+    "V3-G12_clean_venv_install": "HOST_VERIFIED",
+    "V3-G12_docker_daemon_build": "BLOCKED"
+  },
+  "smoke_manifest_sha256": "05e55ccb0467efee9fb0d18d11ac80a698c642bf8f9bf146d1ca7b2e4580f092",
+  "blockers": [
+    "No authorized GEMINI_API_KEY or OPENAI_API_KEY configured in host environment (V3-G7, V3-G8).",
+    "Blind human review exported to runs/human-audit/blind_review.jsonl (48 items) awaiting human reviewers (V3-G4).",
+    "Docker daemon not running on host macOS (unix:///var/run/docker.sock unavailable) (V3-G12 Docker)."
+  ]
+}

@@ -1,0 +1,338 @@
+"""ActuGlyph v0.3.0 command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from actuglyph import __version__
+from actuglyph.curriculum import generate_targeted_curriculum
+from actuglyph.datasets import (
+    export_blind_human_audit,
+    export_organizer_jsonl,
+    generate_dataset,
+    reproduce_dataset,
+    verify_dataset,
+)
+from actuglyph.diagnostics import reduce_counterexample, run_faulttrace_probes
+from actuglyph.domain import (
+    DatasetSplit,
+    PrivateTaskRecord,
+    PublicTaskRecord,
+    QuestionContract,
+    ReasoningMechanism,
+    to_jsonable,
+)
+from actuglyph.evaluation import create_adapter, run_evaluation
+from actuglyph.metrics import compute_evaluation_metrics, generate_markdown_report
+from actuglyph.mutations import build_intervention_iq_case, build_nonmonotonic_blocker_atlas, build_opening_width_atlas
+from actuglyph.worlds import build_viewquest_case
+
+
+def cmd_doctor(_args: argparse.Namespace) -> int:
+    deps = {}
+    for mod in ("pydantic", "numpy", "shapely", "PIL", "fastapi", "uvicorn", "httpx"):
+        try:
+            m = __import__(mod)
+            deps[mod] = getattr(m, "__version__", "installed")
+        except ImportError:
+            deps[mod] = "MISSING"
+
+    providers = {
+        "OPENAI_API_KEY": "configured" if os.getenv("OPENAI_API_KEY") else "not_configured",
+        "GEMINI_API_KEY": "configured" if os.getenv("GEMINI_API_KEY") else "not_configured",
+        "ANTHROPIC_API_KEY": "configured" if os.getenv("ANTHROPIC_API_KEY") else "not_configured",
+        "OLLAMA_VISION_MODEL": os.getenv("OLLAMA_VISION_MODEL") or "not_configured",
+    }
+    report = {
+        "actuglyph_version": __version__,
+        "python": sys.version.split()[0],
+        "dependencies": deps,
+        "model_providers": providers,
+        "offline_factory_ready": all(v != "MISSING" for v in deps.values()),
+    }
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report["offline_factory_ready"] else 1
+
+
+def cmd_generate(args: argparse.Namespace) -> int:
+    split = DatasetSplit(args.split)
+    templates = tuple(t.strip() for t in args.templates.split(",") if t.strip()) if args.templates else (
+        "battery_bay",
+        "tool_station",
+        "motor_cradle",
+        "service_assembly",
+    )
+    manifest = generate_dataset(
+        out_dir=Path(args.out),
+        master_seed=args.seed,
+        num_families=args.families,
+        templates=templates,
+        split=split,
+    )
+    print(
+        json.dumps(
+            {
+                "dataset_id": manifest.dataset_id,
+                "accepted_tasks": manifest.accepted_tasks,
+                "rejected_tasks": manifest.rejected_tasks,
+                "families": len(manifest.family_ids),
+                "unique_structural_signatures": manifest.unique_structural_signatures,
+                "mechanisms": manifest.mechanism_counts,
+                "manifest_sha256": manifest.manifest_sha256,
+                "out": str(args.out),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0 if manifest.accepted_tasks > 0 else 1
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    rep = verify_dataset(Path(args.dataset))
+    print(json.dumps({"passed": rep.passed, "checked_tasks": rep.checked_tasks, "checked_certificates": rep.checked_certificates, "errors": list(rep.errors)}, indent=2, sort_keys=True))
+    return 0 if rep.passed else 1
+
+
+def cmd_reproduce(args: argparse.Namespace) -> int:
+    ok, msg = reproduce_dataset(Path(args.manifest), Path(args.out))
+    print(json.dumps({"reproduced": ok, "message": msg, "out": str(args.out)}, indent=2, sort_keys=True))
+    return 0 if ok else 1
+
+
+def cmd_boundary_atlas(args: argparse.Namespace) -> int:
+    res = build_opening_width_atlas(seed=args.seed, out_dir=Path(args.out))
+    nonmono = build_nonmonotonic_blocker_atlas(seed=args.seed)
+    summary = {
+        "opening_width_certificate": res["certificate"],
+        "sweep_tasks_count": len(res["sweep_tasks"]),
+        "nonmonotonic_blocker_intervals": list(nonmono.reference_intervals),
+        "out": str(args.out),
+    }
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_intervention_iq(args: argparse.Namespace) -> int:
+    res = build_intervention_iq_case(seed=args.seed, out_dir=Path(args.out), allow_tie=args.allow_tie)
+    print(json.dumps(res, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_viewquest(args: argparse.Namespace) -> int:
+    bundle = build_viewquest_case(out_dir=Path(args.out), seed=args.seed)
+    print(
+        json.dumps(
+            {
+                "initial_image_identical": bundle.initial_image_identical,
+                "initial_sha256": bundle.initial_sha256,
+                "optimal_resolving_view": bundle.optimal_resolving_view,
+                "optimal_view_cost": bundle.optimal_view_cost,
+                "views": bundle.views,
+                "out": str(args.out),
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    return 0 if bundle.initial_image_identical else 1
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    adapter = create_adapter(args.adapter)
+    ok_cfg, msg_cfg = adapter.validate_configuration()
+    if not ok_cfg:
+        print(json.dumps({"status": "unconfigured", "adapter": args.adapter, "message": msg_cfg}, indent=2))
+        return 2
+    ok_vis, msg_vis = adapter.check_vision_support()
+    if not ok_vis:
+        print(json.dumps({"status": "unsupported_vision", "adapter": args.adapter, "message": msg_vis}, indent=2))
+        return 2
+
+    out_jsonl = Path(args.out) if args.out else Path(args.dataset) / "evaluation.jsonl"
+    records = run_evaluation(
+        dataset_dir=Path(args.dataset),
+        adapter=adapter,
+        out_jsonl=out_jsonl,
+        budget_requests=args.budget_requests,
+        max_spend_usd=args.max_spend_usd,
+        control_mode=args.control_mode,
+        trial_id=args.trial_id,
+    )
+    metrics = compute_evaluation_metrics(Path(args.dataset), out_jsonl)
+    print(json.dumps({"records_written": len(records), "out": str(out_jsonl), "metrics": metrics}, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    eval_path = Path(args.evaluation)
+    dataset_dir = Path(args.dataset) if args.dataset else eval_path.parent
+    adapter = create_adapter(args.adapter)
+    ok_cfg, msg_cfg = adapter.validate_configuration()
+    if not ok_cfg:
+        print(json.dumps({"status": "unconfigured", "message": msg_cfg}, indent=2))
+        return 2
+
+    evals = [json.loads(line) for line in eval_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    failed = [e for e in evals if not e.get("is_correct") and not e.get("transport_error")]
+    if not failed:
+        print(json.dumps({"status": "no_failures_observed", "checked_records": len(evals)}, indent=2))
+        return 0
+
+    pub_map = {r["task_id"]: PublicTaskRecord(**r) for r in (json.loads(l) for l in (dataset_dir / "public" / "tasks.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())}
+    priv_map = {r["task_id"]: PrivateTaskRecord(**r) for r in (json.loads(l) for l in (dataset_dir / "private" / "tasks.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())}
+
+    tid = failed[0]["task_id"]
+    pub, priv = pub_map[tid], priv_map[tid]
+    assert priv.world is not None
+    q = QuestionContract(
+        question_id=f"diag-{tid}",
+        mechanism=pub.mechanism,
+        prompt_text=pub.question,
+        answer_type=pub.answer_type,
+        options=pub.options,
+        required_evidence_ids=tuple(c.id for c in priv.world.components if c.role in ("target", "tool", "bracket"))[:3],
+    )
+    _, cf_rec = reduce_counterexample(priv.world, q, pub, priv.reference_answer, adapter, dataset_dir / "diagnostics" / tid, max_requests=max(6, args.max_requests // 2))
+    ft_rec = run_faulttrace_probes(priv.world, pub, dataset_dir / "public" / pub.image_relpath, priv.reference_answer, adapter, max_requests=max(4, args.max_requests // 2))
+    out_path = dataset_dir / "diagnostics" / f"{tid}_report.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"counterforge": to_jsonable(cf_rec), "faulttrace": to_jsonable(ft_rec)}
+    out_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_curriculum(args: argparse.Namespace) -> int:
+    rec = generate_targeted_curriculum(args.source_task_id, ReasoningMechanism(args.mechanism), args.weakness, Path(args.out), seed=args.seed, num_families=args.families)
+    print(json.dumps(to_jsonable(rec), indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    text = generate_markdown_report(Path(args.run), Path(args.out))
+    print(f"Wrote report to {args.out} ({len(text)} chars)")
+    return 0
+
+
+def cmd_export_organizer(args: argparse.Namespace) -> int:
+    count = export_organizer_jsonl(Path(args.dataset), Path(args.out), include_private_answers=args.include_private)
+    print(json.dumps({"exported_tasks": count, "out": str(args.out)}, indent=2))
+    return 0
+
+
+def cmd_export_human_audit(args: argparse.Namespace) -> int:
+    count = export_blind_human_audit(Path(args.dataset), Path(args.out), max_items=args.max_items)
+    print(json.dumps({"exported_blind_items": count, "out": str(args.out)}, indent=2))
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run("actuglyph.api.app:app", host=args.host, port=args.port, reload=False)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="actuglyph", description="ActuGlyph v0.3.0 Certified Physical Intelligence Lab")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("doctor", help="Inspect runtime, dependencies, and provider configuration").set_defaults(func=cmd_doctor)
+
+    pg = sub.add_parser("generate", help="Generate a verified synthetic visual task dataset")
+    pg.add_argument("--seed", type=int, default=42)
+    pg.add_argument("--families", type=int, default=12)
+    pg.add_argument("--templates", type=str, default="")
+    pg.add_argument("--split", type=str, default=DatasetSplit.FIXED_TEST.value)
+    pg.add_argument("--out", type=str, default="runs/smoke")
+    pg.set_defaults(func=cmd_generate)
+
+    pv = sub.add_parser("verify", help="Independently verify dataset checksums, isolation, and certificates")
+    pv.add_argument("--dataset", type=str, required=True)
+    pv.set_defaults(func=cmd_verify)
+
+    pr = sub.add_parser("reproduce", help="Deterministically reproduce a dataset from its manifest")
+    pr.add_argument("--manifest", type=str, required=True)
+    pr.add_argument("--out", type=str, required=True)
+    pr.set_defaults(func=cmd_reproduce)
+
+    pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
+    pba.add_argument("--seed", type=int, default=42)
+    pba.add_argument("--out", type=str, default="runs/boundary-atlas")
+    pba.set_defaults(func=cmd_boundary_atlas)
+
+    piq = sub.add_parser("intervention-iq", help="Generate certified InterventionIQ minimum-cost intervention case")
+    piq.add_argument("--seed", type=int, default=42)
+    piq.add_argument("--allow-tie", action="store_true")
+    piq.add_argument("--out", type=str, default="runs/intervention-iq")
+    piq.set_defaults(func=cmd_intervention_iq)
+
+    pvq = sub.add_parser("viewquest", help="Generate certified ViewQuest observational indistinguishability case")
+    pvq.add_argument("--seed", type=int, default=701)
+    pvq.add_argument("--out", type=str, default="runs/viewquest")
+    pvq.set_defaults(func=cmd_viewquest)
+
+    pe = sub.add_parser("evaluate", help="Evaluate a configured multimodal model adapter")
+    pe.add_argument("--dataset", type=str, required=True)
+    pe.add_argument("--adapter", type=str, required=True)
+    pe.add_argument("--budget-requests", type=int, default=48)
+    pe.add_argument("--max-spend-usd", type=float, default=5.0)
+    pe.add_argument("--control-mode", type=str, default="standard", choices=["standard", "text_only", "swapped_image"])
+    pe.add_argument("--trial-id", type=str, default="trial-0")
+    pe.add_argument("--out", type=str, default="")
+    pe.set_defaults(func=cmd_evaluate)
+
+    pd = sub.add_parser("diagnose", help="Run CounterForge reduction and FaultTrace probes on observed failures")
+    pd.add_argument("--evaluation", type=str, required=True)
+    pd.add_argument("--dataset", type=str, default="")
+    pd.add_argument("--adapter", type=str, default="mock:always_A")
+    pd.add_argument("--max-requests", type=int, default=20)
+    pd.set_defaults(func=cmd_diagnose)
+
+    pc = sub.add_parser("curriculum", help="Generate SkillForge failure-targeted curriculum tasks")
+    pc.add_argument("--source-task-id", type=str, default="manual-target")
+    pc.add_argument("--mechanism", type=str, default=ReasoningMechanism.ROTATIONAL_CLEARANCE.value)
+    pc.add_argument("--weakness", type=str, default="Wrench rotational clearance misjudgment")
+    pc.add_argument("--seed", type=int, default=9001)
+    pc.add_argument("--families", type=int, default=4)
+    pc.add_argument("--out", type=str, default="runs/curriculum")
+    pc.set_defaults(func=cmd_curriculum)
+
+    prep = sub.add_parser("report", help="Generate Markdown evaluation and dataset report")
+    prep.add_argument("--run", type=str, required=True)
+    prep.add_argument("--out", type=str, required=True)
+    prep.set_defaults(func=cmd_report)
+
+    pex = sub.add_parser("export-organizer", help="Export dataset in flat organizer-compatible JSONL")
+    pex.add_argument("--dataset", type=str, required=True)
+    pex.add_argument("--out", type=str, required=True)
+    pex.add_argument("--include-private", action="store_true")
+    pex.set_defaults(func=cmd_export_organizer)
+
+    pha = sub.add_parser("export-human-audit", help="Export stratified blind human-review JSONL without answers")
+    pha.add_argument("--dataset", type=str, required=True)
+    pha.add_argument("--out", type=str, required=True)
+    pha.add_argument("--max-items", type=int, default=50)
+    pha.set_defaults(func=cmd_export_human_audit)
+
+    ps = sub.add_parser("serve", help="Start ActuGlyph FastAPI server and Research Studio")
+    ps.add_argument("--host", type=str, default="127.0.0.1")
+    ps.add_argument("--port", type=int, default=8000)
+    ps.set_defaults(func=cmd_serve)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,26 @@
+{
+  "audit_version": "0.3.0",
+  "clearance_semantics": "Euclidean surface-to-surface distance >= clearance_mm",
+  "independent_verifier_ast_isolation": {
+    "imports_geometry": false,
+    "imports_shapely": false,
+    "enforced_by": "tests/adversarial/test_verifier_certificates.py::test_verifier_never_imports_geometry_or_shapely"
+  },
+  "audited_edge_cases": [
+    "zero_displacement_translation",
+    "negative_and_diagonal_translation",
+    "intermediate_collision_clear_endpoints",
+    "initial_overlap_rejected_invalid",
+    "allowed_vs_forbidden_contact",
+    "near_threshold_tolerance_unknown",
+    "rotation_zero_sweep_invalid",
+    "rotation_full_360_revolution",
+    "rotation_initial_overlap_invalid",
+    "rotation_angular_wraparound_340_to_40",
+    "z_layer_disjoint_and_boundary_contact",
+    "self_intersecting_polygon_invalid",
+    "solver_disagreement_artifact_capture",
+    "certificate_fault_injection_8_vectors"
+  ],
+  "status": "HOST_VERIFIED"
+}
