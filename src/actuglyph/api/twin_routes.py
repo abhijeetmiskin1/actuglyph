@@ -31,17 +31,28 @@ from actuglyph.render import render_public_png
 from actuglyph.twin import (
     Cuboid3D,
     MovingBodyExtents,
+    ObstacleUncertainty,
     POLICY_PENETRATION_FORBIDDEN,
+    UncertaintyContract,
+    analyze_path_robustness,
     build_motion_trace,
+    build_standard_ambiguous_pair,
+    compare_certified_routes,
     compute_clearance_slice,
+    evaluate_active_perception_step,
     export_twin_to_glb,
     export_twin_to_gltf,
     measure_canonical_components,
     plan_certified_3d_path,
+    plan_robust_3d_path,
+    render_cuboid_view,
+    select_min_informative_observation,
     solve_3d_cuboid_translation,
     validate_action_sequence,
     verify_3d_cuboid_translation_cspace,
+    verify_observational_equivalence,
     verify_path_certificate,
+    verify_robust_path_certificate,
     world_to_twin_scene,
 )
 from actuglyph.verifier import check_agreement, verify_action
@@ -614,3 +625,153 @@ def run_clearance_field(req: ClearanceFieldRequest) -> Dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class RouteCompareRequest(BaseModel):
+    moving_id: str = "payload_cuboid"
+    wx: float = 24.0
+    wy: float = 24.0
+    wz: float = 16.0
+    start: Tuple[float, float, float] = (0.0, 0.0, 10.0)
+    goal: Tuple[float, float, float] = (120.0, 0.0, 10.0)
+    obstacles: List[CuboidPayload] = Field(
+        default_factory=lambda: [
+            CuboidPayload(id="wall_center", cx=60.0, cy=0.0, cz=10.0, wx=24.0, wy=60.0, wz=30.0)
+        ]
+    )
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]] = (
+        (-40.0, 180.0),
+        (-100.0, 100.0),
+        (-20.0, 80.0),
+    )
+    step_mm: float = 20.0
+    base_clearance_mm: float = 2.0
+    high_clearance_mm: float = 10.0
+
+
+class RobustPlanRequest(BaseModel):
+    moving_id: str = "payload_cuboid"
+    wx: float = 24.0
+    wy: float = 24.0
+    wz: float = 16.0
+    start: Tuple[float, float, float] = (0.0, 0.0, 10.0)
+    goal: Tuple[float, float, float] = (120.0, 0.0, 10.0)
+    obstacles: List[CuboidPayload] = Field(
+        default_factory=lambda: [
+            CuboidPayload(id="wall_center", cx=60.0, cy=0.0, cz=10.0, wx=24.0, wy=60.0, wz=30.0)
+        ]
+    )
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]] = (
+        (-40.0, 180.0),
+        (-100.0, 100.0),
+        (-20.0, 80.0),
+    )
+    step_mm: float = 20.0
+    clearance_mm: float = 2.0
+    moving_dim_tol_mm: float = 4.0
+    obs_pos_tol_mm: float = 6.0
+    obs_dim_tol_mm: float = 2.0
+
+
+@router.post("/pathforge/compare-routes")
+def run_route_compare(req: RouteCompareRequest) -> Dict[str, Any]:
+    if len(req.obstacles) > MAX_OBSTACLES:
+        raise HTTPException(status_code=400, detail=f"Too many obstacles (max {MAX_OBSTACLES})")
+    try:
+        ext = MovingBodyExtents.centered(req.wx, req.wy, req.wz)
+        obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        return compare_certified_routes(
+            req.moving_id, ext, req.start, req.goal, obs, req.workspace_bounds,
+            step_mm=req.step_mm, base_clearance_mm=req.base_clearance_mm, high_clearance_mm=req.high_clearance_mm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/robust/plan")
+def run_robust_plan(req: RobustPlanRequest) -> Dict[str, Any]:
+    if len(req.obstacles) > MAX_OBSTACLES:
+        raise HTTPException(status_code=400, detail=f"Too many obstacles (max {MAX_OBSTACLES})")
+    try:
+        ext = MovingBodyExtents.centered(req.wx, req.wy, req.wz)
+        obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+        contract = UncertaintyContract(
+            moving_dim_tol_x_mm=req.moving_dim_tol_mm,
+            moving_dim_tol_y_mm=req.moving_dim_tol_mm,
+            moving_dim_tol_z_mm=req.moving_dim_tol_mm,
+            obstacle_tolerances=tuple(
+                ObstacleUncertainty(
+                    o.id,
+                    pos_tol_x_mm=req.obs_pos_tol_mm,
+                    pos_tol_y_mm=req.obs_pos_tol_mm,
+                    pos_tol_z_mm=req.obs_pos_tol_mm,
+                    dim_tol_x_mm=req.obs_dim_tol_mm,
+                    dim_tol_y_mm=req.obs_dim_tol_mm,
+                    dim_tol_z_mm=req.obs_dim_tol_mm,
+                )
+                for o in obs
+            ),
+        )
+        nominal = plan_certified_3d_path(req.moving_id, ext, req.start, req.goal, obs, req.workspace_bounds, step_mm=req.step_mm, clearance_mm=req.clearance_mm)
+        nominal_analysis = analyze_path_robustness(req.moving_id, ext, nominal["path_positions"], obs, req.workspace_bounds, contract, clearance_mm=req.clearance_mm) if nominal["path_positions"] else None
+        robust_cert = plan_robust_3d_path(req.moving_id, ext, req.start, req.goal, obs, req.workspace_bounds, contract, step_mm=req.step_mm, clearance_mm=req.clearance_mm)
+        audit = verify_robust_path_certificate(robust_cert, req.moving_id, ext, obs, req.workspace_bounds, contract) if robust_cert["path_positions"] else {"verified": True, "errors": [], "checked_segments": 0}
+        return {
+            "nominal_certificate": nominal,
+            "nominal_robustness_analysis": nominal_analysis,
+            "robust_certificate": robust_cert,
+            "independent_audit": audit,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/viewforge/demo")
+def run_viewforge_demo(seed_idx: int = Query(default=0, ge=0, le=20)) -> Dict[str, Any]:
+    w_clear, w_block = build_standard_ambiguous_pair(seed_idx)
+    eq = verify_observational_equivalence(w_clear, w_block, "top")
+    min_obs = select_min_informative_observation([w_clear, w_block], ["top", "front", "side", "isometric"])
+    rec_view = min_obs.get("recommended_view") or "front"
+    init_obs, _ = render_cuboid_view(w_clear, "top", include_png_b64=True)
+    res_clear, _ = render_cuboid_view(w_clear, rec_view, include_png_b64=True)
+    res_block, _ = render_cuboid_view(w_block, rec_view, include_png_b64=True)
+    step_eval = evaluate_active_perception_step([w_clear, w_block], "top", "request_view", requested_view=rec_view)
+    return {
+        "observational_equivalence": eq,
+        "min_informative_observation": min_obs,
+        "active_perception_classification": step_eval,
+        "initial_observation": init_obs,
+        "resolving_observation_clear": res_clear,
+        "resolving_observation_blocked": res_block,
+    }
+
+
+@router.get("/scenes/{session_id}/export/experiment-bundle")
+def export_experiment_bundle(session_id: str) -> Dict[str, Any]:
+    """Export separated public task package vs evaluator evidence package (Directive 11 Sec 41)."""
+    sid = _safe_id(session_id)
+    if sid not in _TWIN_SESSIONS:
+        raise HTTPException(status_code=404, detail="Twin session not found")
+    cur = _TWIN_SESSIONS[sid]["history"][_TWIN_SESSIONS[sid]["cursor"]]
+    _require_evaluator(cur, "Complete experiment bundle export")
+    gltf_pack = export_twin_to_gltf(cur["twin"])
+    return {
+        "bundle_version": __version__,
+        "trust_boundary_note": "Trusted local evaluator export; public_task_package strips all private truth and certificates.",
+        "public_task_package": {
+            "template": cur["twin"].template,
+            "question_prompt": getattr(cur["question"], "prompt_text", getattr(cur["question"], "text", cur["question"].question_id)),
+            "options": [{"id": o.id, "text": o.text} for o in cur["question"].options],
+            "public_2d_image_data_url": cur["fallback_2d_data_url"],
+        },
+        "evaluator_evidence_package": {
+            "scene_id": cur["twin"].scene_id,
+            "scene_revision": cur["revision"],
+            "world_hash": cur["twin"].world_hash,
+            "geometry_hash": cur["twin"].geometry_hash,
+            "verification_status": cur["twin"].verification_status,
+            "verification_summary": cur["twin"].verification_summary,
+            "motion_trace": to_jsonable(cur["motion_trace"]) if cur["motion_trace"] else None,
+            "gltf_provenance": gltf_pack["sidecar_manifest"],
+        },
+    }

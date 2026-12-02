@@ -1,4 +1,4 @@
-/* ActuGlyph Spatial Intelligence Workstation — Integrated TwinLab, PathForge, Clearance Field, Motion Composer & TwinCompare 2.0 */
+/* ActuGlyph Spatial Intelligence & Active Perception Studio — Unified Experiment Workstation UI (Directive 11) */
 window.AGTwinLabUI = (() => {
   let activeViewer = null;
   let compareViewerA = null;
@@ -20,20 +20,20 @@ window.AGTwinLabUI = (() => {
     let selectedId = null;
     let viewMode = "3d";
     let measureA = null;
-    let activeTab = "constraints"; // constraints | pathforge | clearance | motion | experiments
+    let activeTab = "constraints"; // constraints | pathforge | robust | viewforge | clearance | motion | experiments
     let lastPathCert = null;
     let motionSteps = [{ type: "execute_world_action", parameters: {} }];
 
     el.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Spatial Intelligence Workstation</h1>
-          <p class="page-subtitle">Interactive 3D Twin · Constraint Studio · PathForge Certified 3D Planner · Clearance Field · Motion Composer</p>
+          <h1 class="page-title">Spatial Intelligence &amp; Active Perception Studio</h1>
+          <p class="page-subtitle">Unified 3D Twin · Constraint Studio · PathForge 2.0 · Robust Twin · ViewForge Multiview · Motion Composer</p>
         </div>
         <div class="header-actions">
-          <select id="tlTpl" class="select" style="width:155px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
-          <input id="tlSeed" class="input mono" type="number" value="42" style="width:76px;" aria-label="Seed"/>
-          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:68px;" title="Signed margin (mm)" aria-label="Signed margin"/>
+          <select id="tlTpl" class="select" style="width:150px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
+          <input id="tlSeed" class="input mono" type="number" value="42" style="width:72px;" aria-label="Seed"/>
+          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:64px;" title="Signed margin (mm)" aria-label="Signed margin"/>
           <button class="btn btn-primary btn-sm" id="tlCreateBtn">Load Twin</button>
           <button class="btn btn-outline btn-sm" id="tlUndoBtn" disabled>Undo</button>
           <button class="btn btn-outline btn-sm" id="tlRedoBtn" disabled>Redo</button>
@@ -49,7 +49,7 @@ window.AGTwinLabUI = (() => {
           <div id="tlTree" style="display:grid;gap:6px;"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
           <h2 class="panel-title">Display &amp; Section</h2>
-          <select id="tlDisplayMode" class="select" style="width:100%;margin-bottom:8px;">
+          <select id="tlDisplayMode" class="select" style="width:100%;margin-bottom:8px;" aria-label="Display Mode">
             <option value="shaded">Shaded (Mechanical)</option>
             <option value="solid">Solid</option>
             <option value="technical_edges">Technical Edges</option>
@@ -63,8 +63,8 @@ window.AGTwinLabUI = (() => {
           </div>
           <label class="field-label">Section Clipping</label>
           <div style="display:flex;gap:6px;">
-            <select id="tlClipAxis" class="select" style="width:76px;"><option value="none">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
-            <input id="tlClipVal" type="range" min="-260" max="320" value="320" style="flex:1;"/>
+            <select id="tlClipAxis" class="select" style="width:74px;" aria-label="Clip axis"><option value="none">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
+            <input id="tlClipVal" type="range" min="-260" max="320" value="320" style="flex:1;" aria-label="Clip position"/>
           </div>
         </section>
 
@@ -96,8 +96,8 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-primary btn-sm" id="tlPlay">Play</button>
             <button class="btn btn-secondary btn-sm" id="tlPause">Pause</button>
             <button class="btn btn-outline btn-sm" id="tlResetPlay">Restart</button>
-            <select id="tlSpeed" class="select" style="width:74px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
-            <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:110px;"/>
+            <select id="tlSpeed" class="select" style="width:70px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+            <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:100px;" aria-label="Playback scrubber"/>
             <span class="mono muted" id="tlPlayLbl" style="font-size:11px;">t=0.00</span>
           </div>
         </section>
@@ -106,6 +106,8 @@ window.AGTwinLabUI = (() => {
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
             <button class="btn btn-outline btn-sm" data-tab="constraints">Constraints</button>
             <button class="btn btn-outline btn-sm" data-tab="pathforge">PathForge</button>
+            <button class="btn btn-outline btn-sm" data-tab="robust">Robust</button>
+            <button class="btn btn-outline btn-sm" data-tab="viewforge">ViewForge</button>
             <button class="btn btn-outline btn-sm" data-tab="clearance">Clearance</button>
             <button class="btn btn-outline btn-sm" data-tab="motion">Motion</button>
             <button class="btn btn-outline btn-sm" data-tab="experiments">Exps</button>
@@ -141,7 +143,7 @@ window.AGTwinLabUI = (() => {
           <div style="margin-bottom:6px;"><strong>${esc(comp.label)}</strong> <span class="mono muted">(${esc(comp.component_id)})</span></div>
           <div style="margin-bottom:6px;"><span class="sci-badge sci-info">${esc(comp.certification_class)}</span> <span class="sci-badge">${comp.movable ? "MOVABLE" : "FIXED"}</span></div>
           <pre class="code-box" style="max-height:125px;">${esc(JSON.stringify({ type: comp.geometry_type, params: comp.geometry_parameters, pose: comp.backend_pose, z_mm: comp.height_interval_mm }, null, 2))}</pre>
-          <label class="field-label">Precision Delta (mm, grid-snapped)</label>
+          <label class="field-label">Precision Delta (mm)</label>
           <div style="display:flex;gap:6px;margin-bottom:8px;">
             <input id="tlDeltaMm" class="input mono" type="number" step="2" value="-12" style="width:90px;"/>
             <button class="btn btn-primary btn-sm" id="tlEditFlip" style="flex:1;">Apply Verified Edit</button>
@@ -180,44 +182,91 @@ window.AGTwinLabUI = (() => {
         };
       } else if (activeTab === "pathforge") {
         body.innerHTML = `
-          <div style="font-size:12px;margin-bottom:8px;">Certified 3D Axis-Aligned Cuboid Path Search (A* / Dijkstra + Independent Verification)</div>
+          <div style="font-size:12px;margin-bottom:8px;">PathForge 2.0 — Certified 3D Search &amp; Route Intelligence</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
             <label class="field-label">Step (mm)<input id="pfStep" class="input mono" type="number" value="20"/></label>
             <label class="field-label">Clearance (mm)<input id="pfClr" class="input mono" type="number" value="2"/></label>
             <label class="field-label">Algorithm<select id="pfAlgo" class="select"><option value="astar">A* (Manhattan)</option><option value="dijkstra">Dijkstra</option></select></label>
             <label class="field-label" style="display:flex;align-items:end;gap:4px;"><input id="pfSimp" type="checkbox" checked/> Simplify</label>
           </div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <button class="btn btn-primary btn-sm" id="pfRunBtn" style="flex:1;">Find Verified Path</button>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="pfRunBtn" style="flex:1;">Find Path</button>
+            <button class="btn btn-secondary btn-sm" id="pfCmpBtn" style="flex:1;">Compare Routes</button>
             <button class="btn btn-outline btn-sm" id="pfClearBtn">Clear</button>
           </div>
-          <pre class="code-box" id="pfOut" style="max-height:210px;">${lastPathCert ? esc(JSON.stringify({ status: lastPathCert.optimality_classification, waypoints: lastPathCert.path_positions.length, cost_mm: lastPathCert.total_declared_cost_mm, expanded: lastPathCert.expanded_nodes }, null, 2)) : "Click Find Verified Path to run PathForge."}</pre>`;
+          <pre class="code-box" id="pfOut" style="max-height:210px;">${lastPathCert ? esc(JSON.stringify({ status: lastPathCert.optimality_classification, waypoints: lastPathCert.path_positions.length, cost_mm: lastPathCert.total_declared_cost_mm }, null, 2)) : "Run Find Path or Compare Routes."}</pre>`;
         document.getElementById("pfRunBtn").onclick = async () => {
           const r = await api("/v1/twin/pathforge/plan", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              step_mm: parseFloat(document.getElementById("pfStep").value) || 20,
-              clearance_mm: parseFloat(document.getElementById("pfClr").value) || 2,
-              algorithm: document.getElementById("pfAlgo").value,
-              simplify: document.getElementById("pfSimp").checked,
-            }),
+            body: JSON.stringify({ step_mm: parseFloat(document.getElementById("pfStep").value) || 20, clearance_mm: parseFloat(document.getElementById("pfClr").value) || 2, algorithm: document.getElementById("pfAlgo").value, simplify: document.getElementById("pfSimp").checked }),
           });
           lastPathCert = r.certificate;
           activeViewer.setPathOverlay(lastPathCert, true);
-          document.getElementById("pfOut").textContent = JSON.stringify({
-            status: r.certificate.optimality_classification,
-            independent_verified: r.independent_audit.verified,
-            waypoints: r.certificate.path_positions.length,
-            cost_mm: r.certificate.total_declared_cost_mm,
-            expanded_nodes: r.certificate.expanded_nodes,
-            elapsed_ms: r.certificate.elapsed_ms,
-          }, null, 2);
+          document.getElementById("pfOut").textContent = JSON.stringify({ status: r.certificate.optimality_classification, verified: r.independent_audit.verified, cost_mm: r.certificate.total_declared_cost_mm, turns: r.certificate.turn_count, expanded: r.certificate.expanded_nodes }, null, 2);
           toast(`PathForge: ${r.certificate.optimality_classification}`);
         };
+        document.getElementById("pfCmpBtn").onclick = async () => {
+          const r = await api("/v1/twin/pathforge/compare-routes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step_mm: parseFloat(document.getElementById("pfStep").value) || 20, base_clearance_mm: parseFloat(document.getElementById("pfClr").value) || 2, high_clearance_mm: 10.0 }) });
+          const rShort = r.routes.find(x => x.objective === "shortest_grid_path")?.certificate;
+          const rMax = r.routes.find(x => x.objective === "max_guaranteed_clearance_path")?.certificate;
+          activeViewer.setPathOverlay(rShort, false, rMax);
+          document.getElementById("pfOut").textContent = JSON.stringify({ non_dominated: r.non_dominated_objectives, max_clearance: r.max_clearance_search, summary: r.routes.map(x => ({ obj: x.objective, cost: x.declared_cost_mm, clr: x.verified_clearance_guarantee_mm, turns: x.turn_count })) }, null, 2);
+          toast(`Compared ${r.routes.length} routes`);
+        };
         document.getElementById("pfClearBtn").onclick = () => { lastPathCert = null; activeViewer.setPathOverlay(null); document.getElementById("pfOut").textContent = "Cleared."; };
+      } else if (activeTab === "robust") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">Robust Twin — Exact Independent Interval Uncertainty Envelopes</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+            <label class="field-label">Body Dim Tol (±mm)<input id="rbBodyTol" class="input mono" type="number" step="1" value="4"/></label>
+            <label class="field-label">Obs Pos Tol (±mm)<input id="rbObsPos" class="input mono" type="number" step="1" value="6"/></label>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" id="rbPlanBtn" style="flex:1;">Find Robust Path</button>
+            <button class="btn btn-outline btn-sm" id="rbClearBtn">Clear</button>
+          </div>
+          <pre class="code-box" id="rbOut" style="max-height:210px;">Translucent orange envelopes represent conservative union enclosures (explanatory legend).</pre>`;
+        document.getElementById("rbPlanBtn").onclick = async () => {
+          const r = await api("/v1/twin/robust/plan", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ moving_dim_tol_mm: parseFloat(document.getElementById("rbBodyTol").value) || 4, obs_pos_tol_mm: parseFloat(document.getElementById("rbObsPos").value) || 6 }),
+          });
+          activeViewer.setUncertaintyEnvelopes(r.robust_certificate.conservative_envelopes);
+          activeViewer.setPathOverlay(r.robust_certificate, false, r.nominal_certificate);
+          document.getElementById("rbOut").textContent = JSON.stringify({
+            classification: r.robust_certificate.verification_classification,
+            independent_verified: r.independent_audit.verified,
+            nominal_cost_mm: r.nominal_certificate.total_declared_cost_mm,
+            robust_cost_mm: r.robust_certificate.total_declared_cost_mm,
+          }, null, 2);
+          toast(`Robust Twin: ${r.robust_certificate.verification_classification}`);
+        };
+        document.getElementById("rbClearBtn").onclick = () => { activeViewer.setUncertaintyEnvelopes([]); activeViewer.setPathOverlay(null); document.getElementById("rbOut").textContent = "Cleared."; };
+      } else if (activeTab === "viewforge") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">ViewForge — Controlled Multiview Active Perception</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn btn-primary btn-sm" id="vfInitBtn" style="flex:1;">Load Ambiguous Top View</button>
+            <button class="btn btn-secondary btn-sm" id="vfResolveBtn" style="flex:1;">Request Min View</button>
+          </div>
+          <div id="vfImgs" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;"></div>
+          <pre class="code-box" id="vfOut" style="max-height:140px;">Click Load Ambiguous Top View to inspect observational equivalence.</pre>`;
+        document.getElementById("vfInitBtn").onclick = async () => {
+          const d = await api("/v1/twin/viewforge/demo?seed_idx=0");
+          document.getElementById("vfImgs").innerHTML = `
+            <div><div class="mono muted" style="font-size:10px;">Initial (top)</div><img src="${d.initial_observation.image_data_url}" style="width:100%;border:1px solid var(--border);"/></div>
+            <div><div class="mono muted" style="font-size:10px;">Resolving (${esc(d.min_informative_observation.recommended_view)})</div><img src="${d.resolving_observation_clear.image_data_url}" style="width:100%;border:1px solid var(--border);"/></div>`;
+          document.getElementById("vfOut").textContent = JSON.stringify({
+            equivalence: d.observational_equivalence,
+            min_view: d.min_informative_observation.recommended_view,
+            min_cost: d.min_informative_observation.minimum_cost,
+          }, null, 2);
+          toast(`ViewForge: pixel-identical top view -> ${d.min_informative_observation.recommended_view} resolves`);
+        };
+        document.getElementById("vfResolveBtn").onclick = () => document.getElementById("vfInitBtn").click();
       } else if (activeTab === "clearance") {
         body.innerHTML = `
-          <div style="font-size:12px;margin-bottom:8px;">2D Configuration-Space Feasibility Slice (Exact Obstacle Outlines + Bounded Samples)</div>
+          <div style="font-size:12px;margin-bottom:8px;">2D Configuration-Space Feasibility Slice</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
             <label class="field-label">Axis<select id="cfAxis" class="select"><option value="z">Z-slice</option><option value="y">Y-slice</option><option value="x">X-slice</option></select></label>
             <label class="field-label">Slice (mm)<input id="cfVal" class="input mono" type="number" value="10"/></label>
@@ -230,21 +279,9 @@ window.AGTwinLabUI = (() => {
           </div>
           <pre class="code-box" id="cfOut" style="max-height:200px;">Click Compute Slice to project C-space onto the 3D viewer.</pre>`;
         document.getElementById("cfRunBtn").onclick = async () => {
-          const s = await api("/v1/twin/clearance-field", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              slice_axis: document.getElementById("cfAxis").value,
-              slice_value_mm: parseFloat(document.getElementById("cfVal").value) || 0,
-              resolution: parseInt(document.getElementById("cfRes").value, 10) || 14,
-              clearance_mm: parseFloat(document.getElementById("cfClr").value) || 2,
-            }),
-          });
+          const s = await api("/v1/twin/clearance-field", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slice_axis: document.getElementById("cfAxis").value, slice_value_mm: parseFloat(document.getElementById("cfVal").value) || 0, resolution: parseInt(document.getElementById("cfRes").value, 10) || 14, clearance_mm: parseFloat(document.getElementById("cfClr").value) || 2 }) });
           activeViewer.setClearanceSlice(s);
-          document.getElementById("cfOut").textContent = JSON.stringify({
-            axis: s.slice_axis, slice_mm: s.slice_value_mm, resolution: s.resolution,
-            feasible: s.feasible_samples, blocked: s.blocked_samples,
-            exact_forbidden_regions: s.forbidden_regions.length,
-          }, null, 2);
+          document.getElementById("cfOut").textContent = JSON.stringify({ axis: s.slice_axis, feasible: s.feasible_samples, blocked: s.blocked_samples, exact_regions: s.forbidden_regions.length }, null, 2);
           toast(`Clearance Field: ${s.feasible_samples}/${s.total_samples} feasible`);
         };
         document.getElementById("cfClearBtn").onclick = () => { activeViewer.setClearanceSlice(null); document.getElementById("cfOut").textContent = "Hidden."; };
@@ -258,10 +295,7 @@ window.AGTwinLabUI = (() => {
           <pre class="code-box" id="mcOut" style="max-height:220px;">${esc(JSON.stringify(motionSteps, null, 2))}</pre>`;
         document.getElementById("mcAddGoal").onclick = () => { motionSteps.push({ type: "execute_world_action", parameters: {} }); renderRightTab(); };
         document.getElementById("mcValidateBtn").onclick = async () => {
-          const res = await api(`/v1/twin/scenes/${sess.session_id}/compose`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ steps: motionSteps }),
-          });
+          const res = await api(`/v1/twin/scenes/${sess.session_id}/compose`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps: motionSteps }) });
           document.getElementById("mcOut").textContent = JSON.stringify({ all_valid: res.all_valid, goal_reached: res.goal_reached, events: res.events }, null, 2);
           toast(res.all_valid ? "Sequence verified!" : "Sequence halted on failure");
         };

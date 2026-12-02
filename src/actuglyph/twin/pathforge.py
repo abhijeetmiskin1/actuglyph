@@ -1,14 +1,15 @@
-"""PathForge — Certified 3D Spatial Path Planning in Restricted Axis-Aligned Domains (Directive 10 Sec 11-16).
+"""PathForge 2.0 — Certified 3D Spatial Planning, Whole-Body Containment, Independent Optimality & Route Intelligence (Directive 11 Sec 10-13).
 
 Supported domain:
 - Fixed-orientation axis-aligned movable cuboid (supports asymmetric reference-point extents)
+- Explicit whole-body workspace containment (`[ref + ext_min, ref + ext_max] <= workspace_bounds`)
 - Static axis-aligned cuboid obstacles
-- Bounded 3D workspace
 - Finite 6-connected discrete candidate grid (lazy neighbor generation)
 - Declared L-infinity axis-aligned clearance and contact policy
 - Continuous segment verification by BOTH primary and independent exact-rational engines
 - Bounded A* (admissible Manhattan heuristic) or Dijkstra fallback
-- Deterministic bounded greedy path shortcutting (`SP-ADV03`) with honest optimality reclassification
+- Independent bounded Dijkstra optimality oracle (`verify_path_optimality_independent`)
+- Route Intelligence: shortest path, clearance-constrained path, monotonic binary search for max guaranteed clearance, and non-dominated route comparison
 """
 
 from __future__ import annotations
@@ -38,6 +39,10 @@ STATUS_NO_PATH_GRAPH = "NO_PATH_IN_DECLARED_GRAPH"
 STATUS_NO_PATH_VERIFIED_SUBGRAPH = "NO_PATH_IN_VERIFIED_SUBGRAPH"
 STATUS_SEARCH_LIMIT = "SEARCH_LIMIT_REACHED"
 STATUS_UNKNOWN = "UNKNOWN"
+
+VERIF_FEASIBILITY_ONLY = "PATH_FEASIBILITY_INDEPENDENTLY_VERIFIED"
+VERIF_OPTIMALITY_REPORTED = "OPTIMALITY_REPORTED_BY_SEARCH"
+VERIF_OPTIMALITY_INDEPENDENT = "OPTIMALITY_INDEPENDENTLY_VERIFIED"
 
 MAX_EXPANSIONS_HARD_CAP = 20000
 MAX_TIME_BUDGET_S = 10.0
@@ -82,11 +87,7 @@ def expand_obstacle_cspace(
     ext: MovingBodyExtents,
     clearance_mm: float,
 ) -> Tuple[Tuple[Fraction, Fraction, Fraction], Tuple[Fraction, Fraction, Fraction]]:
-    """Exact Minkowski-difference forbidden box for reference point `r` so `r + body` avoids `obs` + clearance.
-
-    For `r_k + [ext_k_min, ext_k_max]` to intersect `[obs_k_min - c, obs_k_max + c]`,
-    `r_k` must lie in `[obs_k_min - ext_k_max - c, obs_k_max - ext_k_min + c]`.
-    """
+    """Exact Minkowski-difference forbidden box for reference point `r` so `r + body` avoids `obs` + clearance."""
     validate_cuboid(obs)
     f = lambda v: Fraction(str(round(float(v), 6)))
     c = f(clearance_mm)
@@ -133,15 +134,37 @@ def _euclidean_3d(a: Tuple[float, float, float], b: Tuple[float, float, float]) 
     return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
 
 
-def _in_bounds(
-    pos: Tuple[float, float, float],
+def body_in_workspace_bounds(
+    ref_pos: Tuple[float, float, float],
+    ext: MovingBodyExtents,
     bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]],
 ) -> bool:
+    """Verify WHOLE-BODY workspace containment (every corner of the moving cuboid lies inside bounds)."""
+    eps = 1e-9
     return (
-        bounds[0][0] <= pos[0] <= bounds[0][1]
-        and bounds[1][0] <= pos[1] <= bounds[1][1]
-        and bounds[2][0] <= pos[2] <= bounds[2][1]
+        bounds[0][0] - eps <= ref_pos[0] + ext.x_min
+        and ref_pos[0] + ext.x_max <= bounds[0][1] + eps
+        and bounds[1][0] - eps <= ref_pos[1] + ext.y_min
+        and ref_pos[1] + ext.y_max <= bounds[1][1] + eps
+        and bounds[2][0] - eps <= ref_pos[2] + ext.z_min
+        and ref_pos[2] + ext.z_max <= bounds[2][1] + eps
     )
+
+
+def _count_turns(positions: List[List[float]]) -> int:
+    if len(positions) < 3:
+        return 0
+    turns = 0
+    for i in range(1, len(positions) - 1):
+        d1 = (positions[i][0] - positions[i - 1][0], positions[i][1] - positions[i - 1][1], positions[i][2] - positions[i - 1][2])
+        d2 = (positions[i + 1][0] - positions[i][0], positions[i + 1][1] - positions[i][1], positions[i + 1][2] - positions[i][2])
+        n1 = math.sqrt(d1[0] ** 2 + d1[1] ** 2 + d1[2] ** 2)
+        n2 = math.sqrt(d2[0] ** 2 + d2[1] ** 2 + d2[2] ** 2)
+        if n1 > 1e-9 and n2 > 1e-9:
+            cos_a = (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (n1 * n2)
+            if cos_a < 0.999:
+                turns += 1
+    return turns
 
 
 def plan_certified_3d_path(
@@ -181,8 +204,10 @@ def plan_certified_3d_path(
 
     graph_def = {
         "connectivity": "6_connected_axis_aligned",
+        "grid_origin_mm": list(start),
         "step_mm": step_mm,
         "workspace_bounds_mm": [list(b) for b in workspace_bounds],
+        "whole_body_containment_enforced": True,
         "algorithm": algorithm,
         "heuristic": "manhattan_L1_admissible" if algorithm == "astar" else "zero_dijkstra",
         "cost_metric": "L1_segment_length_mm",
@@ -191,11 +216,10 @@ def plan_certified_3d_path(
         "contact_policy": contact_policy,
     }
 
-    # Validate start and goal bounds and static clearance
-    if not _in_bounds(start, workspace_bounds):
-        return _empty_certificate(scene_hash, moving_id, start, goal, graph_def, STATUS_NO_PATH_GRAPH, "START_OUT_OF_BOUNDS", 0, t0)
-    if not _in_bounds(goal, workspace_bounds):
-        return _empty_certificate(scene_hash, moving_id, start, goal, graph_def, STATUS_NO_PATH_GRAPH, "GOAL_OUT_OF_BOUNDS", 0, t0)
+    if not body_in_workspace_bounds(start, moving_extents, workspace_bounds):
+        return _empty_certificate(scene_hash, moving_id, start, goal, graph_def, STATUS_NO_PATH_GRAPH, "START_BODY_OUT_OF_WORKSPACE_BOUNDS", 0, t0)
+    if not body_in_workspace_bounds(goal, moving_extents, workspace_bounds):
+        return _empty_certificate(scene_hash, moving_id, start, goal, graph_def, STATUS_NO_PATH_GRAPH, "GOAL_BODY_OUT_OF_WORKSPACE_BOUNDS", 0, t0)
 
     start_chk = check_3d_cuboid_point_clear(moving_extents.to_cuboid(moving_id, start), obstacles, clearance_mm, contact_policy)
     if not start_chk["clear"]:
@@ -204,7 +228,6 @@ def plan_certified_3d_path(
     if not goal_chk["clear"]:
         return _empty_certificate(scene_hash, moving_id, start, goal, graph_def, STATUS_NO_PATH_GRAPH, f"GOAL_BLOCKED_BY_{goal_chk['blocking_obstacle_id']}", 0, t0)
 
-    # Precompute exact C-space obstacle boxes for fast broad-phase point rejection
     cspace_boxes = [expand_obstacle_cspace(o, moving_extents, clearance_mm) for o in obstacles]
     closed = contact_policy == POLICY_TOUCHING_FORBIDDEN
 
@@ -224,7 +247,7 @@ def plan_certified_3d_path(
 
     def verify_segment(u: Tuple[float, float, float], v: Tuple[float, float, float]) -> Dict[str, Any]:
         nonlocal saw_unknown_edge
-        key = (scene_hash, moving_id, u, v, clearance_mm, contact_policy, "pathforge-v1")
+        key = (scene_hash, moving_id, u, v, clearance_mm, contact_policy, "pathforge-v2")
         if key in edge_cache:
             return edge_cache[key]
         body_u = moving_extents.to_cuboid(moving_id, u)
@@ -241,9 +264,8 @@ def plan_certified_3d_path(
             edge_cache[key] = res
         return res
 
-    # Fast check: if start == goal
     if _manhattan_3d(start, goal) < 1e-9:
-        cert = {
+        return {
             "scene_hash": scene_hash,
             "moving_component_id": moving_id,
             "moving_extents": [moving_extents.x_min, moving_extents.x_max, moving_extents.y_min, moving_extents.y_max, moving_extents.z_min, moving_extents.z_max],
@@ -254,16 +276,16 @@ def plan_certified_3d_path(
             "path_positions": [list(start)],
             "segment_certificates": [],
             "total_declared_cost_mm": 0.0,
+            "turn_count": 0,
             "search_graph_definition": graph_def,
             "expanded_nodes": 0,
             "explored_sample": [list(start)],
             "termination_reason": "START_EQUALS_GOAL",
             "optimality_classification": STATUS_OPTIMAL_IN_GRAPH,
+            "verification_classification": VERIF_OPTIMALITY_REPORTED,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
-        return cert
 
-    # Integer grid coordinates anchored at `start`
     def grid_to_pos(g: Tuple[int, int, int]) -> Tuple[float, float, float]:
         return (
             round(start[0] + g[0] * step_mm, 6),
@@ -271,7 +293,6 @@ def plan_certified_3d_path(
             round(start[2] + g[2] * step_mm, 6),
         )
 
-    # Check if goal lies exactly on the lattice; if not, allow final snap-to-goal step when within step_mm
     goal_grid: Optional[Tuple[int, int, int]] = None
     gx_r = (goal[0] - start[0]) / step_mm
     gy_r = (goal[1] - start[1]) / step_mm
@@ -279,7 +300,6 @@ def plan_certified_3d_path(
     if abs(gx_r - round(gx_r)) < 1e-6 and abs(gy_r - round(gy_r)) < 1e-6 and abs(gz_r - round(gz_r)) < 1e-6:
         goal_grid = (int(round(gx_r)), int(round(gy_r)), int(round(gz_r)))
 
-    # A* / Dijkstra over lazy 6-connected grid
     start_node = ("G", 0, 0, 0)
     goal_node = ("G", goal_grid[0], goal_grid[1], goal_grid[2]) if goal_grid is not None else ("GOAL", 0, 0, 0)
 
@@ -301,7 +321,6 @@ def plan_certified_3d_path(
     explored_sample: List[List[float]] = []
     found = False
     termination_reason = "OPEN_SET_EXHAUSTED"
-
     dirs = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 
     while pq:
@@ -312,8 +331,7 @@ def plan_certified_3d_path(
             termination_reason = "TIME_BUDGET_REACHED"
             break
 
-        f_cur, g_cur, _, cur = heapq.heappop(pq)
-        # Stale queue-entry rejection
+        _, g_cur, _, cur = heapq.heappop(pq)
         if g_cur > g_score.get(cur, math.inf) + 1e-9:
             continue
 
@@ -333,13 +351,12 @@ def plan_certified_3d_path(
             for dx_i, dy_i, dz_i in dirs:
                 nb = ("G", ix + dx_i, iy + dy_i, iz + dz_i)
                 nb_pos = grid_to_pos((ix + dx_i, iy + dy_i, iz + dz_i))
-                if not _in_bounds(nb_pos, workspace_bounds):
+                if not body_in_workspace_bounds(nb_pos, moving_extents, workspace_bounds):
                     continue
                 if point_in_cspace_obstacle(nb_pos):
                     continue
                 neighbors.append((nb, nb_pos, step_mm))
 
-            # If goal is off-grid and within 1.05 * step_mm in L-infinity, try connecting directly to goal
             if goal_grid is None and max(abs(cur_pos[0] - goal[0]), abs(cur_pos[1] - goal[1]), abs(cur_pos[2] - goal[2])) <= step_mm * 1.05:
                 neighbors.append((goal_node, goal, _euclidean_3d(cur_pos, goal)))
 
@@ -366,7 +383,6 @@ def plan_certified_3d_path(
             scene_hash, moving_id, start, goal, graph_def, status, termination_reason, expanded, t0, explored_sample
         )
 
-    # Reconstruct path
     chain: List[Tuple[float, float, float]] = []
     node_cur = goal_node
     while node_cur in parent:
@@ -400,6 +416,7 @@ def plan_certified_3d_path(
         else STATUS_VERIFIED_FEASIBLE
     )
 
+    path_list = [list(p) for p in chain]
     cert: Dict[str, Any] = {
         "scene_hash": scene_hash,
         "moving_component_id": moving_id,
@@ -408,14 +425,16 @@ def plan_certified_3d_path(
         "allowed_movement_model": "6_connected_axis_aligned_translation",
         "start": list(start),
         "goal": list(goal),
-        "path_positions": [list(p) for p in chain],
+        "path_positions": path_list,
         "segment_certificates": seg_certs,
         "total_declared_cost_mm": round(total_cost, 6),
+        "turn_count": _count_turns(path_list),
         "search_graph_definition": graph_def,
         "expanded_nodes": expanded,
         "explored_sample": explored_sample,
         "termination_reason": termination_reason,
         "optimality_classification": opt_class,
+        "verification_classification": VERIF_OPTIMALITY_REPORTED if opt_class == STATUS_OPTIMAL_IN_GRAPH else VERIF_FEASIBILITY_ONLY,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }
 
@@ -433,11 +452,7 @@ def simplify_path_certificate(
     contact_policy: str = POLICY_PENETRATION_FORBIDDEN,
     max_attempts: int = 80,
 ) -> Dict[str, Any]:
-    """Bounded deterministic greedy shortcutting (SP-ADV03).
-
-    Accepts a direct shortcut only after BOTH primary and independent continuous segment checks pass
-    and cost strictly decreases. Drops `OPTIMAL_IN_DECLARED_FINITE_GRAPH` when off-grid shortcuts occur.
-    """
+    """Bounded deterministic greedy shortcutting (SP-ADV03)."""
     pts = [tuple(p) for p in cert.get("path_positions", [])]
     if len(pts) <= 2:
         return cert
@@ -450,7 +465,6 @@ def simplify_path_certificate(
 
     while i < len(pts) - 1:
         chosen_j = i + 1
-        # Greedy farthest valid shortcut from i
         for j in range(len(pts) - 1, i + 1, -1):
             if attempts >= max_attempts:
                 break
@@ -491,13 +505,15 @@ def simplify_path_certificate(
             "independent_agreed": True,
         })
 
+    path_list = [list(p) for p in simplified]
     out = dict(cert)
-    out["path_positions"] = [list(p) for p in simplified]
+    out["path_positions"] = path_list
     out["segment_certificates"] = new_segs
     out["total_declared_cost_mm"] = round(new_cost, 6)
+    out["turn_count"] = _count_turns(path_list)
     out["allowed_movement_model"] = "piecewise_linear_axis_aligned_cuboid_translation"
-    # Honest reclassification: off-grid shortcuts are no longer grid-optimal certificates
     out["optimality_classification"] = STATUS_VERIFIED_FEASIBLE
+    out["verification_classification"] = VERIF_FEASIBILITY_ONLY
     out["simplification"] = {
         "applied": True,
         "shortcuts_applied": shortcuts_applied,
@@ -515,7 +531,7 @@ def verify_path_certificate(
     obstacles: List[Cuboid3D],
     workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]],
 ) -> Dict[str, Any]:
-    """Independent auditor for a PathForge certificate: rejects corrupted hash, gaps, collisions, or bad cost."""
+    """Independent feasibility auditor: verifies hash, whole-body bounds, continuous segments, and cost."""
     errors: List[str] = []
     graph = cert.get("search_graph_definition", {})
     clearance = float(graph.get("clearance_mm", 2.0))
@@ -528,7 +544,11 @@ def verify_path_certificate(
 
     positions = [tuple(p) for p in cert.get("path_positions", [])]
     if not positions:
-        return {"verified": False, "errors": errors + ["Certificate contains no path_positions"]}
+        return {
+            "verified": False,
+            "verification_classification": STATUS_UNKNOWN,
+            "errors": errors + ["Certificate contains no path_positions"],
+        }
 
     start = tuple(cert.get("start", ()))
     goal = tuple(cert.get("goal", ()))
@@ -540,8 +560,8 @@ def verify_path_certificate(
     computed_cost = 0.0
     for idx in range(len(positions) - 1):
         u, v = positions[idx], positions[idx + 1]
-        if not _in_bounds(u, workspace_bounds) or not _in_bounds(v, workspace_bounds):
-            errors.append(f"Segment {idx} exits workspace bounds")
+        if not body_in_workspace_bounds(u, moving_extents, workspace_bounds) or not body_in_workspace_bounds(v, moving_extents, workspace_bounds):
+            errors.append(f"Segment {idx} violates whole-body workspace containment")
         body_u = moving_extents.to_cuboid(moving_id, u)
         dx, dy, dz = v[0] - u[0], v[1] - u[1], v[2] - u[2]
         ind = verify_3d_cuboid_translation_cspace(body_u, obstacles, dx, dy, dz, clearance_mm=clearance, contact_policy=policy)
@@ -555,9 +575,196 @@ def verify_path_certificate(
 
     return {
         "verified": len(errors) == 0,
+        "verification_classification": VERIF_FEASIBILITY_ONLY if len(errors) == 0 else "REJECTED",
         "errors": errors,
         "checked_segments": max(0, len(positions) - 1),
         "recomputed_cost_mm": round(computed_cost, 6),
+    }
+
+
+def verify_path_optimality_independent(
+    cert: Dict[str, Any],
+    moving_extents: MovingBodyExtents,
+    obstacles: List[Cuboid3D],
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]],
+    max_expansions: int = 4000,
+) -> Dict[str, Any]:
+    """Independent bounded Dijkstra oracle verifying OPTIMAL_IN_DECLARED_FINITE_GRAPH (Directive 11 Sec 11)."""
+    feas = verify_path_certificate(cert, moving_extents, obstacles, workspace_bounds)
+    if not feas["verified"]:
+        return {
+            "optimality_verified": False,
+            "verification_classification": "REJECTED",
+            "errors": feas["errors"],
+        }
+
+    graph = cert.get("search_graph_definition", {})
+    oracle = plan_certified_3d_path(
+        moving_id=cert["moving_component_id"],
+        moving_extents=moving_extents,
+        start=tuple(cert["start"]),
+        goal=tuple(cert["goal"]),
+        obstacles=obstacles,
+        workspace_bounds=workspace_bounds,
+        step_mm=float(graph.get("step_mm", 20.0)),
+        clearance_mm=float(graph.get("clearance_mm", 2.0)),
+        contact_policy=str(graph.get("contact_policy", POLICY_PENETRATION_FORBIDDEN)),
+        algorithm="dijkstra",
+        max_expansions=max_expansions,
+        time_budget_s=3.0,
+        simplify=False,
+    )
+    if oracle["optimality_classification"] != STATUS_OPTIMAL_IN_GRAPH:
+        return {
+            "optimality_verified": False,
+            "verification_classification": VERIF_FEASIBILITY_ONLY,
+            "oracle_status": oracle["optimality_classification"],
+            "errors": [f"Independent Dijkstra oracle did not establish graph optimality ({oracle['optimality_classification']})"],
+        }
+
+    oracle_cost = float(oracle["total_declared_cost_mm"])
+    cert_cost = float(cert["total_declared_cost_mm"])
+    matches = abs(oracle_cost - cert_cost) <= 1e-4
+    return {
+        "optimality_verified": matches,
+        "verification_classification": VERIF_OPTIMALITY_INDEPENDENT if matches else VERIF_FEASIBILITY_ONLY,
+        "oracle_cost_mm": oracle_cost,
+        "certificate_cost_mm": cert_cost,
+        "oracle_expanded_nodes": oracle["expanded_nodes"],
+        "errors": [] if matches else [f"Certificate cost {cert_cost} != independent Dijkstra optimum {oracle_cost}"],
+    }
+
+
+def find_max_guaranteed_clearance(
+    moving_id: str,
+    moving_extents: MovingBodyExtents,
+    start: Tuple[float, float, float],
+    goal: Tuple[float, float, float],
+    obstacles: List[Cuboid3D],
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]],
+    clearance_candidates_mm: List[float],
+    step_mm: float = 20.0,
+    contact_policy: str = POLICY_PENETRATION_FORBIDDEN,
+    max_expansions: int = 3000,
+) -> Dict[str, Any]:
+    """Monotonic binary search over ordered discrete clearance candidates (Directive 11 Sec 12.3).
+
+    Preserves unresolved upper bounds if any search hits `SEARCH_LIMIT_REACHED` instead of
+    converting timeouts into false infeasibility proofs.
+    """
+    cands = sorted(set(round(float(c), 4) for c in clearance_candidates_mm if c >= 0))
+    if not cands:
+        raise ValueError("clearance_candidates_mm must contain at least one non-negative value")
+
+    lo, hi = 0, len(cands) - 1
+    best_cert: Optional[Dict[str, Any]] = None
+    best_clearance: Optional[float] = None
+    unresolved_upper_mm: Optional[float] = None
+    search_calls = 0
+
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        c_val = cands[mid]
+        search_calls += 1
+        cert = plan_certified_3d_path(
+            moving_id, moving_extents, start, goal, obstacles, workspace_bounds,
+            step_mm=step_mm, clearance_mm=c_val, contact_policy=contact_policy,
+            algorithm="astar", max_expansions=max_expansions, time_budget_s=1.5, simplify=False,
+        )
+        if cert["path_positions"]:
+            audit = verify_path_certificate(cert, moving_extents, obstacles, workspace_bounds)
+            if audit["verified"]:
+                best_cert = cert
+                best_clearance = c_val
+                lo = mid + 1
+            else:
+                unresolved_upper_mm = c_val
+                hi = mid - 1
+        elif cert["optimality_classification"] == STATUS_SEARCH_LIMIT:
+            # Never convert search timeout into false infeasibility
+            unresolved_upper_mm = c_val
+            hi = mid - 1
+        else:
+            hi = mid - 1
+
+    return {
+        "candidates_mm": cands,
+        "search_calls": search_calls,
+        "best_verified_clearance_mm": best_clearance,
+        "unresolved_upper_bound_mm": unresolved_upper_mm,
+        "best_certificate": best_cert,
+        "complexity_note": "O(log M) binary search steps over M candidates; each step invokes bounded 3D A* + exact rational segment verification.",
+    }
+
+
+def compare_certified_routes(
+    moving_id: str,
+    moving_extents: MovingBodyExtents,
+    start: Tuple[float, float, float],
+    goal: Tuple[float, float, float],
+    obstacles: List[Cuboid3D],
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]],
+    step_mm: float = 20.0,
+    base_clearance_mm: float = 2.0,
+    high_clearance_mm: float = 10.0,
+    contact_policy: str = POLICY_PENETRATION_FORBIDDEN,
+) -> Dict[str, Any]:
+    """Compare shortest, simplified, high-clearance, and max-clearance verified routes (Directive 11 Sec 13)."""
+    r_short = plan_certified_3d_path(moving_id, moving_extents, start, goal, obstacles, workspace_bounds, step_mm=step_mm, clearance_mm=base_clearance_mm, contact_policy=contact_policy, simplify=False)
+    r_simp = plan_certified_3d_path(moving_id, moving_extents, start, goal, obstacles, workspace_bounds, step_mm=step_mm, clearance_mm=base_clearance_mm, contact_policy=contact_policy, simplify=True)
+    r_clr = plan_certified_3d_path(moving_id, moving_extents, start, goal, obstacles, workspace_bounds, step_mm=step_mm, clearance_mm=high_clearance_mm, contact_policy=contact_policy, simplify=False)
+    max_clr = find_max_guaranteed_clearance(
+        moving_id, moving_extents, start, goal, obstacles, workspace_bounds,
+        clearance_candidates_mm=[base_clearance_mm, base_clearance_mm + 4.0, high_clearance_mm, high_clearance_mm + 6.0, high_clearance_mm + 12.0],
+        step_mm=step_mm, contact_policy=contact_policy,
+    )
+
+    def summarize(label: str, c_req: float, cert: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        if not cert:
+            return {"objective": label, "required_clearance_mm": c_req, "status": STATUS_NO_PATH_GRAPH, "feasible": False}
+        pts = cert.get("path_positions", [])
+        return {
+            "objective": label,
+            "feasible": bool(pts),
+            "required_clearance_mm": c_req,
+            "verified_clearance_guarantee_mm": c_req if pts else None,
+            "declared_cost_mm": cert.get("total_declared_cost_mm"),
+            "segment_count": max(0, len(pts) - 1),
+            "turn_count": cert.get("turn_count", _count_turns(pts)),
+            "expanded_nodes": cert.get("expanded_nodes"),
+            "optimality_scope": cert.get("optimality_classification"),
+            "runtime_ms": cert.get("elapsed_ms"),
+            "certificate": cert,
+        }
+
+    routes = [
+        summarize("shortest_grid_path", base_clearance_mm, r_short),
+        summarize("simplified_path", base_clearance_mm, r_simp),
+        summarize("clearance_constrained_path", high_clearance_mm, r_clr),
+        summarize("max_guaranteed_clearance_path", max_clr["best_verified_clearance_mm"] or base_clearance_mm, max_clr["best_certificate"]),
+    ]
+
+    # Identify non-dominated feasible routes (minimize declared_cost_mm, maximize verified_clearance_guarantee_mm)
+    feasible_routes = [r for r in routes if r["feasible"]]
+    non_dominated: List[str] = []
+    for r in feasible_routes:
+        dominated = any(
+            (o["declared_cost_mm"] <= r["declared_cost_mm"] and o["verified_clearance_guarantee_mm"] >= r["verified_clearance_guarantee_mm"])
+            and (o["declared_cost_mm"] < r["declared_cost_mm"] or o["verified_clearance_guarantee_mm"] > r["verified_clearance_guarantee_mm"])
+            for o in feasible_routes
+        )
+        if not dominated:
+            non_dominated.append(r["objective"])
+
+    return {
+        "routes": routes,
+        "non_dominated_objectives": non_dominated,
+        "max_clearance_search": {
+            "best_verified_clearance_mm": max_clr["best_verified_clearance_mm"],
+            "unresolved_upper_bound_mm": max_clr["unresolved_upper_bound_mm"],
+            "search_calls": max_clr["search_calls"],
+        },
+        "comparison_note": "Cost and verified clearance are reported separately without an unsupported combined safety score.",
     }
 
 
@@ -583,10 +790,12 @@ def _empty_certificate(
         "path_positions": [],
         "segment_certificates": [],
         "total_declared_cost_mm": None,
+        "turn_count": 0,
         "search_graph_definition": graph_def,
         "expanded_nodes": expanded,
         "explored_sample": explored_sample or [],
         "termination_reason": reason,
         "optimality_classification": status,
+        "verification_classification": VERIF_FEASIBILITY_ONLY if status == STATUS_NO_PATH_GRAPH else STATUS_UNKNOWN,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }

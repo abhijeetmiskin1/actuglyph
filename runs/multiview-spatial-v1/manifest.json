@@ -1,0 +1,10 @@
+{
+  "ambiguous_pixel_identical_tasks": 16,
+  "benchmark_id": "actuglyph-multiview-spatial-v1",
+  "cohort_sha256": "7a405eeba70e674e9541ef9952426ef877b730b66cac2c8c4f5f2c163a1b9184",
+  "insufficient_evidence_tasks": 4,
+  "note": "All 16 ambiguous tasks verified for bit-for-bit identical decoded RGB pixels in initial top view and deterministic resolution via front view.",
+  "png_image_count": 40,
+  "task_count": 24,
+  "unambiguous_no_extra_view_tasks": 4
+}

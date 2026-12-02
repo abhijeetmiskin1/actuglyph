@@ -1,12 +1,10 @@
-/* ActuGlyph Spatial Intelligence Workstation — Upgraded 3D Mechanical Renderer (Directive 10 Part B)
+/* ActuGlyph Spatial Intelligence & Active Perception Studio — Upgraded 3D Mechanical Renderer (Directive 11 Part B)
  *
- * Repairs audited defects from v1.2.0-rc.1:
- * - Proper near-plane clipping (rejects geometry behind camera instead of clamping depth)
- * - Outward CCW winding + back-face culling (prevents hidden back-face selection & sorting errors)
+ * - Sutherland-Hodgman convex polygon near-plane clipping (preserves visible clipped portion of polygons crossing NEAR_PLANE)
+ * - Outward CCW winding + screen-space back-face culling (prevents hidden back-face selection)
  * - High-DPI (devicePixelRatio) rendering + ResizeObserver + visibilitychange auto-pause + full dispose()
  * - 7 rendering modes (solid, shaded, technical_edges, wireframe, xray, section, exploded)
- * - Camera controls: orbit, pan, zoom, Fit Assembly, Fit Selected, Perspective/Orthographic, 6 presets, Bookmarks
- * - Spatial Overlays: PathForge 3D verified path/waypoints, Clearance Field C-space slice, Ghost Overlay
+ * - Overlays: PathForge 3D verified paths, Clearance Field C-space slice, Ghost Overlay, Robust Twin Uncertainty Envelopes
  */
 window.AGTwinViewer3D = (() => {
   const NEAR_PLANE = 12.0;
@@ -26,8 +24,10 @@ window.AGTwinViewer3D = (() => {
     const state = {
       scene: null,
       ghostScene: null,
+      uncertaintyEnvelopes: [], // [{id, cx, cy, cz, wx, wy, wz}] in backend mm
       trace: null,
       pathCert: null,
+      altPathCert: null,
       clearanceSlice: null,
       showExploredSample: false,
       yaw: 35 * Math.PI / 180,
@@ -35,7 +35,7 @@ window.AGTwinViewer3D = (() => {
       distance: 340,
       target: [160, 8, -120],
       projection: "perspective",
-      displayMode: "shaded", // solid | shaded | technical_edges | wireframe | xray
+      displayMode: "shaded",
       selectedId: null,
       hiddenIds: new Set(),
       highlightChangedIds: new Set(),
@@ -79,7 +79,7 @@ window.AGTwinViewer3D = (() => {
       return { w: cssW, h: cssH };
     }
 
-    function projectPoint(wx, wy, wz, viewW, viewH) {
+    function worldToCam(wx, wy, wz) {
       const rx = wx - state.target[0];
       const ry = wy - state.target[1];
       const rz = wz - state.target[2];
@@ -89,14 +89,45 @@ window.AGTwinViewer3D = (() => {
       const z1 = rx * sy + rz * cy;
       const y2 = ry * cp - z1 * sp;
       const z2 = ry * sp + z1 * cp;
-      const depth = state.distance - z2;
-      if (state.projection === "perspective" && depth <= NEAR_PLANE) {
-        return { sx: 0, sy: 0, depth, scale: 0, clipped: true };
+      return { x: x1, y: y2, depth: state.distance - z2 };
+    }
+
+    function projectCam(cp, viewW, viewH) {
+      if (state.projection === "perspective" && cp.depth <= NEAR_PLANE - 1e-6) {
+        return { sx: 0, sy: 0, depth: cp.depth, scale: 0, clipped: true };
       }
       const scale = state.projection === "orthographic"
         ? (Math.min(viewW, viewH) * 0.92) / Math.max(80, state.distance)
-        : (Math.min(viewW, viewH) * 1.15) / depth;
-      return { sx: viewW / 2 + x1 * scale, sy: viewH / 2 - y2 * scale, depth, scale, clipped: false };
+        : (Math.min(viewW, viewH) * 1.15) / Math.max(NEAR_PLANE, cp.depth);
+      return { sx: viewW / 2 + cp.x * scale, sy: viewH / 2 - cp.y * scale, depth: cp.depth, scale, clipped: false };
+    }
+
+    function projectPoint(wx, wy, wz, viewW, viewH) {
+      return projectCam(worldToCam(wx, wy, wz), viewW, viewH);
+    }
+
+    // Sutherland-Hodgman convex polygon clipping against near plane (depth >= NEAR_PLANE)
+    function clipPolyNearPlane(camVerts) {
+      if (state.projection === "orthographic") return camVerts;
+      const out = [];
+      const n = camVerts.length;
+      for (let i = 0; i < n; i++) {
+        const a = camVerts[i];
+        const b = camVerts[(i + 1) % n];
+        const aIn = a.depth >= NEAR_PLANE;
+        const bIn = b.depth >= NEAR_PLANE;
+        if (aIn && bIn) {
+          out.push(b);
+        } else if (aIn && !bIn) {
+          const t = (NEAR_PLANE - a.depth) / (b.depth - a.depth);
+          out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), depth: NEAR_PLANE });
+        } else if (!aIn && bIn) {
+          const t = (NEAR_PLANE - a.depth) / (b.depth - a.depth);
+          out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), depth: NEAR_PLANE });
+          out.push(b);
+        }
+      }
+      return out;
     }
 
     function boxCorners(comp, pos, angDeg) {
@@ -137,18 +168,17 @@ window.AGTwinViewer3D = (() => {
       return { pos, ang };
     }
 
+    const FACE_IDX = [
+      [4, 5, 6, 7, 0.94],
+      [1, 0, 3, 2, 0.78],
+      [3, 7, 6, 2, 1.06],
+      [0, 1, 5, 4, 0.64],
+      [5, 1, 2, 6, 0.86],
+      [0, 4, 7, 3, 0.72],
+    ];
+
     function collectSceneFaces(sceneObj, isGhost, viewW, viewH) {
       const out = [];
-      // Outward CCW faces in viewer coordinates
-      const faceIdx = [
-        [4, 5, 6, 7, 0.94], // +Z front
-        [1, 0, 3, 2, 0.78], // -Z back
-        [3, 7, 6, 2, 1.06], // +Y top
-        [0, 1, 5, 4, 0.64], // -Y bottom
-        [5, 1, 2, 6, 0.86], // +X right
-        [0, 4, 7, 3, 0.72], // -X left
-      ];
-
       for (const comp of sceneObj.components) {
         if (!isGhost && state.hiddenIds.has(comp.component_id)) continue;
         const { pos, ang } = isGhost ? { pos: [...comp.position_mm], ang: comp.orientation_deg || 0 } : effectiveTransform(comp);
@@ -157,8 +187,7 @@ window.AGTwinViewer3D = (() => {
         if (state.clipAxis === "z" && pos[2] > state.clipValue) continue;
 
         const pts3 = boxCorners(comp, pos, ang);
-        const pts2 = pts3.map(p => projectPoint(p[0], p[1], p[2], viewW, viewH));
-        if (pts2.some(p => p.clipped)) continue; // Near-plane clip rejection
+        const camPts = pts3.map(p => worldToCam(p[0], p[1], p[2]));
 
         let baseRgb = MAT_COLORS[comp.material_hint] || MAT_COLORS.neutral_silver;
         if (isGhost) baseRgb = [100, 116, 139];
@@ -166,25 +195,76 @@ window.AGTwinViewer3D = (() => {
         else if (state.highlightChangedIds.has(comp.component_id)) baseRgb = [234, 88, 12];
         else if (state.trace && state.trace.decision === "BLOCKED" && state.trace.obstacle_id === comp.component_id) baseRgb = [220, 38, 38];
 
-        for (const [a, b, c, d, shade] of faceIdx) {
-          const pa = pts2[a], pb = pts2[b], pc = pts2[c], pd = pts2[d];
-          // Screen-space signed area for back-face culling (in canvas Y-down, CCW front faces have negative cross)
-          const cross = (pb.sx - pa.sx) * (pc.sy - pa.sy) - (pb.sy - pa.sy) * (pc.sx - pa.sx);
+        for (const [a, b, c, d, shade] of FACE_IDX) {
+          const clippedCam = clipPolyNearPlane([camPts[a], camPts[b], camPts[c], camPts[d]]);
+          if (clippedCam.length < 3) continue;
+          const poly2 = clippedCam.map(cp => projectCam(cp, viewW, viewH));
+          const cross = (poly2[1].sx - poly2[0].sx) * (poly2[2].sy - poly2[0].sy) - (poly2[1].sy - poly2[0].sy) * (poly2[2].sx - poly2[0].sx);
           const isOpaqueMode = !state.xray && !state.wireframe && !isGhost && state.displayMode !== "xray" && state.displayMode !== "wireframe";
-          if (isOpaqueMode && cross > 0) continue; // Cull back-facing polygons
+          if (isOpaqueMode && cross > 0) continue;
 
-          const avgDepth = (pa.depth + pb.depth + pc.depth + pd.depth) / 4;
+          const avgDepth = poly2.reduce((s, p) => s + p.depth, 0) / poly2.length;
           const mult = state.displayMode === "solid" ? 0.92 : shade;
           out.push({
             compId: comp.component_id,
             isGhost,
-            poly: [pa, pb, pc, pd],
+            isEnvelope: false,
+            poly: poly2,
             depth: avgDepth,
             rgb: baseRgb.map(v => Math.min(255, Math.round(v * mult))),
           });
         }
       }
       return out;
+    }
+
+    function collectEnvelopeFaces(viewW, viewH) {
+      const out = [];
+      for (const env of state.uncertaintyEnvelopes || []) {
+        const vx = env.cx, vy = env.cz, vz = -env.cy;
+        const hx = env.wx / 2, hh = env.wz / 2, hd = env.wy / 2;
+        const local = [
+          [-hx, -hh, -hd], [hx, -hh, -hd], [hx, hh, -hd], [-hx, hh, -hd],
+          [-hx, -hh,  hd], [hx, -hh,  hd], [hx, hh,  hd], [-hx, hh,  hd],
+        ];
+        const camPts = local.map(([lx, ly, lz]) => worldToCam(vx + lx, vy + ly, vz + lz));
+        for (const [a, b, c, d] of FACE_IDX) {
+          const clippedCam = clipPolyNearPlane([camPts[a], camPts[b], camPts[c], camPts[d]]);
+          if (clippedCam.length < 3) continue;
+          const poly2 = clippedCam.map(cp => projectCam(cp, viewW, viewH));
+          const avgDepth = poly2.reduce((s, p) => s + p.depth, 0) / poly2.length;
+          out.push({
+            compId: env.id,
+            isGhost: true,
+            isEnvelope: true,
+            poly: poly2,
+            depth: avgDepth,
+            rgb: [245, 158, 11],
+          });
+        }
+      }
+      return out;
+    }
+
+    function drawPath(cert, strokeColor, dashed, viewW, viewH) {
+      if (!cert || !cert.path_positions || cert.path_positions.length === 0) return;
+      const pts = cert.path_positions.map(p => projectPoint(p[0], p[2], -p[1], viewW, viewH)).filter(p => !p.clipped);
+      if (pts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].sx, pts[0].sy);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 3;
+        if (dashed) ctx.setLineDash([7, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      pts.forEach((p, idx) => {
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, idx === 0 || idx === pts.length - 1 ? 5 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 0 ? "#2563EB" : (idx === pts.length - 1 ? "#16A34A" : strokeColor);
+        ctx.fill();
+      });
     }
 
     function render() {
@@ -194,7 +274,6 @@ window.AGTwinViewer3D = (() => {
       ctx.clearRect(0, 0, w, h);
       state.hitRegions = [];
 
-      // Engineering floor grid
       if (state.showGrid && state.scene) {
         ctx.strokeStyle = "rgba(100,116,139,0.22)";
         ctx.lineWidth = 1;
@@ -209,13 +288,10 @@ window.AGTwinViewer3D = (() => {
 
       if (!state.scene) return;
 
-      // Collect faces (primary scene + optional evaluator-only Ghost Overlay)
       let faces = collectSceneFaces(state.scene, false, w, h);
-      if (state.ghostScene) {
-        faces = faces.concat(collectSceneFaces(state.ghostScene, true, w, h));
-      }
+      if (state.ghostScene) faces = faces.concat(collectSceneFaces(state.ghostScene, true, w, h));
+      if (state.uncertaintyEnvelopes.length) faces = faces.concat(collectEnvelopeFaces(w, h));
 
-      // Painter's depth sort (far -> near)
       faces.sort((a, b) => b.depth - a.depth);
       const isWire = state.wireframe || state.displayMode === "wireframe";
       const isXray = state.xray || state.displayMode === "xray";
@@ -224,79 +300,55 @@ window.AGTwinViewer3D = (() => {
       for (const f of faces) {
         ctx.beginPath();
         ctx.moveTo(f.poly[0].sx, f.poly[0].sy);
-        for (let i = 1; i < 4; i++) ctx.lineTo(f.poly[i].sx, f.poly[i].sy);
+        for (let i = 1; i < f.poly.length; i++) ctx.lineTo(f.poly[i].sx, f.poly[i].sy);
         ctx.closePath();
         if (!isWire) {
-          const alpha = f.isGhost ? 0.22 : (isXray ? 0.32 : 0.95);
+          const alpha = f.isEnvelope ? 0.16 : (f.isGhost ? 0.22 : (isXray ? 0.32 : 0.95));
           ctx.fillStyle = `rgba(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]},${alpha})`;
           ctx.fill();
         }
-        ctx.strokeStyle = f.isGhost
-          ? "rgba(100,116,139,0.5)"
-          : (state.selectedId === f.compId ? "#1D4ED8" : (isTech ? "rgba(15,23,42,0.9)" : "rgba(15,23,42,0.5)"));
+        ctx.strokeStyle = f.isEnvelope
+          ? "rgba(217,119,6,0.75)"
+          : (f.isGhost ? "rgba(100,116,139,0.5)" : (state.selectedId === f.compId ? "#1D4ED8" : (isTech ? "rgba(15,23,42,0.9)" : "rgba(15,23,42,0.5)")));
         ctx.lineWidth = state.selectedId === f.compId ? 2.2 : (isTech ? 1.5 : 1);
+        if (f.isEnvelope) ctx.setLineDash([4, 3]);
         ctx.stroke();
-        // Only non-ghost visible front faces enter picking regions
-        if (!f.isGhost) {
+        ctx.setLineDash([]);
+        if (!f.isGhost && !f.isEnvelope) {
           state.hitRegions.push({ compId: f.compId, poly: f.poly });
         }
       }
 
-      // Clearance Field 2D C-space slice overlay (backend (x,y,z) -> viewer (x,z,-y))
       if (state.clearanceSlice && state.clearanceSlice.samples) {
         for (const s of state.clearanceSlice.samples) {
           const [bx, by, bz] = s.pos_mm;
           const pt = projectPoint(bx, bz, -by, w, h);
           if (pt.clipped) continue;
           ctx.fillStyle = s.status === "FEASIBLE" ? "rgba(22,163,74,0.65)" : "rgba(220,38,38,0.55)";
-          ctx.beginPath();
-          ctx.arc(pt.sx, pt.sy, 2.5, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(pt.sx, pt.sy, 2.5, 0, Math.PI * 2); ctx.fill();
         }
       }
 
-      // PathForge 3D certified path overlay (backend (x,y,z) -> viewer (x,z,-y))
-      if (state.pathCert && state.pathCert.path_positions && state.pathCert.path_positions.length > 0) {
-        if (state.showExploredSample && state.pathCert.explored_sample) {
-          ctx.fillStyle = "rgba(148,163,184,0.45)";
-          for (const ep of state.pathCert.explored_sample) {
-            const p = projectPoint(ep[0], ep[2], -ep[1], w, h);
-            if (!p.clipped) { ctx.beginPath(); ctx.arc(p.sx, p.sy, 1.8, 0, Math.PI * 2); ctx.fill(); }
-          }
+      if (state.pathCert && state.showExploredSample && state.pathCert.explored_sample) {
+        ctx.fillStyle = "rgba(148,163,184,0.45)";
+        for (const ep of state.pathCert.explored_sample) {
+          const p = projectPoint(ep[0], ep[2], -ep[1], w, h);
+          if (!p.clipped) { ctx.beginPath(); ctx.arc(p.sx, p.sy, 1.8, 0, Math.PI * 2); ctx.fill(); }
         }
-        const pts = state.pathCert.path_positions.map(p => projectPoint(p[0], p[2], -p[1], w, h)).filter(p => !p.clipped);
-        if (pts.length > 1) {
-          ctx.beginPath();
-          ctx.moveTo(pts[0].sx, pts[0].sy);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
-          ctx.strokeStyle = "#10B981";
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
-        pts.forEach((p, idx) => {
-          ctx.beginPath();
-          ctx.arc(p.sx, p.sy, idx === 0 || idx === pts.length - 1 ? 5 : 3, 0, Math.PI * 2);
-          ctx.fillStyle = idx === 0 ? "#2563EB" : (idx === pts.length - 1 ? "#16A34A" : "#34D399");
-          ctx.fill();
-        });
       }
+      drawPath(state.pathCert, "#10B981", false, w, h);
+      drawPath(state.altPathCert, "#D97706", true, w, h);
 
-      // Motion trajectory overlay when trace present
       if (state.trace && state.trace.keyframes && state.trace.keyframes.length > 1) {
         const kpts = state.trace.keyframes.map(k => projectPoint(k.position_mm[0], k.position_mm[1], k.position_mm[2], w, h)).filter(p => !p.clipped);
         if (kpts.length > 1) {
-          ctx.beginPath();
-          ctx.moveTo(kpts[0].sx, kpts[0].sy);
+          ctx.beginPath(); ctx.moveTo(kpts[0].sx, kpts[0].sy);
           for (let i = 1; i < kpts.length; i++) ctx.lineTo(kpts[i].sx, kpts[i].sy);
           ctx.strokeStyle = state.trace.decision === "FEASIBLE" ? "#16A34A" : "#DC2626";
-          ctx.lineWidth = 2.5;
-          ctx.setLineDash([6, 4]);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
         }
       }
 
-      // Orientation axis indicator (bottom-left)
       const ox = 46, oy = h - 42;
       const axes = [["X", [26, 0, 0], "#EF4444"], ["Y", [0, 26, 0], "#22C55E"], ["Z", [0, 0, 26], "#3B82F6"]];
       for (const [lbl, vec, col] of axes) {
@@ -326,51 +378,33 @@ window.AGTwinViewer3D = (() => {
       onCameraChange({ yaw: state.yaw, pitch: state.pitch, distance: state.distance, target: [...state.target], projection: state.projection });
     }
 
-    function onMouseDown(e) {
-      state.dragging = true;
-      state.dragMode = e.shiftKey || e.button === 2 ? "pan" : "orbit";
-      state.lastMouse = [e.clientX, e.clientY];
-    }
+    function onMouseDown(e) { state.dragging = true; state.dragMode = e.shiftKey || e.button === 2 ? "pan" : "orbit"; state.lastMouse = [e.clientX, e.clientY]; }
     function onMouseMove(e) {
       if (!state.dragging) return;
       const dx = e.clientX - state.lastMouse[0], dy = e.clientY - state.lastMouse[1];
       state.lastMouse = [e.clientX, e.clientY];
-      if (state.dragMode === "pan") {
-        state.target[0] -= dx * 0.45;
-        state.target[2] -= dy * 0.45;
-      } else {
-        state.yaw += dx * 0.01;
-        state.pitch = Math.max(-1.48, Math.min(1.52, state.pitch + dy * 0.01));
-      }
-      render();
-      emitCamera();
+      if (state.dragMode === "pan") { state.target[0] -= dx * 0.45; state.target[2] -= dy * 0.45; }
+      else { state.yaw += dx * 0.01; state.pitch = Math.max(-1.48, Math.min(1.52, state.pitch + dy * 0.01)); }
+      render(); emitCamera();
     }
     function onMouseUp() { state.dragging = false; }
     function onClick(e) {
       const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
+      const px = e.clientX - rect.left, py = e.clientY - rect.top;
       for (let i = state.hitRegions.length - 1; i >= 0; i--) {
         if (pointInPoly(px, py, state.hitRegions[i].poly)) {
           state.selectedId = state.hitRegions[i].compId;
-          render();
-          onSelect(state.selectedId);
-          return;
+          render(); onSelect(state.selectedId); return;
         }
       }
     }
     function onWheel(e) {
       e.preventDefault();
       state.distance = Math.max(90, Math.min(900, state.distance + e.deltaY * 0.35));
-      render();
-      emitCamera();
+      render(); emitCamera();
     }
     function onVisibilityChange() {
-      if (document.hidden && state.playing) {
-        state.playing = false;
-        if (state.rafId) cancelAnimationFrame(state.rafId);
-        state.rafId = null;
-      }
+      if (document.hidden && state.playing) { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; }
     }
 
     let ro = null;
@@ -381,10 +415,7 @@ window.AGTwinViewer3D = (() => {
       canvas.addEventListener("click", onClick);
       canvas.addEventListener("wheel", onWheel, { passive: false });
       document.addEventListener("visibilitychange", onVisibilityChange);
-      if (typeof ResizeObserver !== "undefined") {
-        ro = new ResizeObserver(() => render());
-        ro.observe(canvas);
-      }
+      if (typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(() => render()); ro.observe(canvas); }
     }
 
     function playTick(ts) {
@@ -392,59 +423,39 @@ window.AGTwinViewer3D = (() => {
       const dt = state.lastTs ? (ts - state.lastTs) / 1000 : 0;
       state.lastTs = ts;
       state.playT += dt * 0.4 * state.speed;
-      if (state.playT >= 1.0) {
-        if (state.loop) state.playT = 0.0;
-        else { state.playT = 1.0; state.playing = false; }
-      }
-      render();
-      onPlayTick(state.playT);
+      if (state.playT >= 1.0) { if (state.loop) state.playT = 0.0; else { state.playT = 1.0; state.playing = false; } }
+      render(); onPlayTick(state.playT);
       if (state.playing) state.rafId = requestAnimationFrame(playTick);
     }
 
     return {
       loadScene(scene, trace = null) {
-        state.scene = scene;
-        state.trace = trace;
-        state.playT = 0.0;
+        state.scene = scene; state.trace = trace; state.playT = 0.0;
         if (scene && scene.camera_presets && scene.camera_presets.length) {
           const p = scene.camera_presets[0];
-          state.yaw = p.yaw_deg * Math.PI / 180;
-          state.pitch = p.pitch_deg * Math.PI / 180;
-          state.distance = p.distance_mm;
-          state.target = [...p.target_mm];
-          state.projection = p.projection;
+          state.yaw = p.yaw_deg * Math.PI / 180; state.pitch = p.pitch_deg * Math.PI / 180;
+          state.distance = p.distance_mm; state.target = [...p.target_mm]; state.projection = p.projection;
         }
         render();
       },
       setGhostScene(scene) { state.ghostScene = scene; render(); },
-      setPathOverlay(cert, showExplored = false) { state.pathCert = cert; state.showExploredSample = Boolean(showExplored); render(); },
+      setUncertaintyEnvelopes(envs) { state.uncertaintyEnvelopes = envs || []; render(); },
+      setPathOverlay(cert, showExplored = false, altCert = null) { state.pathCert = cert; state.altPathCert = altCert; state.showExploredSample = Boolean(showExplored); render(); },
       setClearanceSlice(slice) { state.clearanceSlice = slice; render(); },
-      setDisplayMode(mode) {
-        state.displayMode = mode;
-        state.wireframe = mode === "wireframe";
-        state.xray = mode === "xray";
-        render();
-      },
+      setDisplayMode(mode) { state.displayMode = mode; state.wireframe = mode === "wireframe"; state.xray = mode === "xray"; render(); },
       setCameraPreset(name) {
         if (!state.scene) return;
         const p = (state.scene.camera_presets || []).find(x => x.name === name);
         if (!p) return;
-        state.yaw = p.yaw_deg * Math.PI / 180;
-        state.pitch = p.pitch_deg * Math.PI / 180;
-        state.distance = p.distance_mm;
-        state.target = [...p.target_mm];
-        state.projection = p.projection;
-        render();
-        emitCamera();
+        state.yaw = p.yaw_deg * Math.PI / 180; state.pitch = p.pitch_deg * Math.PI / 180;
+        state.distance = p.distance_mm; state.target = [...p.target_mm]; state.projection = p.projection;
+        render(); emitCamera();
       },
       fitSelected() {
         if (!state.scene || !state.selectedId) return;
         const comp = state.scene.components.find(c => c.component_id === state.selectedId);
         if (!comp) return;
-        state.target = [...comp.position_mm];
-        state.distance = 180;
-        render();
-        emitCamera();
+        state.target = [...comp.position_mm]; state.distance = 180; render(); emitCamera();
       },
       saveBookmark(name) {
         state.bookmarks[name] = { yaw: state.yaw, pitch: state.pitch, distance: state.distance, target: [...state.target], projection: state.projection };
@@ -454,16 +465,9 @@ window.AGTwinViewer3D = (() => {
         const bm = state.bookmarks[name];
         if (!bm) return false;
         state.yaw = bm.yaw; state.pitch = bm.pitch; state.distance = bm.distance;
-        state.target = [...bm.target]; state.projection = bm.projection;
-        render();
-        emitCamera();
-        return true;
+        state.target = [...bm.target]; state.projection = bm.projection; render(); emitCamera(); return true;
       },
-      syncCamera(cam) {
-        state.yaw = cam.yaw; state.pitch = cam.pitch; state.distance = cam.distance;
-        state.target = [...cam.target]; state.projection = cam.projection;
-        render();
-      },
+      syncCamera(cam) { state.yaw = cam.yaw; state.pitch = cam.pitch; state.distance = cam.distance; state.target = [...cam.target]; state.projection = cam.projection; render(); },
       setProjection(proj) { state.projection = proj; render(); emitCamera(); },
       select(id) { state.selectedId = id; render(); },
       setExplode(v) { state.explode = Math.max(0, Math.min(1, Number(v) || 0)); render(); },
@@ -479,8 +483,7 @@ window.AGTwinViewer3D = (() => {
       pause() { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; },
       render,
       dispose() {
-        state.disposed = true;
-        state.playing = false;
+        state.disposed = true; state.playing = false;
         if (state.rafId) cancelAnimationFrame(state.rafId);
         if (ro) { ro.disconnect(); ro = null; }
         if (canvas && canvas.removeEventListener) {

@@ -1,0 +1,17 @@
+{
+  "browser_gpu_fps_note": "Not measured (headless browser/GPU unavailable inside sandbox).",
+  "clearance_field_16x16_ms": 29.1,
+  "glb_bytes": 8648,
+  "glb_export_and_validate_ms": 2.281,
+  "gltf_export_and_validate_ms": 1.643,
+  "independent_dijkstra_optimality_oracle_ms": 146.58,
+  "platform": "macOS_arm64_python_3.11.18",
+  "process_peak_rss_mb": 51.38,
+  "python_tracemalloc_peak_mb": 1.24,
+  "robust_twin_plan_ms": 31.63,
+  "route_compare_4_objectives_ms": 194.52,
+  "scene_construction_ms": 1.027,
+  "version": "1.4.0-rc.1",
+  "viewforge_min_obs_selection_ms": 10.52,
+  "viewforge_single_view_render_ms": 8.79
+}
