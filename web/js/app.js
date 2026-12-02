@@ -49,22 +49,29 @@
     },
   ];
 
+  const VALID_VIEWS = NAV_GROUPS.flatMap(g => g.items.map(i => i.id));
   const state = {
     view: "overview",
     theme: "white",
+    density: "comfortable",
+    rgbMotion: true,
     reducedMotion: false,
     showGrid: true,
     sidebarCollapsed: false,
     health: null,
     overview: null,
     scene: null,
+    sceneReqSeq: 0,
+    sceneAbort: null,
     witness: null,
-    worldDraft: { template: "battery_bay", seed: 42, margin: 6.0, zoom: 1.0, status: "Draft" },
+    worldDraft: { template: "battery_bay", seed: 42, margin: 6.0, zoom: 1.0, panX: 0, panY: 0, dirty: false },
     playback: { playing: false, t: 0, speed: 1, rafId: null, lastTs: 0 },
     review: { reviewerId: "abhijeet-01", current: null, selectedAnswer: null, tab: "session" },
     advancedTab: "action-replay",
     datasetBrowser: { selected: "structural-generalization", page: 1, mechanism: "", query: "" },
     jury: { open: false, step: 0, showTech: false, data: {} },
+    cmdFocusReturn: null,
+    cmdActiveIdx: 0,
   };
 
   function esc(s) {
@@ -437,18 +444,31 @@
   async function renderBoundaryAtlas(el) {
     el.innerHTML = `
       <div class="page-header">
-        <div><h1 class="page-title">BoundaryAtlas</h1><p class="page-subtitle">O(log M) certified physical decision boundary discovery &amp; non-monotonic interval mapping</p></div>
+        <div><h1 class="page-title">BoundaryAtlas</h1><p class="page-subtitle">O(log M) certified physical decision boundary discovery &amp; clickable sampled point inspector</p></div>
         <div class="header-actions"><input id="baSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-primary" id="baRunBtn">Run Certified Sweep</button></div>
       </div>
       <div id="baOut" class="panel"><p class="muted">Running sweep…</p></div>`;
     const run = async () => {
       const d = await api("/v1/boundary-atlas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: parseInt(document.getElementById("baSeed").value, 10) || 42, include_nonmonotonic: true }) });
       const c = d.opening_width_atlas.certificate;
+      const pts = d.opening_width_atlas.sweep_tasks || [];
       document.getElementById("baOut").innerHTML = `
-        <h2 class="panel-title">Monotonic Opening-Width Boundary (${c.reference_queries_executed} queries on M=${c.certified_assumptions.grid_size_M})</h2>
-        ${window.AGCharts.renderBoundaryIntervals(c)}
+        <h2 class="panel-title">Monotonic Opening-Width Boundary (${c.reference_queries_executed} queries on M=${c.certified_assumptions.grid_size_M}) — Click any point to inspect</h2>
+        ${window.AGCharts.renderBoundaryIntervals(c, pts)}
+        <div id="baPointDetail" class="panel" style="margin-top:12px;background:var(--surface-secondary);">Select a sampled point on the chart above to inspect its verified margin and decision.</div>
         <h2 class="panel-title" style="margin-top:18px;">Non-Monotonic Blocker Certificate (${d.nonmonotonic_blocker_certificate.reference_intervals.length} verified intervals)</h2>
         <pre class="code-box">${esc(JSON.stringify(d.nonmonotonic_blocker_certificate.reference_intervals, null, 2))}</pre>`;
+      document.querySelectorAll("[data-ba-idx]").forEach(node => {
+        const inspect = () => {
+          const pt = pts[parseInt(node.dataset.baIdx, 10)];
+          if (!pt) return;
+          document.getElementById("baPointDetail").innerHTML =
+            `<span class="sci-badge ${pt.decision === "FEASIBLE" ? "sci-feasible" : "sci-blocked"}">${pt.decision === "FEASIBLE" ? "✓ " : "× "}${esc(pt.decision)}</span> ` +
+            `<strong class="mono">${pt.parameter_value} mm</strong> · signed_margin: <span class="mono">${pt.signed_margin_mm} mm</span> · perceptual_margin: <span class="mono">${pt.perceptual_margin_px ?? "—"} px</span>`;
+        };
+        node.addEventListener("click", inspect);
+        node.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inspect(); } });
+      });
     };
     document.getElementById("baRunBtn").onclick = run;
     run();
@@ -821,16 +841,33 @@
     ...THEME_META.map(t => ({ label: `Switch Theme: ${t.name}`, run: () => { applyTheme(t.id); toast(`Theme: ${t.name}`); } })),
   ];
 
+  function closeCmdPalette() {
+    document.getElementById("cmdModal").classList.remove("open");
+    if (state.cmdFocusReturn && typeof state.cmdFocusReturn.focus === "function") {
+      state.cmdFocusReturn.focus();
+    }
+    state.cmdFocusReturn = null;
+  }
+
   function openCmdPalette() {
+    state.cmdFocusReturn = document.activeElement;
     const m = document.getElementById("cmdModal"), inp = document.getElementById("cmdInput"), list = document.getElementById("cmdList");
-    m.classList.add("open"); inp.value = "";
+    m.classList.add("open"); inp.value = ""; state.cmdActiveIdx = 0;
+    let hits = [];
     const draw = () => {
       const q = inp.value.trim().toLowerCase();
-      const hits = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q)).slice(0, 10);
-      list.innerHTML = hits.map((c, i) => `<button class="nav-item" data-cmd="${i}">${esc(c.label)}</button>`).join("");
-      list.querySelectorAll("[data-cmd]").forEach((b, i) => b.onclick = () => { m.classList.remove("open"); hits[i].run(); });
+      hits = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q)).slice(0, 10);
+      state.cmdActiveIdx = Math.max(0, Math.min(state.cmdActiveIdx, Math.max(0, hits.length - 1)));
+      list.innerHTML = hits.map((c, i) => `<button class="nav-item ${i === state.cmdActiveIdx ? "active" : ""}" data-cmd="${i}">${esc(c.label)}</button>`).join("");
+      list.querySelectorAll("[data-cmd]").forEach((b, i) => b.onclick = () => { closeCmdPalette(); hits[i].run(); });
     };
-    inp.oninput = draw; draw(); inp.focus();
+    inp.oninput = () => { state.cmdActiveIdx = 0; draw(); };
+    inp.onkeydown = e => {
+      if (e.key === "ArrowDown") { e.preventDefault(); state.cmdActiveIdx = Math.min(hits.length - 1, state.cmdActiveIdx + 1); draw(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); state.cmdActiveIdx = Math.max(0, state.cmdActiveIdx - 1); draw(); }
+      else if (e.key === "Enter" && hits[state.cmdActiveIdx]) { e.preventDefault(); closeCmdPalette(); hits[state.cmdActiveIdx].run(); }
+    };
+    draw(); inp.focus();
   }
 
   async function boot() {
@@ -847,11 +884,14 @@
       if (window.innerWidth <= 820) { document.getElementById("sidebarNav").classList.toggle("mobile-open"); }
       else { state.sidebarCollapsed = !state.sidebarCollapsed; document.getElementById("workspaceBody").classList.toggle("sidebar-collapsed", state.sidebarCollapsed); try { localStorage.setItem("actuglyph_sidebar_collapsed", String(state.sidebarCollapsed)); } catch (_) {} }
     };
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stopPlayback(); });
     document.addEventListener("keydown", e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdPalette(); }
-      if (e.key === "Escape") { document.getElementById("cmdModal").classList.remove("open"); closeJuryMode(); }
+      if (e.key === "Escape") { closeCmdPalette(); closeJuryMode(); }
+      if (state.jury.open && e.key === "ArrowRight") { state.jury.step = Math.min(JURY_STEPS.length - 1, state.jury.step + 1); renderJuryStep(); }
+      if (state.jury.open && e.key === "ArrowLeft") { state.jury.step = Math.max(0, state.jury.step - 1); renderJuryStep(); }
     });
-    document.getElementById("cmdModal").onclick = e => { if (e.target.id === "cmdModal") e.target.classList.remove("open"); };
+    document.getElementById("cmdModal").onclick = e => { if (e.target.id === "cmdModal") closeCmdPalette(); };
 
     try {
       const h = await api("/health");

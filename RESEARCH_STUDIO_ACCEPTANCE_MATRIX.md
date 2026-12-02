@@ -48,11 +48,11 @@
 | UI30 | Reduced-motion support | **PASS** | `@media (prefers-reduced-motion: reduce)` + explicit `[data-reduced-motion="true"]` setting. |
 | UI31 | Scientific color consistency | **PASS** | Theme-invariant semantic variables + `✓`/`×`/`?`/`—` icons + text labels across all 5 themes. |
 | UI32 | Performance | **PASS** | Zero external frameworks, lazy image loading, bounded pagination (`page_size<=48`), `requestAnimationFrame` cleanup on view switch. |
-| UI33 | Browser verification | **BLOCKED** | Playwright/Chromium not installed and system browser outside sandbox; verified via `node --check` + FastAPI `TestClient` (reason for `v1.1.0-rc.1` candidate status rather than `v1.1.0`). |
-| UI34 | Security | **PASS** | HTML escaping (`esc()`), path-traversal rejection (400/404), evidence allow-list, zero keys in `localStorage` or Git. |
-| UI35 | Existing scientific functionality preserved | **PASS** | All 34 existing tests + 5 new Studio Pro tests passing (**39/39**); `v1.0.0` tag (`81d7987`) and archives preserved untouched. |
+| UI33 | Browser verification | **BLOCKED** | Evidence level: `IMPLEMENTED` + `UNIT_VERIFIED` + `BACKEND_INTEGRATION_VERIFIED`. Headless browser execution & screenshot capture remain sandbox-blocked (Playwright not installed, system browser outside sandbox); host-ready script `scripts/verify_browser_ui.py` added. Preserved candidate status `v1.1.0-rc.2`. |
+| UI34 | Security | **PASS** | HTML escaping verified by Node JS behavioral test (`<script>` XSS defense), path-traversal rejection (400/404), evidence allow-list, zero keys in `localStorage` or Git. |
+| UI35 | Existing scientific functionality preserved | **PASS** | All 34 original tests + 6 Research Studio Pro tests passing (**40/40**); frozen `v1.0.0` (`81d7987`) and `v1.1.0-rc.1` preserved untouched. |
 | UI36 | Theme-independent benchmark images | **PASS** | Verified by `test_theme_independent_benchmark_image_hashes`. |
 | UI37 | Actual evidence-backed metric display | **PASS** | All Overview, Model Arena, Failure Microscope, FrontierMap, and Human Audit metrics loaded dynamically from backend evidence files. |
-| UI38 | Human disagreement audit | **PASS** | `verification/human-disagreement-audit-v1.1.0.json` identified root cause (20/20 default option `A` from v1.0.0 dropdown); UI repaired while preserving original audit data untouched. |
-| UI39 | Source and artifact provenance | **PASS** | Dedicated `feature/research-studio-pro` branch, clean Git commit, SHA-256 checksum verified. |
-| UI40 | Final release verification | **PARTIAL** | All automated engineering & functional checks pass (`39/39`); awaiting live browser visual inspection & screenshots on host before promoting `v1.1.0-rc.1` → `v1.1.0`. |
+| UI38 | Human disagreement audit | **PASS** | Classified honestly per Directive 08 Section 19 (`REVIEW_PROCEDURE_COMPLETED`, `POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION`, `VISUAL_VALIDITY_NOT_ESTABLISHED`, `FRESH_BLIND_REVIEW_REQUIRED`); 24-item fresh unseen cohort exported to `runs/human-audit/blind_review_fresh_v2.jsonl`. |
+| UI39 | Source and artifact provenance | **PASS** | Dedicated `feature/research-studio-pro` branch, clean Git commit, SHA-256 checksum verified (`actuglyph-v1.1.0-rc.2.zip`). |
+| UI40 | Final release verification | **PARTIAL** | All automated engineering, backend, and JS behavioral checks pass (`40/40`); awaiting host browser visual inspection via `scripts/verify_browser_ui.py` before promoting `v1.1.0-rc.2` → `v1.1.0`. |

@@ -283,6 +283,13 @@ pre.code-box {
 .swatch-row { display: flex; gap: 6px; margin-bottom: 8px; }
 .swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(128,128,128,0.3); }
 
+/* Compact Density & RGB Motion Preference */
+[data-density="compact"] .main-scroll { padding: var(--sp-4); }
+[data-density="compact"] .panel { padding: var(--sp-3); margin-bottom: var(--sp-3); }
+[data-density="compact"] .metric-card { padding: var(--sp-3); }
+[data-density="compact"] .metric-val { font-size: 22px; }
+[data-rgb-motion="false"] .brand-mark { background: var(--accent) !important; }
+
 /* Responsive Breakpoints (Tablet 1024px & Mobile 768px / 390px) */
 @media (max-width: 1160px) {
   .world-layout { grid-template-columns: 1fr; }

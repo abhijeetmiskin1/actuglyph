@@ -336,12 +336,24 @@ def studio_human_disagreements() -> Dict[str, Any]:
     rate = round(agreed / len(subs), 4) if subs else None
     all_same_default = len(ans_dist) == 1 and len(subs) >= 10
     finding = (
-        "All 20 submissions selected default option 'A' from the v1.0.0 pre-selected dropdown; "
-        "35% agreement reflects random option-A base rate rather than a confirmed solver defect. "
-        "v1.1.0 removes default pre-selection so reviewers must actively pick an answer."
+        "All 20 submissions recorded option 'A', which was pre-selected by default in the v1.0.0 dropdown. "
+        "This creates a credible risk of response bias or accidental submission, though it does not conclusively prove "
+        "that pre-selection caused every response. Original records are preserved untouched; a fresh blind review with "
+        "explicit unselected choice cards is required before visual validity can be claimed."
         if all_same_default
         else "Disagreements require case-by-case visual and semantic inspection."
     )
+    classification_flags = ["REVIEW_PROCEDURE_COMPLETED"] if len(subs) >= 20 else ["REVIEW_IN_PROGRESS"]
+    if all_same_default:
+        classification_flags.append("POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION")
+    if rate is None or rate < 0.85 or all_same_default:
+        classification_flags.extend(["VISUAL_VALIDITY_NOT_ESTABLISHED", "FRESH_BLIND_REVIEW_REQUIRED"])
+    else:
+        classification_flags.append("VISUAL_VALIDITY_ESTABLISHED")
+
+    fresh_path = RUNS_DIR / "human-audit" / "blind_review_fresh_v2.jsonl"
+    fresh_count = len([l for l in fresh_path.read_text(encoding="utf-8").splitlines() if l.strip()]) if fresh_path.exists() else 0
+
     return {
         "total_submitted": len(subs),
         "unique_reviewers": sorted({s.get("reviewer_id", "reviewer-default") for s in subs}),
@@ -352,10 +364,14 @@ def studio_human_disagreements() -> Dict[str, Any]:
         "reviewed_by_mechanism": dict(by_mech),
         "disagreements_by_mechanism": dict(dis_mech),
         "audit_finding": finding,
+        "classification_flags": classification_flags,
+        "fresh_unseen_cohort_items": fresh_count,
         "statuses": {
-            "review_procedure": "REVIEW PROCEDURE COMPLETED" if len(subs) >= 20 else "IN_PROGRESS",
+            "review_procedure": "REVIEW_PROCEDURE_COMPLETED" if len(subs) >= 20 else "IN_PROGRESS",
+            "default_selection_risk": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION" if all_same_default else "NONE_DETECTED",
             "human_certificate_agreement": f"{agreed}/{len(subs)} ({rate*100:.1f}%)" if rate is not None else "N/A",
-            "visual_validity": "VISUAL VALIDITY REQUIRES INVESTIGATION" if (rate is not None and rate < 0.85) else "VISUAL VALIDITY ESTABLISHED",
+            "visual_validity": "VISUAL_VALIDITY_NOT_ESTABLISHED" if (rate is None or rate < 0.85 or all_same_default) else "VISUAL_VALIDITY_ESTABLISHED",
+            "next_action": "FRESH_BLIND_REVIEW_REQUIRED" if (rate is None or rate < 0.85 or all_same_default) else "COMPLETE",
         },
         "disagreements": disagreements,
     }

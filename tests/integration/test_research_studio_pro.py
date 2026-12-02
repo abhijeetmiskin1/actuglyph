@@ -77,12 +77,42 @@ def test_studio_real_data_endpoints_and_isolation() -> None:
     assert fp.status_code == 200
     assert "BENCHMARK_COVERAGE" in fp.json()["reporting_tiers"]
 
-    # Human disagreement audit honesty
+    # Human disagreement audit honesty (Directive 08 Section 19)
     ha = client.get("/v1/studio/human-audit/disagreements")
     assert ha.status_code == 200
     hj = ha.json()
     assert hj["total_submitted"] == 20
-    assert hj["statuses"]["visual_validity"] == "VISUAL VALIDITY REQUIRES INVESTIGATION"
+    assert hj["statuses"]["review_procedure"] == "REVIEW_PROCEDURE_COMPLETED"
+    assert hj["statuses"]["default_selection_risk"] == "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION"
+    assert hj["statuses"]["visual_validity"] == "VISUAL_VALIDITY_NOT_ESTABLISHED"
+    assert hj["statuses"]["next_action"] == "FRESH_BLIND_REVIEW_REQUIRED"
+    assert hj["fresh_unseen_cohort_items"] == 24
+
+
+def test_frontend_js_behavioral_escaping_and_charts() -> None:
+    """Behavioral verification of AGCharts XSS escaping, missing-data hatching, and clickable BoundaryAtlas points."""
+    node = Path("/opt/homebrew/bin/node")
+    if not node.exists():
+        return
+    script = """
+    global.window = {};
+    require('./web/js/icons.js');
+    require('./web/js/charts.js');
+    const c = global.window.AGCharts;
+    const escaped = c.esc('<script>alert("xss")</script>');
+    if (escaped.includes('<script>')) throw new Error('XSS not escaped');
+    const bars = c.renderMetricBars([{label: 'Unmeasured Dim', value: null}], 'test');
+    if (!bars.includes('Not evaluated')) throw new Error('Missing data not marked Not evaluated');
+    const ba = c.renderBoundaryIntervals(
+      {spec: {domain_min: 60, domain_max: 100, parameter_unit: 'mm'}, analytic_threshold: 80, reference_intervals: [{start: 60, end: 79.5, decision: 'BLOCKED'}], unresolved_intervals: [[79.5, 80.5]]},
+      [{parameter_value: 79.5, decision: 'BLOCKED', signed_margin_mm: -0.25}]
+    );
+    if (!ba.includes('data-ba-idx="0"')) throw new Error('BoundaryAtlas point not interactive');
+    if (!global.window.AGIcons.svg('shield', 16).includes('<svg')) throw new Error('Icon SVG failed');
+    console.log('JS_BEHAVIOR_OK');
+    """
+    p = subprocess.run([str(node), "-e", script], capture_output=True, text=True)
+    assert p.returncode == 0 and "JS_BEHAVIOR_OK" in p.stdout, f"JS behavior test failed: {p.stderr}"
 
 
 def test_studio_interactive_endpoints_and_security() -> None:
