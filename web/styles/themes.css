@@ -1,0 +1,112 @@
+/* ActuGlyph Research Studio Pro — Five Complete Application Themes */
+
+/* 1. Studio White (Default for jury presentation & everyday research) */
+[data-theme="white"] {
+  --background: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-secondary: #EEF2F7;
+  --surface-hover: #E8EDF5;
+  --text-primary: #162235;
+  --text-secondary: #536073;
+  --border: #DCE2EA;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-subtle: #EAF1FF;
+  --accent-contrast: #FFFFFF;
+  --focus-ring: rgba(37, 99, 235, 0.35);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --bg-ambient: none;
+  --grid-line: rgba(22, 34, 53, 0.06);
+}
+
+/* 2. Signature Gold (Obsidian + restrained champagne-gold accents) */
+[data-theme="gold"] {
+  --background: #100F0D;
+  --surface: #1D1A16;
+  --surface-secondary: #29241C;
+  --surface-hover: #322A20;
+  --text-primary: #F6EDDB;
+  --text-secondary: #B8AB94;
+  --border: #42382A;
+  --accent: #D7B56D;
+  --accent-hover: #E5C98F;
+  --accent-subtle: #33291B;
+  --accent-contrast: #100F0D;
+  --focus-ring: rgba(215, 181, 109, 0.42);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.5);
+  --bg-ambient: radial-gradient(900px 420px at 85% -10%, rgba(215, 181, 109, 0.08), transparent 65%);
+  --grid-line: rgba(246, 237, 219, 0.06);
+}
+
+/* 3. Titanium Silver (Cool precision-engineering workstation) */
+[data-theme="silver"] {
+  --background: #E1E5EB;
+  --surface: #F3F5F8;
+  --surface-secondary: #D9DFE7;
+  --surface-hover: #D1D9E3;
+  --text-primary: #263342;
+  --text-secondary: #516072;
+  --border: #C3CBD6;
+  --accent: #526D89;
+  --accent-hover: #405A75;
+  --accent-subtle: #DDE7F1;
+  --accent-contrast: #FFFFFF;
+  --focus-ring: rgba(82, 109, 137, 0.38);
+  --shadow-sm: 0 1px 2px rgba(38, 51, 66, 0.08);
+  --shadow-md: 0 8px 20px rgba(38, 51, 66, 0.12);
+  --bg-ambient: linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 220px);
+  --grid-line: rgba(38, 51, 66, 0.07);
+}
+
+/* 4. Classic Research (Graphite & navy calm scientific dark mode) */
+[data-theme="classic"] {
+  --background: #101722;
+  --surface: #182332;
+  --surface-secondary: #223147;
+  --surface-hover: #293A50;
+  --text-primary: #E8EFFA;
+  --text-secondary: #A1B0C5;
+  --border: #324156;
+  --accent: #60A5FA;
+  --accent-hover: #93C5FD;
+  --accent-subtle: #213B5C;
+  --accent-contrast: #0B1220;
+  --focus-ring: rgba(96, 165, 250, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --bg-ambient: none;
+  --grid-line: rgba(232, 239, 250, 0.06);
+}
+
+/* 5. Spectrum RGB (Selective violet/cyan/magenta laboratory accents) */
+[data-theme="rgb"] {
+  --background: #100F1C;
+  --surface: #1B192D;
+  --surface-secondary: #25223A;
+  --surface-hover: #302C47;
+  --text-primary: #F1EEFF;
+  --text-secondary: #AAA4C4;
+  --border: #44385F;
+  --accent: #B49AFF;
+  --accent-secondary: #53D8E8;
+  --accent-tertiary: #ED86C9;
+  --accent-hover: #C8B5FF;
+  --accent-subtle: rgba(180, 154, 255, 0.16);
+  --accent-contrast: #100F1C;
+  --focus-ring: rgba(83, 216, 232, 0.45);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.52);
+  --bg-ambient: radial-gradient(640px 260px at 12% 0%, rgba(83, 216, 232, 0.08), transparent 60%), radial-gradient(640px 260px at 88% 0%, rgba(237, 134, 201, 0.07), transparent 60%);
+  --grid-line: rgba(180, 154, 255, 0.08);
+}
+
+[data-theme="rgb"] .nav-item.active {
+  border-left-color: var(--accent-secondary);
+}
+
+[data-theme="rgb"] .brand-mark {
+  background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+  color: #100F1C;
+}

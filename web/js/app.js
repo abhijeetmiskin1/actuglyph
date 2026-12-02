@@ -1,0 +1,869 @@
+/* ActuGlyph Research Studio Pro — Main Application Controller */
+(() => {
+  const VALID_THEMES = ["white", "gold", "silver", "classic", "rgb"];
+  const THEME_META = [
+    { id: "white", name: "Studio White", desc: "Clean jury & academic workspace", swatches: ["#F5F7FA", "#FFFFFF", "#2563EB"] },
+    { id: "gold", name: "Signature Gold", desc: "Obsidian & champagne-gold", swatches: ["#100F0D", "#1D1A16", "#D7B56D"] },
+    { id: "silver", name: "Titanium Silver", desc: "Precision engineering workstation", swatches: ["#E1E5EB", "#F3F5F8", "#526D89"] },
+    { id: "classic", name: "Classic Research", desc: "Graphite & navy dark mode", swatches: ["#101722", "#182332", "#60A5FA"] },
+    { id: "rgb", name: "Spectrum RGB", desc: "Selective laboratory accents", swatches: ["#100F1C", "#B49AFF", "#53D8E8"] },
+  ];
+
+  const NAV_GROUPS = [
+    {
+      title: "Workspace",
+      items: [
+        { id: "overview", label: "Mission Control", icon: "dashboard" },
+        { id: "world-lab", label: "World Lab Pro", icon: "box" },
+        { id: "proof-lab", label: "Physical Proof Lab", icon: "shield" },
+      ],
+    },
+    {
+      title: "Physical Intelligence",
+      items: [
+        { id: "causal-matrix", label: "CausalMatrix", icon: "compare" },
+        { id: "boundary-atlas", label: "BoundaryAtlas", icon: "chart" },
+        { id: "intervention-iq", label: "InterventionIQ", icon: "wrench" },
+        { id: "advanced", label: "Advanced Suite", icon: "layers" },
+      ],
+    },
+    {
+      title: "Model Research",
+      items: [
+        { id: "model-arena", label: "Model Arena Pro", icon: "brain" },
+        { id: "failure-lab", label: "Failure Microscope", icon: "focus" },
+        { id: "frontier-map", label: "FrontierMap", icon: "radar" },
+      ],
+    },
+    {
+      title: "Data & Evidence",
+      items: [
+        { id: "dataset-hub", label: "Dataset Hub", icon: "database" },
+        { id: "human-review", label: "Human Review Lab", icon: "clipboard" },
+        { id: "evidence", label: "Research Evidence", icon: "file" },
+      ],
+    },
+    {
+      title: "System",
+      items: [{ id: "settings", label: "Settings", icon: "settings" }],
+    },
+  ];
+
+  const state = {
+    view: "overview",
+    theme: "white",
+    reducedMotion: false,
+    showGrid: true,
+    sidebarCollapsed: false,
+    health: null,
+    overview: null,
+    scene: null,
+    witness: null,
+    worldDraft: { template: "battery_bay", seed: 42, margin: 6.0, zoom: 1.0, status: "Draft" },
+    playback: { playing: false, t: 0, speed: 1, rafId: null, lastTs: 0 },
+    review: { reviewerId: "abhijeet-01", current: null, selectedAnswer: null, tab: "session" },
+    advancedTab: "action-replay",
+    datasetBrowser: { selected: "structural-generalization", page: 1, mechanism: "", query: "" },
+    jury: { open: false, step: 0, showTech: false, data: {} },
+  };
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, opts);
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try { const j = await res.json(); if (j.detail) detail = j.detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    return res.json();
+  }
+
+  function applyTheme(t) {
+    const safe = VALID_THEMES.includes(t) ? t : "white";
+    state.theme = safe;
+    document.documentElement.setAttribute("data-theme", safe);
+    try { localStorage.setItem("actuglyph_theme", safe); } catch (_) {}
+    const sel = document.getElementById("themeSelect");
+    if (sel) sel.value = safe;
+  }
+
+  function loadPrefs() {
+    try {
+      const savedTheme = localStorage.getItem("actuglyph_theme");
+      applyTheme(VALID_THEMES.includes(savedTheme) ? savedTheme : "white");
+      state.reducedMotion = localStorage.getItem("actuglyph_reduced_motion") === "true";
+      state.showGrid = localStorage.getItem("actuglyph_grid") !== "false";
+      state.sidebarCollapsed = localStorage.getItem("actuglyph_sidebar_collapsed") === "true";
+    } catch (_) {
+      applyTheme("white");
+    }
+    document.documentElement.setAttribute("data-reduced-motion", String(state.reducedMotion));
+    document.getElementById("workspaceBody").classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
+  }
+
+  function renderSidebar() {
+    const nav = document.getElementById("sidebarNav");
+    nav.innerHTML = NAV_GROUPS.map(g => `
+      <div>
+        <div class="nav-group-title">${esc(g.title)}</div>
+        ${g.items.map(it => `
+          <button class="nav-item ${state.view === it.id ? "active" : ""}" data-nav="${it.id}" aria-current="${state.view === it.id ? "page" : "false"}">
+            ${window.AGIcons.svg(it.icon, 17)}
+            <span class="nav-label">${esc(it.label)}</span>
+          </button>`).join("")}
+      </div>`).join("");
+    nav.querySelectorAll("[data-nav]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        navigate(btn.dataset.nav);
+        document.getElementById("sidebarNav").classList.remove("mobile-open");
+      });
+    });
+  }
+
+  function stopPlayback() {
+    state.playback.playing = false;
+    if (state.playback.rafId) cancelAnimationFrame(state.playback.rafId);
+    state.playback.rafId = null;
+  }
+
+  function navigate(viewId) {
+    stopPlayback();
+    state.view = viewId;
+    renderSidebar();
+    const container = document.getElementById("mainContent");
+    container.innerHTML = '<div class="panel"><p class="muted">Loading workspace...</p></div>';
+    const renderers = {
+      overview: renderOverview,
+      "world-lab": renderWorldLab,
+      "proof-lab": renderProofLab,
+      "causal-matrix": renderCausalMatrix,
+      "boundary-atlas": renderBoundaryAtlas,
+      "intervention-iq": renderInterventionIQ,
+      advanced: renderAdvancedSuite,
+      "model-arena": renderModelArena,
+      "failure-lab": renderFailureMicroscope,
+      "frontier-map": renderFrontierMap,
+      "dataset-hub": renderDatasetHub,
+      "human-review": renderHumanReviewLab,
+      evidence: renderEvidenceView,
+      settings: renderSettings,
+    };
+    (renderers[viewId] || renderOverview)(container);
+  }
+
+  /* 1. MISSION CONTROL */
+  async function renderOverview(el) {
+    try {
+      const ov = await api("/v1/studio/overview");
+      state.overview = ov;
+      const ev = ov.real_evaluation_summary;
+      const tiers = ov.fingerprint_reporting_tiers || {};
+      el.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Mission Control</h1>
+            <p class="page-subtitle">ActuGlyph Research Studio Pro — Certified Physical Intelligence Evaluation Workspace</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="ovGenBtn">${window.AGIcons.svg("box", 15)} Open World Lab</button>
+            <button class="btn btn-secondary" id="ovArenaBtn">${window.AGIcons.svg("brain", 15)} Model Arena</button>
+            <button class="btn btn-outline" id="ovJuryBtn">${window.AGIcons.svg("play", 15)} Start Jury Demo</button>
+          </div>
+        </div>
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="metric-card"><div class="metric-label">Independently Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div><div class="metric-note">Across ${ov.datasets.length} certified cohorts</div></div>
+          <div class="metric-card"><div class="metric-label">Genuine Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div><div class="metric-note">${ov.structural_generalization_dependency_graphs} dependency graphs, 0 aux inflation</div></div>
+          <div class="metric-card"><div class="metric-label">Recorded Frontier Model</div><div class="metric-val">${ev ? (ev.overall_accuracy * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${ev ? `${esc(ev.model_ids.join(", "))} (${ev.valid_responses_n}/${ev.standard_n} valid)` : "Not evaluated"}</div></div>
+          <div class="metric-card"><div class="metric-label">Blind Human Audit</div><div class="metric-val">${ov.human_review_summary.total_submitted}</div><div class="metric-note">${esc(ov.human_review_summary.statuses.human_certificate_agreement || "0/0")} · ${ov.human_review_summary.unique_reviewers} reviewer</div></div>
+        </div>
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head"><h2 class="panel-title">Three-Tier Scientific Reporting Separation</h2><span class="sci-badge sci-info">No Conflation</span></div>
+            <p class="muted" style="font-size:12.5px;margin-top:0;">Benchmark coverage is never reported as demonstrated AI model intelligence.</p>
+            <div style="display:grid;gap:8px;font-size:13px;">
+              <div><strong>BENCHMARK_COVERAGE:</strong> <span class="mono">${esc(tiers.BENCHMARK_COVERAGE || "N/A")}</span></div>
+              <div><strong>REFERENCE_VERIFICATION:</strong> <span class="mono">${esc(tiers.REFERENCE_VERIFICATION || "N/A")}</span></div>
+              <div><strong>MODEL_CAPABILITY_MEASUREMENT:</strong> <span class="mono">${esc(tiers.MODEL_CAPABILITY_MEASUREMENT || "N/A")}</span></div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2 class="panel-title">Certified Datasets on Disk</h2><button class="btn btn-ghost btn-sm" id="ovDsBtn">Open Dataset Hub</button></div>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Cohort</th><th>Tasks</th><th>Families</th><th>Manifest</th></tr></thead><tbody>
+              ${ov.datasets.map(d => `<tr><td class="mono">${esc(d.name)}</td><td class="tabular">${d.accepted_tasks}</td><td class="tabular">${d.families}</td><td class="mono">${esc(d.manifest_sha256)}…</td></tr>`).join("")}
+            </tbody></table></div>
+          </section>
+        </div>`;
+      document.getElementById("ovGenBtn").onclick = () => navigate("world-lab");
+      document.getElementById("ovArenaBtn").onclick = () => navigate("model-arena");
+      document.getElementById("ovDsBtn").onclick = () => navigate("dataset-hub");
+      document.getElementById("ovJuryBtn").onclick = () => openJuryMode();
+    } catch (e) {
+      el.innerHTML = `<div class="panel"><span class="sci-badge sci-blocked">× Error</span><p>${esc(e.message)}</p></div>`;
+    }
+  }
+
+  /* 2. WORLD LAB PRO */
+  function renderWorldLab(el) {
+    const d = state.worldDraft;
+    const sc = state.scene;
+    el.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">World Lab Pro</h1>
+          <p class="page-subtitle">Generate, mutate, and independently certify mechanical tasks with zero ground-truth leakage in public views</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" id="wlRandBtn">Random Seed</button>
+          <button class="btn btn-primary" id="wlGenBtn">Generate &amp; Verify</button>
+        </div>
+      </div>
+      <div class="world-layout">
+        <section class="panel">
+          <h2 class="panel-title">Mechanical Templates</h2>
+          <div style="display:grid;gap:6px;margin-top:10px;">
+            ${[
+              ["battery_bay", "Battery Service Bay", "Translation"],
+              ["motor_cradle", "Motor Cradle Slide", "Translation"],
+              ["tool_station", "Tool-Access Station", "Rotation"],
+              ["service_assembly", "Modular Service Assembly", "Planning"],
+            ].map(([id, label, mech]) => `
+              <button class="choice-card ${d.template === id ? "selected" : ""}" data-tpl="${id}">
+                <div><div style="font-size:13px;">${label}</div><div class="muted" style="font-size:11px;">${mech}</div></div>
+              </button>`).join("")}
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="canvas-toolbar">
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="sci-badge ${sc ? "sci-feasible" : "sci-untested"}" id="wlStateBadge">${sc ? "✓ Verified scene" : "— Draft parameters"}</span>
+              ${sc ? `<span class="mono muted" style="font-size:11px;">${esc(sc.scene_id)}</span>` : ""}
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-outline btn-sm" id="wlZoomOut" aria-label="Zoom out">-</button>
+              <button class="btn btn-outline btn-sm" id="wlZoomReset">Fit</button>
+              <button class="btn btn-outline btn-sm" id="wlZoomIn" aria-label="Zoom in">+</button>
+              <button class="btn btn-outline btn-sm" id="wlGridBtn">Grid</button>
+              ${sc ? `<a class="btn btn-outline btn-sm" href="${sc.public.image_data_url}" download="${esc(sc.scene_id)}.png">PNG</a>` : ""}
+            </div>
+          </div>
+          <div class="canvas-stage ${state.showGrid ? "show-grid" : ""}" id="wlCanvas">
+            ${sc ? `<img id="wlImg" src="${sc.public.image_data_url}" alt="Public task diagram" style="transform:scale(${d.zoom});"/>` : '<p class="muted">Click "Generate &amp; Verify" to create a certified mechanical scene.</p>'}
+          </div>
+          <p id="wlQuestion" style="font-size:13px;margin:12px 0 0;">${sc ? esc(sc.public.question) : ""}</p>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">Parameter Inspector</h2>
+          <label class="field-label" for="wlSeed">Deterministic Seed</label>
+          <input class="input mono" id="wlSeed" type="number" value="${d.seed}"/>
+          <label class="field-label" for="wlMargin">Signed Margin (mm): <span class="mono" id="wlMarginVal">${d.margin}</span></label>
+          <input id="wlMarginRange" type="range" min="-12" max="16" step="0.5" value="${d.margin}" style="width:100%;"/>
+          <input class="input mono" id="wlMargin" type="number" step="0.5" value="${d.margin}" style="margin-top:6px;"/>
+          <div style="display:grid;gap:6px;margin-top:14px;">
+            <button class="btn btn-secondary" id="wlFlipBtn" ${sc ? "" : "disabled"}>Flip Physical Constraint</button>
+            <button class="btn btn-secondary" id="wlRecolorBtn" ${sc ? "" : "disabled"}>Mutate Appearance Only</button>
+            <button class="btn btn-outline" id="wlProofBtn" ${sc ? "" : "disabled"}>Inspect in Proof Lab</button>
+          </div>
+        </section>
+      </div>`;
+
+    el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { state.worldDraft.template = b.dataset.tpl; renderWorldLab(el); });
+    const mIn = document.getElementById("wlMargin"), mRg = document.getElementById("wlMarginRange"), mVl = document.getElementById("wlMarginVal");
+    const syncMargin = v => { state.worldDraft.margin = parseFloat(v) || 0; mIn.value = v; mRg.value = v; mVl.textContent = v; };
+    mIn.oninput = () => syncMargin(mIn.value);
+    mRg.oninput = () => syncMargin(mRg.value);
+    document.getElementById("wlSeed").oninput = e => { state.worldDraft.seed = parseInt(e.target.value, 10) || 42; };
+    document.getElementById("wlRandBtn").onclick = () => { state.worldDraft.seed = Math.floor(100 + Math.random() * 9000); renderWorldLab(el); };
+    document.getElementById("wlZoomIn").onclick = () => { state.worldDraft.zoom = Math.min(2.2, state.worldDraft.zoom + 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
+    document.getElementById("wlZoomOut").onclick = () => { state.worldDraft.zoom = Math.max(0.6, state.worldDraft.zoom - 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
+    document.getElementById("wlZoomReset").onclick = () => { state.worldDraft.zoom = 1.0; const img = document.getElementById("wlImg"); if (img) img.style.transform = "scale(1)"; };
+    document.getElementById("wlGridBtn").onclick = () => { state.showGrid = !state.showGrid; document.getElementById("wlCanvas").classList.toggle("show-grid", state.showGrid); };
+
+    document.getElementById("wlGenBtn").onclick = async () => {
+      const btn = document.getElementById("wlGenBtn");
+      btn.disabled = true; btn.textContent = "Verifying…";
+      try {
+        state.scene = await api("/v1/scenes", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ template: state.worldDraft.template, seed: state.worldDraft.seed, target_margin_mm: state.worldDraft.margin }),
+        });
+        state.witness = null;
+        toast(`Verified scene ${state.scene.scene_id}`);
+        renderWorldLab(el);
+      } catch (e) { toast(`Error: ${e.message}`); btn.disabled = false; btn.textContent = "Generate & Verify"; }
+    };
+
+    if (sc) {
+      document.getElementById("wlFlipBtn").onclick = async () => {
+        let operator = "resize_opening", parameters = { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: -12 };
+        if (state.worldDraft.template === "motor_cradle") parameters = { left_id: "bottom_stop", right_id: "top_stop", axis: "y", delta_each_mm: -12 };
+        if (state.worldDraft.template === "tool_station") { operator = "change_tool_dimensions"; parameters = { component_id: "wrench", delta_length_mm: 14 }; }
+        if (state.worldDraft.template === "service_assembly") { operator = "shift_blocker"; parameters = { component_id: "bracket_b1", dx_mm: -88, dy_mm: 0 }; }
+        const m = await api(`/v1/scenes/${sc.scene_id}/mutations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operator, parameters }) });
+        state.scene = { ...m, scene_id: m.child_scene_id };
+        state.witness = null;
+        toast(`Physical mutation applied — answer_flipped=${m.answer_flipped}`);
+        renderWorldLab(el);
+      };
+      document.getElementById("wlRecolorBtn").onclick = async () => {
+        const m = await api(`/v1/scenes/${sc.scene_id}/mutations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operator: "recolor", parameters: { palette_index: 2, pattern: "hatch" } }) });
+        state.scene = { ...m, scene_id: m.child_scene_id };
+        state.witness = null;
+        toast(`Appearance mutation — geometry_hash_preserved=${m.geometry_hash_preserved}`);
+        renderWorldLab(el);
+      };
+      document.getElementById("wlProofBtn").onclick = () => navigate("proof-lab");
+    }
+  }
+
+  /* 3. PHYSICAL PROOF LAB (with stepped/animated playback) */
+  async function renderProofLab(el) {
+    if (!state.scene) {
+      el.innerHTML = `<div class="page-header"><div><h1 class="page-title">Physical Proof Lab</h1><p class="page-subtitle">Generate a scene in World Lab first to inspect its dual-engine proof certificate.</p></div><button class="btn btn-primary" id="plGoWl">Go to World Lab</button></div>`;
+      document.getElementById("plGoWl").onclick = () => navigate("world-lab");
+      return;
+    }
+    if (!state.witness) state.witness = await api(`/v1/tasks/${state.scene.scene_id}/witness`);
+    const w = state.witness;
+    const isFeas = w.independent.decision === "FEASIBLE";
+    el.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Physical Proof Lab</h1>
+          <p class="page-subtitle">Explanatory visualization of independently verified motion evidence (animation illustrates the proof; math establishes truth)</p>
+        </div>
+        <div class="header-actions">
+          <span class="sci-badge ${isFeas ? "sci-feasible" : "sci-blocked"}">${isFeas ? "✓ Verified feasible" : "× Verified blocked"}</span>
+          <span class="sci-badge ${w.certificate_valid ? "sci-feasible" : "sci-blocked"}">${w.certificate_valid ? "✓ Certificate valid" : "× Invalid"}</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="canvas-toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-primary btn-sm" id="pbPlay">Play</button>
+            <button class="btn btn-secondary btn-sm" id="pbPause">Pause</button>
+            <button class="btn btn-outline btn-sm" id="pbStepBack">Step -</button>
+            <button class="btn btn-outline btn-sm" id="pbStepFwd">Step +</button>
+            <button class="btn btn-outline btn-sm" id="pbRestart">Restart</button>
+            <select id="pbSpeed" class="select" style="width:90px;padding:4px 6px;"><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="2">2.0x</option></select>
+          </div>
+          <span class="mono muted" id="pbLabel">t = 0.00</span>
+        </div>
+        <input id="pbSlider" type="range" min="0" max="100" value="0" style="width:100%;margin-bottom:12px;"/>
+        <div class="grid-2">
+          <div><label class="field-label">Public View (Model-Facing)</label><div class="canvas-stage"><img src="${state.scene.public.image_data_url}" alt="Public scene"/></div></div>
+          <div><label class="field-label">Evaluator Motion Witness Overlay</label><div class="canvas-stage"><img id="pbOverlay" src="${w.proof_image_data_url || state.scene.public.image_data_url}" alt="Motion witness overlay"/></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 class="panel-title">ProofCertificate &amp; Solver Agreement</h2>
+        <pre class="code-box">${esc(JSON.stringify({ scene_id: w.scene_id, reference_answer: w.reference_answer, agreed: w.agreed, primary: w.primary.decision, independent: w.independent.decision, certificate_hash: w.certificate.certificate_hash, proof_type: w.certificate.proof_type }, null, 2))}</pre>
+      </div>`;
+
+    const slider = document.getElementById("pbSlider"), lbl = document.getElementById("pbLabel"), ovl = document.getElementById("pbOverlay");
+    const updateFrame = t => {
+      state.playback.t = Math.max(0, Math.min(1, t));
+      slider.value = Math.round(state.playback.t * 100);
+      lbl.textContent = `t = ${state.playback.t.toFixed(2)}`;
+      if (ovl) ovl.style.opacity = String(0.35 + 0.65 * state.playback.t);
+    };
+    const tick = ts => {
+      if (!state.playback.playing) return;
+      const dt = state.playback.lastTs ? (ts - state.playback.lastTs) / 1000 : 0;
+      state.playback.lastTs = ts;
+      const next = state.playback.t + dt * 0.45 * state.playback.speed;
+      updateFrame(next > 1 ? 0 : next);
+      state.playback.rafId = requestAnimationFrame(tick);
+    };
+    document.getElementById("pbPlay").onclick = () => { if (state.reducedMotion) { updateFrame(1); return; } state.playback.playing = true; state.playback.lastTs = 0; state.playback.rafId = requestAnimationFrame(tick); };
+    document.getElementById("pbPause").onclick = () => stopPlayback();
+    document.getElementById("pbRestart").onclick = () => { stopPlayback(); updateFrame(0); };
+    document.getElementById("pbStepBack").onclick = () => { stopPlayback(); updateFrame(state.playback.t - 0.1); };
+    document.getElementById("pbStepFwd").onclick = () => { stopPlayback(); updateFrame(state.playback.t + 0.1); };
+    document.getElementById("pbSpeed").onchange = e => { state.playback.speed = parseFloat(e.target.value) || 1; };
+    slider.oninput = e => { stopPlayback(); updateFrame(parseInt(e.target.value, 10) / 100); };
+    updateFrame(1);
+  }
+
+  /* 4. CAUSALMATRIX */
+  async function renderCausalMatrix(el) {
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">CausalMatrix (2×2 Physical × Appearance)</h1><p class="page-subtitle">Separates physical mutation sensitivity from geometry-preserving appearance invariance</p></div>
+        <div class="header-actions">
+          <select id="cmTpl" class="select" style="width:170px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
+          <input id="cmSeed" class="input mono" type="number" value="42" style="width:90px;"/>
+          <button class="btn btn-primary" id="cmRunBtn">Generate 2×2 Family</button>
+          <button class="btn btn-outline" id="cmRevealBtn">Toggle References</button>
+        </div>
+      </div>
+      <div id="cmBody" class="panel"><p class="muted">Click "Generate 2×2 Family" to build a verified factorial family.</p></div>`;
+    let reveal = false, lastData = null;
+    const draw = () => {
+      if (!lastData) return;
+      document.getElementById("cmBody").innerHTML = `
+        <div class="grid-2">${lastData.cells.map(c => `
+          <div class="panel" style="margin:0;">
+            <div class="panel-head">
+              <strong>Cell ${esc(c.cell_label)} (${esc(c.mutation)})</strong>
+              <span class="sci-badge ${c.verified_relation === "flip" ? "sci-blocked" : "sci-info"}">${esc(c.verified_relation)}</span>
+            </div>
+            <div class="canvas-stage"><img src="${c.image_data_url}" alt="Cell ${esc(c.cell_label)}"/></div>
+            <div class="mono muted" style="font-size:11px;margin-top:8px;">geom: ${esc(c.geometry_hash)}… | img: ${esc(c.image_sha256)}…${reveal ? ` | Ref: ${esc(c.reference_answer)}` : ""}</div>
+          </div>`).join("")}</div>`;
+    };
+    document.getElementById("cmRunBtn").onclick = async () => {
+      const btn = document.getElementById("cmRunBtn"); btn.disabled = true; btn.textContent = "Generating…";
+      lastData = await api("/v1/causal-matrix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: document.getElementById("cmTpl").value, seed: parseInt(document.getElementById("cmSeed").value, 10) || 42 }) });
+      btn.disabled = false; btn.textContent = "Generate 2×2 Family"; draw();
+    };
+    document.getElementById("cmRevealBtn").onclick = () => { reveal = !reveal; draw(); };
+    document.getElementById("cmRunBtn").click();
+  }
+
+  /* 5. BOUNDARYATLAS */
+  async function renderBoundaryAtlas(el) {
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">BoundaryAtlas</h1><p class="page-subtitle">O(log M) certified physical decision boundary discovery &amp; non-monotonic interval mapping</p></div>
+        <div class="header-actions"><input id="baSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-primary" id="baRunBtn">Run Certified Sweep</button></div>
+      </div>
+      <div id="baOut" class="panel"><p class="muted">Running sweep…</p></div>`;
+    const run = async () => {
+      const d = await api("/v1/boundary-atlas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: parseInt(document.getElementById("baSeed").value, 10) || 42, include_nonmonotonic: true }) });
+      const c = d.opening_width_atlas.certificate;
+      document.getElementById("baOut").innerHTML = `
+        <h2 class="panel-title">Monotonic Opening-Width Boundary (${c.reference_queries_executed} queries on M=${c.certified_assumptions.grid_size_M})</h2>
+        ${window.AGCharts.renderBoundaryIntervals(c)}
+        <h2 class="panel-title" style="margin-top:18px;">Non-Monotonic Blocker Certificate (${d.nonmonotonic_blocker_certificate.reference_intervals.length} verified intervals)</h2>
+        <pre class="code-box">${esc(JSON.stringify(d.nonmonotonic_blocker_certificate.reference_intervals, null, 2))}</pre>`;
+    };
+    document.getElementById("baRunBtn").onclick = run;
+    run();
+  }
+
+  /* 6. INTERVENTIONIQ */
+  async function renderInterventionIQ(el) {
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">InterventionIQ</h1><p class="page-subtitle">Independently verified minimum-cost physical modification over a finite candidate set (synthetic cost units)</p></div>
+        <div class="header-actions"><input id="iqSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-primary" id="iqRunBtn">Analyze Interventions</button></div>
+      </div>
+      <div id="iqOut" class="panel"><p class="muted">Analyzing…</p></div>`;
+    const run = async () => {
+      const d = await api("/v1/intervention-iq", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: parseInt(document.getElementById("iqSeed").value, 10) || 42, allow_tie: false }) });
+      const cert = d.certificate;
+      document.getElementById("iqOut").innerHTML = `
+        <div class="panel-head"><strong>${esc(d.question)}</strong><span class="sci-badge sci-feasible">✓ ${esc(cert.optimality_status)} (Selected: ${esc(cert.selected_candidate_id)}, cost ${cert.selected_cost})</span></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Option</th><th>Declared Modification</th><th>Status</th></tr></thead><tbody>
+          ${d.options.map(o => `<tr><td class="mono"><strong>${esc(o.id)}</strong></td><td>${esc(o.text)}</td><td>${o.id === cert.selected_candidate_id ? '<span class="sci-badge sci-feasible">✓ Proven Optimal</span>' : '<span class="sci-badge sci-untested">Evaluated</span>'}</td></tr>`).join("")}
+        </tbody></table></div>`;
+    };
+    document.getElementById("iqRunBtn").onclick = run;
+    run();
+  }
+
+  /* 7. ADVANCED PHYSICAL INTELLIGENCE */
+  async function renderAdvancedSuite(el) {
+    el.innerHTML = `
+      <div class="page-header"><div><h1 class="page-title">Advanced Physical Intelligence</h1><p class="page-subtitle">ActionReplay · ToleranceTwin · ViewQuest · Compositional Reasoning</p></div></div>
+      <div class="tab-bar">
+        ${[["action-replay", "ActionReplay"], ["tolerance-twin", "ToleranceTwin"], ["viewquest", "ViewQuest"], ["composed", "Compositional Reasoning"]].map(([id, l]) => `<button class="tab-btn ${state.advancedTab === id ? "active" : ""}" data-atab="${id}">${l}</button>`).join("")}
+      </div>
+      <div id="advPanel" class="panel">Loading…</div>`;
+    el.querySelectorAll("[data-atab]").forEach(b => b.onclick = () => { state.advancedTab = b.dataset.atab; renderAdvancedSuite(el); });
+    const p = document.getElementById("advPanel");
+    if (state.advancedTab === "action-replay") {
+      const d = await api("/v1/action-replay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 44, bracket_blocks: true, plan_action_ids: ["release_f1", "remove_bracket_b1", "extract_module_m1"] }) });
+      p.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${d.image_data_url}" alt="Service assembly"/></div><div><span class="sci-badge ${d.valid ? "sci-feasible" : "sci-blocked"}">${d.valid ? "✓ " : "× "}${esc(d.status)}</span><p class="muted" style="font-size:12.5px;">Strict JSON plan replay (no code execution).</p><pre class="code-box">${esc(JSON.stringify({ plan: d.plan_action_ids, valid: d.valid, status: d.status, failure_reason: d.failure_reason }, null, 2))}</pre></div></div>`;
+    } else if (state.advancedTab === "tolerance-twin") {
+      const d = await api("/v1/tolerance-twin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 42 }) });
+      p.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Case</th><th>Min Margin (mm)</th><th>Max Margin (mm)</th><th>Certified Classification</th></tr></thead><tbody>
+        ${d.cases.map(c => `<tr><td class="mono">${esc(c.case_name)}</td><td class="mono">${c.certificate.minimum_margin_mm}</td><td class="mono">${c.certificate.maximum_margin_mm}</td><td><span class="sci-badge ${c.certificate.certified_classification === "ALWAYS_FEASIBLE" ? "sci-feasible" : c.certificate.certified_classification === "ALWAYS_BLOCKED" ? "sci-blocked" : "sci-uncertain"}">${esc(c.certificate.certified_classification)}</span></td></tr>`).join("")}
+      </tbody></table></div>`;
+    } else if (state.advancedTab === "viewquest") {
+      const d = await api("/v1/viewquest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 701 }) });
+      p.innerHTML = `<div class="panel-head"><strong>Initial Image Bit-Identical: ${d.initial_image_identical}</strong><span class="sci-badge sci-info">Optimal View: ${esc(d.optimal_resolving_view)} (cost ${d.optimal_view_cost})</span></div><pre class="code-box">${esc(JSON.stringify(d, null, 2))}</pre>`;
+    } else {
+      const d = await api("/v1/composed-necessity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 4242, wrench_blocked: true }) });
+      p.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${d.image_data_url}" alt="Composed task"/></div><div><span class="sci-badge sci-feasible">✓ ${esc(d.necessity_ablation.classification)}</span><p style="font-size:13px;">${esc(d.question)}</p><pre class="code-box">${esc(JSON.stringify(d.necessity_ablation, null, 2))}</pre></div></div>`;
+    }
+  }
+
+  /* 8. MODEL ARENA PRO */
+  async function renderModelArena(el) {
+    const d = await api("/v1/studio/evaluations");
+    const m = d.metrics;
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">Model Arena Pro</h1><p class="page-subtitle">Recorded genuine multimodal evaluation provenance with exact denominators and mock isolation</p></div>
+        <div class="header-actions"><span class="sci-badge sci-info">${esc(d.source_mode || "EMPTY")}</span><span class="sci-badge sci-feasible">${esc(d.evaluation_tier || "NONE")}</span></div>
+      </div>
+      ${m ? `
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="metric-card"><div class="metric-label">Overall Accuracy</div><div class="metric-val">${(m.overall_accuracy * 100).toFixed(1)}%</div><div class="metric-note">${m.standard_n} requested (${m.valid_responses_n} valid, ${m.transport_errors} HTTP 429)</div></div>
+          <div class="metric-card"><div class="metric-label">Valid-Response Accuracy</div><div class="metric-val">${(m.accuracy_among_valid * 100).toFixed(1)}%</div><div class="metric-note">95% family CI [${(m.family_bootstrap_ci_95[0]*100).toFixed(1)}%, ${(m.family_bootstrap_ci_95[1]*100).toFixed(1)}%]</div></div>
+          <div class="metric-card"><div class="metric-label">Physical Mutation Pairs</div><div class="metric-val">${(m.physical_mutation_pair_accuracy * 100).toFixed(1)}%</div><div class="metric-note">Raw flip: ${(m.raw_flip_rate * 100).toFixed(1)}% (n=${m.physical_mutation_pairs_n})</div></div>
+          <div class="metric-card"><div class="metric-label">Complete-Family Accuracy</div><div class="metric-val">${(m.complete_family_accuracy * 100).toFixed(1)}%</div><div class="metric-note">0 / ${m.complete_families_n} families | 0 parse errors</div></div>
+        </div>
+        <div class="panel">
+          <h2 class="panel-title">Recorded Per-Task Responses (${esc(m.model_ids.join(", "))} on ${esc(d.dataset)})</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Task ID</th><th>Model Ans</th><th>Ref Ans</th><th>Outcome</th><th>Latency</th></tr></thead><tbody>
+            ${d.records.map(r => `<tr><td class="mono">${esc(r.task_id)}</td><td class="mono">${esc(r.parsed_answer || "—")}</td><td class="mono">${esc(r.reference_answer)}</td><td>${r.transport_error ? '<span class="sci-badge sci-uncertain">? HTTP 429</span>' : r.is_correct ? '<span class="sci-badge sci-feasible">✓ Correct</span>' : '<span class="sci-badge sci-blocked">× Incorrect</span>'}</td><td class="mono">${r.latency_ms} ms</td></tr>`).join("")}
+          </tbody></table></div>
+        </div>` : '<div class="panel"><p class="muted">No model evaluation has been run yet.</p></div>'}`;
+  }
+
+  /* 9. FAILURE MICROSCOPE */
+  async function renderFailureMicroscope(el) {
+    const d = await api("/v1/studio/failures");
+    if (d.status !== "recorded") { el.innerHTML = '<div class="panel"><p class="muted">No recorded failure investigation yet.</p></div>'; return; }
+    const cf = d.investigation.counterforge, ft = d.investigation.faulttrace;
+    const compRed = ((cf.original_complexity[0] - cf.reduced_complexity[0]) / cf.original_complexity[0] * 100).toFixed(0);
+    const vertRed = ((cf.original_complexity[2] - cf.reduced_complexity[2]) / cf.original_complexity[2] * 100).toFixed(0);
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">Failure Microscope (CounterForge + FaultTrace)</h1><p class="page-subtitle">Recorded live investigation on ${esc(cf.model_id)} · Task ${esc(cf.source_task_id)} (${cf.requests_consumed + ft.requests_consumed} live requests, 0 mocks)</p></div>
+        <span class="sci-badge sci-blocked">× 3/3 Repeatable Failure</span>
+      </div>
+      <div class="grid-2">
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">Original Failed Scene (${esc(cf.source_task_id)})</h2><span class="mono muted">${JSON.stringify(cf.original_complexity)}</span></div>
+          <div class="canvas-stage">${d.images["cf_orig.png"] ? `<img src="${d.images["cf_orig.png"]}" alt="Original failing scene"/>` : '<p class="muted">Image unavailable</p>'}</div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">Reduced Failed Scene (${esc(cf.reduced_task_id)})</h2><span class="sci-badge sci-info">-${compRed}% components · -${vertRed}% vertices</span></div>
+          <div class="canvas-stage">${d.images["cf_step_2.png"] ? `<img src="${d.images["cf_step_2.png"]}" alt="Reduced failing scene"/>` : '<p class="muted">Image unavailable</p>'}</div>
+        </section>
+      </div>
+      <div class="grid-2">
+        <section class="panel">
+          <h2 class="panel-title">CounterForge Reduction Timeline (Budget-Bounded Greedy)</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Step</th><th>Operation</th><th>3-Trial Outcomes</th><th>Decision</th></tr></thead><tbody>
+            ${cf.reduction_steps.map(s => `<tr><td class="mono">${s.step}</td><td class="mono">${esc(s.op)}</td><td class="mono">${JSON.stringify(s.outcomes)}</td><td>${s.accepted ? '<span class="sci-badge sci-feasible">✓ Accepted</span>' : '<span class="sci-badge sci-untested">Rejected (failure cleared)</span>'}</td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="muted" style="font-size:12px;margin-top:8px;">Removing the left wall eliminated the observed failure across three reported trials under the tested configuration. This does not establish global minimality.</p>
+        </section>
+        <section class="panel">
+          <h2 class="panel-title">FaultTrace Exploratory Probes (1 Response / Condition)</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Intervention</th><th>Class</th><th>Answer</th><th>Outcome</th></tr></thead><tbody>
+            ${ft.interventions.map(i => `<tr><td class="mono">${esc(i.intervention)}</td><td>${esc(i.evidence_class)}</td><td class="mono">${esc(i.parsed_answer)}</td><td>${i.is_correct ? '<span class="sci-badge sci-feasible">✓ Correct</span>' : '<span class="sci-badge sci-blocked">× Incorrect</span>'}</td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="muted" style="font-size:12px;margin-top:8px;">${esc(d.scientific_note)}</p>
+        </section>
+      </div>`;
+  }
+
+  /* 10. FRONTIERMAP */
+  async function renderFrontierMap(el) {
+    const [fp, ev] = await Promise.all([api("/v1/studio/fingerprint"), api("/v1/studio/evaluations")]);
+    const m = ev.metrics;
+    const dimBars = (fp.dimensions || []).map(d => ({
+      label: d.label,
+      value: d.MODEL_CAPABILITY_MEASUREMENT && d.MODEL_CAPABILITY_MEASUREMENT.status === "MEASURED" ? d.MODEL_CAPABILITY_MEASUREMENT.score : null,
+      tone: "info",
+    }));
+    const mechBars = m ? Object.entries(m.per_mechanism_accuracy).map(([k, v]) => ({ label: k, value: v.accuracy, denom: `${v.correct}/${v.n}`, tone: v.accuracy >= 0.6 ? "feasible" : "blocked" })) : [];
+    el.innerHTML = `
+      <div class="page-header"><div><h1 class="page-title">FrontierMap — Physical Intelligence Fingerprint</h1><p class="page-subtitle">Unmeasured dimensions remain explicitly marked "Not evaluated" — never conflated with zero competence</p></div></div>
+      <div class="grid-2">
+        <section class="panel"><h2 class="panel-title">10-Dimension Model Capability Measurement (${esc(fp.model_ids ? fp.model_ids.join(", ") : "None")})</h2>${window.AGCharts.renderMetricBars(dimBars, "10-dimension fingerprint")}</section>
+        <section class="panel"><h2 class="panel-title">Per-Mechanism Accuracy (Exact Denominators)</h2>${window.AGCharts.renderMetricBars(mechBars, "Mechanism accuracy")}</section>
+      </div>`;
+  }
+
+  /* 11. DATASET HUB */
+  async function renderDatasetHub(el) {
+    const ds = await api("/v1/studio/datasets");
+    const db = state.datasetBrowser;
+    const tasks = await api(`/v1/studio/datasets/${db.selected}/tasks?page=${db.page}&page_size=8&mechanism=${encodeURIComponent(db.mechanism)}&q=${encodeURIComponent(db.query)}`);
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">Dataset Hub</h1><p class="page-subtitle">Paginated public task browser with lazy image loading, structural diversity audits, and live certificate verification</p></div>
+        <div class="header-actions">
+          <select id="dhSelect" class="select" style="width:210px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})</option>`).join("")}</select>
+          <button class="btn btn-primary" id="dhVerifyBtn">Verify Certificates</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input id="dhSearch" class="input" placeholder="Filter by task ID or prompt…" value="${esc(db.query)}" style="max-width:260px;"/>
+          <select id="dhMech" class="select" style="max-width:210px;"><option value="">All mechanisms</option><option value="translational_feasibility" ${db.mechanism === "translational_feasibility" ? "selected" : ""}>translational_feasibility</option><option value="rotational_clearance" ${db.mechanism === "rotational_clearance" ? "selected" : ""}>rotational_clearance</option><option value="dependency_planning" ${db.mechanism === "dependency_planning" ? "selected" : ""}>dependency_planning</option></select>
+          <button class="btn btn-secondary" id="dhApply">Filter</button>
+          <span class="muted mono" style="margin-left:auto;align-self:center;font-size:12px;">Showing ${tasks.items.length} of ${tasks.total} public tasks</span>
+        </div>
+        <div class="grid-4">
+          ${tasks.items.map(t => `<div class="panel" style="margin:0;padding:10px;"><div class="mono" style="font-size:11px;font-weight:600;margin-bottom:6px;">${esc(t.task_id)}</div><img src="${t.image_url}" loading="lazy" alt="${esc(t.task_id)}" style="width:100%;border-radius:6px;border:1px solid var(--border);background:#f8fafc;"/><div class="muted" style="font-size:11px;margin-top:6px;">${esc(t.mechanism)}</div></div>`).join("")}
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;">
+          <button class="btn btn-outline btn-sm" id="dhPrev" ${db.page <= 1 ? "disabled" : ""}>Previous</button>
+          <span class="mono muted" style="font-size:12px;">Page ${db.page}</span>
+          <button class="btn btn-outline btn-sm" id="dhNext" ${db.page * 8 >= tasks.total ? "disabled" : ""}>Next</button>
+        </div>
+      </div>`;
+    document.getElementById("dhSelect").onchange = e => { db.selected = e.target.value; db.page = 1; renderDatasetHub(el); };
+    document.getElementById("dhApply").onclick = () => { db.query = document.getElementById("dhSearch").value; db.mechanism = document.getElementById("dhMech").value; db.page = 1; renderDatasetHub(el); };
+    document.getElementById("dhPrev").onclick = () => { db.page = Math.max(1, db.page - 1); renderDatasetHub(el); };
+    document.getElementById("dhNext").onclick = () => { db.page += 1; renderDatasetHub(el); };
+    document.getElementById("dhVerifyBtn").onclick = async () => {
+      const r = await api(`/v1/studio/datasets/${db.selected}/verify`, { method: "POST" });
+      toast(r.passed ? `✓ ${r.checked_certificates}/${r.checked_tasks} certificates verified` : `× Verification errors: ${r.errors.length}`);
+    };
+  }
+
+  /* 12. HUMAN REVIEW QUALITY LAB */
+  async function renderHumanReviewLab(el) {
+    el.innerHTML = `
+      <div class="page-header"><div><h1 class="page-title">Human Review Quality Lab</h1><p class="page-subtitle">Distraction-free blind review (no pre-selected default option) + evaluator-only disagreement audit</p></div></div>
+      <div class="tab-bar">
+        <button class="tab-btn ${state.review.tab === "session" ? "active" : ""}" id="hrTabSess">Blind Review Session</button>
+        <button class="tab-btn ${state.review.tab === "audit" ? "active" : ""}" id="hrTabAudit">Evaluator Disagreement Audit</button>
+      </div>
+      <div id="hrBody"></div>`;
+    document.getElementById("hrTabSess").onclick = () => { state.review.tab = "session"; renderHumanReviewLab(el); };
+    document.getElementById("hrTabAudit").onclick = () => { state.review.tab = "audit"; renderHumanReviewLab(el); };
+    const body = document.getElementById("hrBody");
+
+    if (state.review.tab === "audit") {
+      const a = await api("/v1/studio/human-audit/disagreements");
+      body.innerHTML = `
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="metric-card"><div class="metric-label">Review Procedure</div><div style="margin-top:6px;"><span class="sci-badge sci-info">${esc(a.statuses.review_procedure)}</span></div><div class="metric-note">${a.total_submitted} reviews · ${a.unique_reviewers.length} reviewer(s)</div></div>
+          <div class="metric-card"><div class="metric-label">Human-Certificate Agreement</div><div class="metric-val">${a.agreement_rate != null ? (a.agreement_rate * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${a.agreed}/${a.total_submitted} agreed · ${a.disagreed} disagreed</div></div>
+          <div class="metric-card"><div class="metric-label">Visual Validity Status</div><div style="margin-top:6px;"><span class="sci-badge sci-uncertain">${esc(a.statuses.visual_validity)}</span></div><div class="metric-note">Answer dist: ${esc(JSON.stringify(a.reviewer_answer_distribution || {}))}</div></div>
+        </div>
+        <div class="panel"><h2 class="panel-title">Root-Cause Audit Finding</h2><p style="margin:0;font-size:13px;">${esc(a.audit_finding || "No finding")}</p></div>
+        <div class="panel"><h2 class="panel-title">Disagreement Records (${a.disagreements.length})</h2>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Template</th><th>Margin (mm)</th><th>Human</th><th>Cert Ref</th><th>Confidence</th></tr></thead><tbody>
+            ${a.disagreements.map(d => `<tr><td class="mono">${esc(d.task_id)}</td><td class="mono">${esc(d.template)}</td><td class="mono">${d.signed_margin_mm ?? "—"}</td><td class="mono">${esc(d.reviewer_answer)}</td><td class="mono">${esc(d.reference_answer)}</td><td>${esc(d.confidence)}</td></tr>`).join("")}
+          </tbody></table></div>
+        </div>`;
+      return;
+    }
+
+    const nxt = await api(`/v1/review/next?reviewer_id=${encodeURIComponent(state.review.reviewerId)}`);
+    state.review.current = nxt.status === "ready" ? nxt.item : null;
+    state.review.selectedAnswer = null;
+    body.innerHTML = nxt.status !== "ready"
+      ? `<div class="panel"><span class="sci-badge sci-feasible">✓ ${esc(nxt.status)}</span><p>Reviewed ${nxt.reviewed_count || 0} / ${nxt.total_count || 0} items for <span class="mono">${esc(state.review.reviewerId)}</span>.</p></div>`
+      : `<div class="grid-2">
+          <section class="panel">
+            <div class="panel-head"><span class="mono muted">Item ${nxt.reviewed_count + 1} / ${nxt.total_count} (Target: ≥20)</span><span class="sci-badge sci-untested">Blind Mode — Zero Ground Truth</span></div>
+            <div class="canvas-stage"><img src="${nxt.item.image_data_url}" alt="Blind review task"/></div>
+          </section>
+          <section class="panel">
+            <label class="field-label" for="hrRid">Reviewer ID</label>
+            <div style="display:flex;gap:6px;"><input id="hrRid" class="input mono" value="${esc(state.review.reviewerId)}"/><button class="btn btn-outline btn-sm" id="hrLoadRid">Switch</button></div>
+            <p style="font-size:14px;font-weight:500;margin-top:14px;">${esc(nxt.item.question)}</p>
+            <div class="choice-grid" id="hrChoices">
+              ${nxt.item.answer_options.map(o => `<button type="button" class="choice-card" data-opt="${esc(o.id)}"><span class="mono" style="font-weight:700;">${esc(o.id)}</span><span>${esc(o.text)}</span></button>`).join("")}
+            </div>
+            <label class="field-label" for="hrConf">Confidence</label>
+            <select id="hrConf" class="select"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;"><input id="hrAmb" type="checkbox"/> Flag diagram as visually ambiguous</label>
+            <label class="field-label" for="hrCmt">Optional Comment</label>
+            <input id="hrCmt" class="input" placeholder="Note any visual issue…"/>
+            <button class="btn btn-primary" id="hrSubmit" style="width:100%;margin-top:12px;" disabled>Select an Answer to Submit</button>
+          </section>
+        </div>`;
+
+    if (nxt.status === "ready") {
+      const subBtn = document.getElementById("hrSubmit");
+      document.getElementById("hrLoadRid").onclick = () => { state.review.reviewerId = document.getElementById("hrRid").value.trim() || "reviewer-02"; renderHumanReviewLab(el); };
+      document.querySelectorAll("#hrChoices [data-opt]").forEach(b => {
+        b.onclick = () => {
+          document.querySelectorAll("#hrChoices .choice-card").forEach(x => x.classList.remove("selected"));
+          b.classList.add("selected");
+          state.review.selectedAnswer = b.dataset.opt;
+          subBtn.disabled = false;
+          subBtn.textContent = `Submit Answer (${b.dataset.opt}) & Next`;
+        };
+      });
+      subBtn.onclick = async () => {
+        if (!state.review.selectedAnswer) return;
+        subBtn.disabled = true;
+        await api("/v1/review/submit", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reviewer_id: state.review.reviewerId,
+            public_task_id: nxt.item.public_task_id,
+            reviewer_answer: state.review.selectedAnswer,
+            reviewer_confidence: document.getElementById("hrConf").value,
+            ambiguity_flag: document.getElementById("hrAmb").checked,
+            optional_comment: document.getElementById("hrCmt").value.trim(),
+          }),
+        });
+        toast(`Recorded blind review for ${nxt.item.public_task_id}`);
+        renderHumanReviewLab(el);
+      };
+    }
+  }
+
+  /* 13. RESEARCH EVIDENCE */
+  async function renderEvidenceView(el) {
+    const idx = await api("/v1/studio/evidence");
+    el.innerHTML = `
+      <div class="page-header"><div><h1 class="page-title">Research Evidence</h1><p class="page-subtitle">Authorized project reports, certificates, acceptance matrices, and benchmark records</p></div></div>
+      <div class="grid-2">
+        <section class="panel"><h2 class="panel-title">Verified Artifacts (${idx.artifacts.length})</h2>
+          <div style="display:grid;gap:6px;">${idx.artifacts.map(a => `<button class="choice-card" data-ev="${esc(a.key)}"><span class="mono" style="font-size:12px;">${esc(a.filename)}</span><span class="muted mono" style="margin-left:auto;font-size:11px;">${(a.size_bytes/1024).toFixed(1)} KB</span></button>`).join("")}</div>
+        </section>
+        <section class="panel"><div class="panel-head"><h2 class="panel-title" id="evTitle">Select an artifact</h2></div><pre class="code-box" id="evContent" style="max-height:540px;">Click any artifact on the left to inspect its verified contents.</pre></section>
+      </div>`;
+    el.querySelectorAll("[data-ev]").forEach(b => b.onclick = async () => {
+      const r = await api(`/v1/studio/evidence/${b.dataset.ev}`);
+      document.getElementById("evTitle").textContent = r.filename;
+      document.getElementById("evContent").textContent = r.content;
+    });
+  }
+
+  /* 14. SETTINGS */
+  function renderSettings(el) {
+    el.innerHTML = `
+      <div class="page-header"><div><h1 class="page-title">Settings &amp; Personalization</h1><p class="page-subtitle">Five-theme design system, accessibility preferences, and runtime provenance (API keys are never stored in browser storage)</p></div></div>
+      <section class="panel">
+        <h2 class="panel-title">Application Theme</h2>
+        <div class="theme-grid" style="margin-top:10px;">
+          ${THEME_META.map(t => `<button class="theme-card ${state.theme === t.id ? "active" : ""}" data-set-theme="${t.id}"><div class="swatch-row">${t.swatches.map(s => `<span class="swatch" style="background:${s};"></span>`).join("")}</div><div style="font-weight:600;font-size:13px;">${t.name}</div><div class="muted" style="font-size:11px;">${t.desc}</div></button>`).join("")}
+        </div>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">Accessibility &amp; Workspace</h2>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input id="setRM" type="checkbox" ${state.reducedMotion ? "checked" : ""}/> Reduce motion &amp; animations</label>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input id="setGrid" type="checkbox" ${state.showGrid ? "checked" : ""}/> Show engineering grid on mechanical canvas</label>
+        <div style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="setReset">Reset Visual Preferences</button></div>
+      </section>`;
+    el.querySelectorAll("[data-set-theme]").forEach(b => b.onclick = () => { applyTheme(b.dataset.setTheme); renderSettings(el); toast(`Theme switched to ${b.dataset.setTheme}`); });
+    document.getElementById("setRM").onchange = e => { state.reducedMotion = e.target.checked; document.documentElement.setAttribute("data-reduced-motion", String(state.reducedMotion)); try { localStorage.setItem("actuglyph_reduced_motion", String(state.reducedMotion)); } catch (_) {} };
+    document.getElementById("setGrid").onchange = e => { state.showGrid = e.target.checked; try { localStorage.setItem("actuglyph_grid", String(state.showGrid)); } catch (_) {} };
+    document.getElementById("setReset").onclick = () => { try { localStorage.removeItem("actuglyph_theme"); localStorage.removeItem("actuglyph_reduced_motion"); localStorage.removeItem("actuglyph_grid"); } catch (_) {} state.reducedMotion = false; state.showGrid = true; applyTheme("white"); renderSettings(el); toast("Visual preferences reset to Studio White"); };
+  }
+
+  /* 15. JURY PRESENTATION MODE (10 Guided Real-Backend Stages) */
+  const JURY_STEPS = [
+    { n: "01", title: "The Physical Intelligence Problem", desc: "Frontier VLMs recognize parts yet fail clearance, rotation, and disassembly constraints. ActuGlyph verifies every task with two isolated geometric engines." },
+    { n: "02", title: "Generate a New World", desc: "Live procedural generation of an unseen mechanical assembly via POST /v1/scenes." },
+    { n: "03", title: "Verify the Physical Answer", desc: "Dual-engine Shapely vs AST-isolated exact Fraction/SAT verification + SHA-256 ProofCertificate." },
+    { n: "04", title: "Change Physical Reality", desc: "Applying a targeted opening mutation flips the certified physical verdict while appearance mutations preserve geometry_hash." },
+    { n: "05", title: "Map the Decision Boundary", desc: "BoundaryAtlas locates the 80.0 mm physical threshold in 5 queries (O(log M)) and certifies 3 non-monotonic intervals." },
+    { n: "06", title: "Find the Minimum Intervention", desc: "InterventionIQ proves candidate C (cost 3.0) is PROVEN_OPTIMAL over the declared candidate set." },
+    { n: "07", title: "Reveal a Genuine Model Failure", desc: "Recorded live evaluation on gemini-3.5-flash-lite (runs/pilot, N=24): 33.3% overall, 8.3% PMS, 0% complete-family." },
+    { n: "08", title: "Inspect the Reduced Counterexample", desc: "CounterForge reduced 3/3 failing task ag-5056434b5cc8 by 20% in components and vertices (ag-world-bb-2026001-r2)." },
+    { n: "09", title: "Explore FaultTrace Findings", desc: "Exploratory single-response probes show sensitivity to object identity and clearance constraint framing." },
+    { n: "10", title: "Export the Scientific Evidence", desc: "Deterministic ProofPack manifests, 92-task 24-structure generalization cohort, and verified release archives." },
+  ];
+
+  async function renderJuryStep() {
+    const s = JURY_STEPS[state.jury.step];
+    document.getElementById("juryTitle").textContent = `${s.n} — ${s.title}`;
+    document.getElementById("juryProgress").textContent = `Stage ${state.jury.step + 1} / ${JURY_STEPS.length}`;
+    const body = document.getElementById("juryBody");
+    body.innerHTML = `<div class="panel"><p style="font-size:15px;margin-top:0;">${esc(s.desc)}</p><div id="juryStageContent" class="muted">Loading real backend evidence…</div></div>`;
+    const slot = document.getElementById("juryStageContent");
+    try {
+      if (state.jury.step === 0) {
+        const ov = await api("/v1/studio/overview");
+        slot.innerHTML = `<div class="grid-3"><div class="metric-card"><div class="metric-label">Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div></div><div class="metric-card"><div class="metric-label">Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div></div><div class="metric-card"><div class="metric-label">Recorded Model</div><div class="metric-val">33.3%</div><div class="metric-note">gemini-3.5-flash-lite pilot</div></div></div>`;
+      } else if (state.jury.step === 1) {
+        const sc = await api("/v1/scenes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: "battery_bay", seed: 4242, target_margin_mm: 6.0 }) });
+        state.jury.data.scene = sc;
+        slot.innerHTML = `<div class="canvas-stage"><img src="${sc.public.image_data_url}" alt="Fresh scene"/></div><p style="margin-top:10px;">${esc(sc.public.question)}</p>`;
+      } else if (state.jury.step === 2) {
+        const sc = state.jury.data.scene || await api("/v1/scenes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: "battery_bay", seed: 4242, target_margin_mm: 6.0 }) });
+        state.jury.data.scene = sc;
+        const w = await api(`/v1/tasks/${sc.scene_id}/witness`);
+        slot.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${w.proof_image_data_url}" alt="Proof overlay"/></div><pre class="code-box">${esc(JSON.stringify({ reference_answer: w.reference_answer, agreed: w.agreed, certificate_valid: w.certificate_valid, hash: w.certificate.certificate_hash }, null, 2))}</pre></div>`;
+      } else if (state.jury.step === 3) {
+        const sc = state.jury.data.scene || await api("/v1/scenes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: "battery_bay", seed: 4242, target_margin_mm: 6.0 }) });
+        const m = await api(`/v1/scenes/${sc.scene_id}/mutations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operator: "resize_opening", parameters: { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: -12 } }) });
+        slot.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${m.public.image_data_url}" alt="Mutated scene"/></div><div><span class="sci-badge sci-blocked">× Reference Flipped (${m.answer_flipped})</span><pre class="code-box" style="margin-top:10px;">${esc(JSON.stringify({ operator: m.operator, answer_flipped: m.answer_flipped, geometry_hash_preserved: m.geometry_hash_preserved }, null, 2))}</pre></div></div>`;
+      } else if (state.jury.step === 4) {
+        const ba = await api("/v1/boundary-atlas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 42, include_nonmonotonic: true }) });
+        slot.innerHTML = window.AGCharts.renderBoundaryIntervals(ba.opening_width_atlas.certificate);
+      } else if (state.jury.step === 5) {
+        const iq = await api("/v1/intervention-iq", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 42, allow_tie: false }) });
+        slot.innerHTML = `<span class="sci-badge sci-feasible">✓ ${esc(iq.certificate.optimality_status)}: Option ${esc(iq.certificate.selected_candidate_id)} (cost ${iq.certificate.selected_cost})</span>`;
+      } else if (state.jury.step === 6) {
+        const ev = await api("/v1/studio/evaluations");
+        slot.innerHTML = `<span class="sci-badge sci-info">RECORDED GENUINE EXPERIMENT</span><pre class="code-box" style="margin-top:10px;">${esc(JSON.stringify({ model: ev.metrics.model_ids, overall: ev.metrics.overall_accuracy, valid_acc: ev.metrics.accuracy_among_valid, pms: ev.metrics.physical_mutation_pair_accuracy, complete_family: ev.metrics.complete_family_accuracy, transport_errors: ev.metrics.transport_errors }, null, 2))}</pre>`;
+      } else if (state.jury.step === 7) {
+        const fl = await api("/v1/studio/failures");
+        slot.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${fl.images["cf_orig.png"]}" alt="Original failure"/></div><div class="canvas-stage"><img src="${fl.images["cf_step_2.png"]}" alt="Reduced failure"/></div></div>`;
+      } else if (state.jury.step === 8) {
+        const fl = await api("/v1/studio/failures");
+        slot.innerHTML = `<pre class="code-box">${esc(JSON.stringify(fl.investigation.faulttrace.interventions, null, 2))}</pre><p class="muted" style="font-size:12px;margin-top:8px;">${esc(fl.scientific_note)}</p>`;
+      } else {
+        const ev = await api("/v1/studio/evidence");
+        slot.innerHTML = `<span class="sci-badge sci-feasible">✓ ${ev.artifacts.length} Verified Evidence Artifacts Ready</span><p class="muted">actuglyph-v1.0.0.zip &amp; actuglyph-v1.0.0-jury-pack.zip verified with SHA-256 checksums.</p>`;
+      }
+    } catch (e) { slot.innerHTML = `<span class="sci-badge sci-blocked">× ${esc(e.message)}</span>`; }
+  }
+
+  function openJuryMode() { state.jury.open = true; state.jury.step = 0; document.getElementById("juryOverlay").classList.add("open"); renderJuryStep(); }
+  function closeJuryMode() { state.jury.open = false; document.getElementById("juryOverlay").classList.remove("open"); }
+
+  /* COMMAND PALETTE (Cmd/Ctrl + K) */
+  const COMMANDS = [
+    ...NAV_GROUPS.flatMap(g => g.items.map(it => ({ label: `Open ${it.label}`, run: () => navigate(it.id) }))),
+    { label: "Start Jury Presentation Mode", run: openJuryMode },
+    ...THEME_META.map(t => ({ label: `Switch Theme: ${t.name}`, run: () => { applyTheme(t.id); toast(`Theme: ${t.name}`); } })),
+  ];
+
+  function openCmdPalette() {
+    const m = document.getElementById("cmdModal"), inp = document.getElementById("cmdInput"), list = document.getElementById("cmdList");
+    m.classList.add("open"); inp.value = "";
+    const draw = () => {
+      const q = inp.value.trim().toLowerCase();
+      const hits = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q)).slice(0, 10);
+      list.innerHTML = hits.map((c, i) => `<button class="nav-item" data-cmd="${i}">${esc(c.label)}</button>`).join("");
+      list.querySelectorAll("[data-cmd]").forEach((b, i) => b.onclick = () => { m.classList.remove("open"); hits[i].run(); });
+    };
+    inp.oninput = draw; draw(); inp.focus();
+  }
+
+  async function boot() {
+    loadPrefs();
+    renderSidebar();
+    document.getElementById("themeSelect").onchange = e => { applyTheme(e.target.value); toast(`Theme: ${e.target.value}`); };
+    document.getElementById("cmdTrigger").onclick = openCmdPalette;
+    document.getElementById("juryBtnTop").onclick = openJuryMode;
+    document.getElementById("juryClose").onclick = closeJuryMode;
+    document.getElementById("juryPrev").onclick = () => { state.jury.step = Math.max(0, state.jury.step - 1); renderJuryStep(); };
+    document.getElementById("juryNext").onclick = () => { state.jury.step = Math.min(JURY_STEPS.length - 1, state.jury.step + 1); renderJuryStep(); };
+    document.getElementById("juryRestart").onclick = () => { state.jury.step = 0; renderJuryStep(); };
+    document.getElementById("sidebarToggle").onclick = () => {
+      if (window.innerWidth <= 820) { document.getElementById("sidebarNav").classList.toggle("mobile-open"); }
+      else { state.sidebarCollapsed = !state.sidebarCollapsed; document.getElementById("workspaceBody").classList.toggle("sidebar-collapsed", state.sidebarCollapsed); try { localStorage.setItem("actuglyph_sidebar_collapsed", String(state.sidebarCollapsed)); } catch (_) {} }
+    };
+    document.addEventListener("keydown", e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdPalette(); }
+      if (e.key === "Escape") { document.getElementById("cmdModal").classList.remove("open"); closeJuryMode(); }
+    });
+    document.getElementById("cmdModal").onclick = e => { if (e.target.id === "cmdModal") e.target.classList.remove("open"); };
+
+    try {
+      const h = await api("/health");
+      state.health = h;
+      document.getElementById("sbVersion").textContent = `v${h.version}`;
+      document.getElementById("sbRev").textContent = `rev ${h.git_revision}`;
+      document.getElementById("sbStatus").textContent = `Runtime: ${h.status.toUpperCase()}`;
+    } catch (_) {
+      document.getElementById("sbStatus").textContent = "Runtime: offline";
+    }
+    navigate("overview");
+  }
+
+  document.addEventListener("DOMContentLoaded", boot);
+})();

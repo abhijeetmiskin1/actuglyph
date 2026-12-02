@@ -14,9 +14,11 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from actuglyph import __version__
+from actuglyph.api.studio_routes import router as studio_router
 from actuglyph.curriculum import generate_targeted_curriculum
 from actuglyph.datasets import generate_dataset, verify_dataset
 from actuglyph.domain import (
@@ -44,6 +46,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO_ROOT / "web"
 
 app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab", version=__version__)
+app.include_router(studio_router)
+if WEB_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
 _SCENES: Dict[str, Dict[str, Any]] = {}
 _JOBS: Dict[str, Dict[str, Any]] = {}

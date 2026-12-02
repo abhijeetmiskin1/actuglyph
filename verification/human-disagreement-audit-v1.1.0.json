@@ -1,0 +1,154 @@
+{
+  "agreed": 7,
+  "agreement_rate": 0.35,
+  "disagreed": 13,
+  "disagreement_samples": [
+    {
+      "ambiguity_flag": false,
+      "confidence": "medium",
+      "mechanism": "rotational_clearance",
+      "options": [
+        {
+          "action_id": null,
+          "id": "A",
+          "text": "No"
+        },
+        {
+          "action_id": null,
+          "id": "B",
+          "text": "Yes"
+        }
+      ],
+      "reference_answer": "B",
+      "reviewer_answer": "A",
+      "signed_margin_mm": 5.500239,
+      "task_id": "ag-b77fd213e97e",
+      "template": "tool_station"
+    },
+    {
+      "ambiguity_flag": false,
+      "confidence": "medium",
+      "mechanism": "rotational_clearance",
+      "options": [
+        {
+          "action_id": null,
+          "id": "A",
+          "text": "No"
+        },
+        {
+          "action_id": null,
+          "id": "B",
+          "text": "Yes"
+        }
+      ],
+      "reference_answer": "B",
+      "reviewer_answer": "A",
+      "signed_margin_mm": 5.500239,
+      "task_id": "ag-4ca0a939c2d2",
+      "template": "tool_station"
+    },
+    {
+      "ambiguity_flag": false,
+      "confidence": "medium",
+      "mechanism": "dependency_planning",
+      "options": [
+        {
+          "action_id": "extract_module_m1",
+          "id": "A",
+          "text": "Extract Module M1 directly without removing Bracket B1"
+        },
+        {
+          "action_id": "release_f1 -> remove_bracket_b1 -> extract_module_m1",
+          "id": "B",
+          "text": "Release Fastener F1, remove Bracket B1, then extract Module M1"
+        },
+        {
+          "action_id": "release_f1 -> extract_module_m1",
+          "id": "C",
+          "text": "Release Fastener F1, leave Bracket B1 in place, then extract Module M1"
+        },
+        {
+          "action_id": "remove_bracket_b1 -> extract_module_m1",
+          "id": "D",
+          "text": "Remove Bracket B1 directly (without releasing F1), then extract Module M1"
+        }
+      ],
+      "reference_answer": "B",
+      "reviewer_answer": "A",
+      "signed_margin_mm": null,
+      "task_id": "ag-7c20e316fa15",
+      "template": "service_assembly"
+    },
+    {
+      "ambiguity_flag": false,
+      "confidence": "medium",
+      "mechanism": "translational_feasibility",
+      "options": [
+        {
+          "action_id": null,
+          "id": "A",
+          "text": "Yes"
+        },
+        {
+          "action_id": null,
+          "id": "B",
+          "text": "No"
+        }
+      ],
+      "reference_answer": "B",
+      "reviewer_answer": "A",
+      "signed_margin_mm": -2.0,
+      "task_id": "ag-db141ce38de6",
+      "template": "battery_bay"
+    },
+    {
+      "ambiguity_flag": false,
+      "confidence": "medium",
+      "mechanism": "dependency_planning",
+      "options": [
+        {
+          "action_id": "extract_module_m1",
+          "id": "A",
+          "text": "Extract Module M1 directly without removing Bracket B1"
+        },
+        {
+          "action_id": "release_f1 -> remove_bracket_b1 -> extract_module_m1",
+          "id": "B",
+          "text": "Release Fastener F1, remove Bracket B1, then extract Module M1"
+        },
+        {
+          "action_id": "release_f1 -> extract_module_m1",
+          "id": "C",
+          "text": "Release Fastener F1, leave Bracket B1 in place, then extract Module M1"
+        },
+        {
+          "action_id": "remove_bracket_b1 -> extract_module_m1",
+          "id": "D",
+          "text": "Remove Bracket B1 directly (without releasing F1), then extract Module M1"
+        }
+      ],
+      "reference_answer": "B",
+      "reviewer_answer": "A",
+      "signed_margin_mm": null,
+      "task_id": "ag-aa58b6b6c840",
+      "template": "service_assembly"
+    }
+  ],
+  "disagreements_by_mechanism": {
+    "dependency_planning": 5,
+    "rotational_clearance": 4,
+    "translational_feasibility": 4
+  },
+  "reviewed_by_mechanism": {
+    "dependency_planning": 7,
+    "rotational_clearance": 7,
+    "translational_feasibility": 6
+  },
+  "reviewer_answer_distribution": {
+    "A": 20
+  },
+  "total_submitted": 20,
+  "unique_reviewers": [
+    "abhijeet-01"
+  ]
+}

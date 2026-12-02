@@ -1,283 +1,100 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="white">
 <head>
   <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>ActuGlyph v1.0.0 — Certified Physical Intelligence Lab</title>
-  <style>
-    :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --pass:#22c55e; --fail:#ef4444; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--text); }
-    header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; border-bottom:1px solid var(--border); background:#020617; }
-    header h1 { margin:0; font-size:17px; letter-spacing:0.04em; color:var(--accent); }
-    header span { color:var(--muted); font-size:12px; }
-    main { display:grid; grid-template-columns:320px 1fr; gap:18px; padding:18px 24px; max-width:1460px; margin:0 auto; }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr !important; } }
-    .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px; }
-    h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; color:var(--accent); letter-spacing:0.06em; }
-    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
-    select, input, button { width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-family:inherit; font-size:13px; }
-    button { cursor:pointer; background:#0284c7; border-color:#0369a1; font-weight:600; margin-top:8px; }
-    button.secondary { background:#334155; border-color:#475569; }
-    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-    img.stage { width:100%; border-radius:6px; border:1px solid var(--border); background:#f8fafc; min-height:200px; }
-    .badge { display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; margin-right:6px; }
-    .ok { background:rgba(34,197,94,0.18); color:var(--pass); border:1px solid var(--pass); }
-    .bad { background:rgba(239,68,68,0.18); color:var(--fail); border:1px solid var(--fail); }
-    pre { background:#020617; padding:10px; border-radius:6px; overflow:auto; font-size:11px; max-height:220px; color:#cbd5e1; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ActuGlyph — Research Studio Pro</title>
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem("actuglyph_theme");
+        if (["white","gold","silver","classic","rgb"].indexOf(t) !== -1) {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch(e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles/tokens.css"/>
+  <link rel="stylesheet" href="/static/styles/themes.css"/>
+  <link rel="stylesheet" href="/static/styles/studio.css"/>
 </head>
 <body>
-  <header>
-    <h1>ACTUGLYPH v1.0.0 — CERTIFIED PHYSICAL INTELLIGENCE LAB</h1>
-    <span>See. Reason. Act. Prove. | BoundaryAtlas · InterventionIQ · ToleranceTwin · ViewQuest</span>
-  </header>
-  <main>
-    <div>
-      <section class="card">
-        <h2>World Lab &amp; CausalMatrix</h2>
-        <label for="tpl">Mechanical Template</label>
-        <select id="tpl">
-          <option value="battery_bay">Battery Service Bay (Translation)</option>
-          <option value="motor_cradle">Motor Cradle Slide (Translation)</option>
-          <option value="tool_station">Tool-Access Station (Rotation)</option>
-          <option value="service_assembly">Modular Service Assembly (Planning)</option>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost btn-icon" id="sidebarToggle" aria-label="Toggle navigation">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <span class="brand-mark">AG</span>
+          <span>ActuGlyph</span>
+          <span class="brand-sub">Research Studio Pro · See. Reason. Act. Prove.</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="cmd-trigger" id="cmdTrigger" aria-label="Open command palette">
+          <span>Search commands…</span>
+          <span class="kbd">⌘K</span>
+        </button>
+        <select id="themeSelect" class="select" aria-label="Application theme" style="width:142px;padding:6px 8px;">
+          <option value="white">Studio White</option>
+          <option value="gold">Signature Gold</option>
+          <option value="silver">Titanium Silver</option>
+          <option value="classic">Classic Research</option>
+          <option value="rgb">Spectrum RGB</option>
         </select>
-        <label for="seed">Judge Seed</label>
-        <input id="seed" type="number" value="42"/>
-        <label for="margin">Signed Physical Margin (mm)</label>
-        <input id="margin" type="number" step="1" value="6"/>
-        <button onclick="generateScene()">Generate &amp; Independently Verify</button>
-        <button class="secondary" onclick="mutatePhysical()">Flip Physical Constraint</button>
-        <button class="secondary" onclick="mutateAppearance()">Mutate Appearance Only (Recolor)</button>
-        <button class="secondary" onclick="revealProof()">Reveal Evaluator Proof &amp; Certificate</button>
-      </section>
+        <button class="btn btn-primary btn-sm" id="juryBtnTop">Start Jury Demo</button>
+      </div>
+    </header>
 
-      <section class="card">
-        <h2>Research Capabilities</h2>
-        <button onclick="runBoundaryAtlas()">BoundaryAtlas Sweep (O(log M))</button>
-        <button class="secondary" onclick="runInterventionIQ()">InterventionIQ Min-Cost Proof</button>
-        <button class="secondary" onclick="runToleranceTwin()">ToleranceTwin Exact Intervals</button>
-        <button class="secondary" onclick="runViewQuest()">ViewQuest Active Observation</button>
-        <button class="secondary" onclick="loadBlindReview()">Load Blind Human Review Item</button>
-      </section>
-
-      <section class="card">
-        <h2>Provenance &amp; Provider Status</h2>
-        <pre id="health">Checking backend...</pre>
-      </section>
+    <div class="workspace-body" id="workspaceBody">
+      <nav class="sidebar" id="sidebarNav" aria-label="Primary navigation"></nav>
+      <main class="main-scroll" id="mainContent" tabindex="-1"></main>
     </div>
 
-    <div>
-      <section class="card">
-        <h2>Public Task vs. Evaluator Proof</h2>
-        <div id="statusBadges" style="margin-bottom:10px;"></div>
-        <p id="questionText" style="font-size:13px;line-height:1.5;color:#e2e8f0;">Select a seed and click Generate to create an unseen verified mechanical task.</p>
-        <div class="grid2">
-          <div>
-            <label>Public Model-Facing View (Zero Ground Truth)</label>
-            <img id="publicImg" class="stage" alt="Public task diagram"/>
-          </div>
-          <div>
-            <label>Evaluator-Only Motion Witness Overlay</label>
-            <img id="proofImg" class="stage" alt="Click Reveal Proof to inspect"/>
-          </div>
-        </div>
-        <label style="margin-top:12px;">Independent Verification &amp; Certificate Evidence</label>
-        <pre id="proofJson">No proof revealed yet.</pre>
-      </section>
+    <footer class="statusbar">
+      <div class="statusbar-items">
+        <span id="sbStatus">Runtime: connecting…</span>
+        <span class="mono" id="sbRev">rev —</span>
+        <span>Datasets: smoke · pilot · fixed-320 · structural-generalization</span>
+      </div>
+      <div class="statusbar-items">
+        <span class="mono" id="sbVersion">v1.1.0-rc.1</span>
+      </div>
+    </footer>
+  </div>
 
-      <div class="grid2">
-        <section class="card">
-          <h2>BoundaryAtlas / ToleranceTwin / ViewQuest</h2>
-          <pre id="atlasJson">Run BoundaryAtlas, ToleranceTwin, or ViewQuest to inspect certified physical bounds.</pre>
-        </section>
-        <section class="card">
-          <h2>InterventionIQ &amp; Blind Human Review</h2>
-          <div id="reviewControls" style="display:none;margin-bottom:10px;">
-            <label for="reviewerId">Reviewer ID</label>
-            <input id="reviewerId" type="text" value="abhijeet-01"/>
-            <p id="reviewPrompt" style="font-size:12px;color:#e2e8f0;margin-top:8px;"></p>
-            <label for="reviewAnswer">Your Answer</label>
-            <select id="reviewAnswer"></select>
-            <label for="reviewConfidence">Confidence</label>
-            <select id="reviewConfidence">
-              <option value="high">Confidence: High</option>
-              <option value="medium" selected>Confidence: Medium</option>
-              <option value="low">Confidence: Low</option>
-            </select>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-              <input id="reviewAmbiguity" type="checkbox" style="width:auto;"/> Flag diagram as visually ambiguous
-            </label>
-            <label for="reviewComment">Optional Comment</label>
-            <input id="reviewComment" type="text" placeholder="Optional note if ambiguous"/>
-            <button onclick="submitBlindReview()">Submit Blind Review &amp; Next</button>
-          </div>
-          <pre id="iqJson">Run InterventionIQ or click "Load Blind Human Review Item" (zero ground truth exposed).</pre>
-        </section>
+  <!-- Command Palette Dialog -->
+  <div class="modal-backdrop" id="cmdModal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="modal-card">
+      <div style="padding:12px;border-bottom:1px solid var(--border);">
+        <input id="cmdInput" class="input" placeholder="Type a workspace, theme, or action…"/>
+      </div>
+      <div id="cmdList" style="padding:8px;max-height:320px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Jury Presentation Mode Overlay -->
+  <div class="jury-overlay" id="juryOverlay" role="dialog" aria-modal="true" aria-label="Jury Presentation Mode">
+    <div class="topbar">
+      <div class="topbar-left">
+        <strong id="juryTitle">01 — Jury Presentation</strong>
+        <span class="mono muted" id="juryProgress" style="font-size:12px;">Stage 1 / 10</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-outline btn-sm" id="juryPrev">Previous</button>
+        <button class="btn btn-primary btn-sm" id="juryNext">Next Stage</button>
+        <button class="btn btn-ghost btn-sm" id="juryRestart">Restart</button>
+        <button class="btn btn-secondary btn-sm" id="juryClose">Exit Presentation</button>
       </div>
     </div>
-  </main>
+    <div class="jury-body" id="juryBody"></div>
+  </div>
 
-  <script>
-    let currentSceneId = null;
-    let currentTemplate = "battery_bay";
-    let currentReviewTaskId = null;
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    async function loadHealth() {
-      const r = await fetch("/health");
-      document.getElementById("health").textContent = JSON.stringify(await r.json(), null, 2);
-    }
-
-    function renderResult(data) {
-      currentSceneId = data.scene_id || data.child_scene_id;
-      document.getElementById("questionText").textContent = data.public.question + "  Options: " +
-        data.public.options.map(o => `${o.id}) ${o.text}`).join(" | ");
-      document.getElementById("publicImg").src = data.public.image_data_url;
-      document.getElementById("proofImg").removeAttribute("src");
-      document.getElementById("proofJson").textContent = "Proof hidden until evaluator reveal.";
-      const v = data.validation_summary;
-      document.getElementById("statusBadges").innerHTML =
-        `<span class="badge ${v.agreed?'ok':'bad'}">CertiMotion: ${v.agreed?'AGREED':'REJECTED'}</span>` +
-        `<span class="badge ${v.visual_passed?'ok':'bad'}">VisionGuard: ${v.visual_passed?'PASS':'FAIL'}</span>` +
-        `<span class="badge ${v.certificate_valid?'ok':'bad'}">Certificate: ${v.certificate_valid?'VALID':'INVALID'}</span>`;
-    }
-
-    async function generateScene() {
-      currentTemplate = document.getElementById("tpl").value;
-      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
-      const margin = parseFloat(document.getElementById("margin").value);
-      const r = await fetch("/v1/scenes", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({template: currentTemplate, seed, target_margin_mm: margin})
-      });
-      renderResult(await r.json());
-    }
-
-    async function mutatePhysical() {
-      if (!currentSceneId) return;
-      let operator = "resize_opening", parameters = {left_id:"left_wall", right_id:"right_wall", axis:"x", delta_each_mm:-12};
-      if (currentTemplate === "motor_cradle") parameters = {left_id:"bottom_stop", right_id:"top_stop", axis:"y", delta_each_mm:-12};
-      if (currentTemplate === "tool_station") { operator = "change_tool_dimensions"; parameters = {component_id:"wrench", delta_length_mm:14}; }
-      if (currentTemplate === "service_assembly") { operator = "shift_blocker"; parameters = {component_id:"bracket_b1", dx_mm:-88, dy_mm:0}; }
-      const r = await fetch(`/v1/scenes/${currentSceneId}/mutations`, {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({operator, parameters})
-      });
-      const data = await r.json();
-      renderResult(data);
-      document.getElementById("proofJson").textContent = JSON.stringify({
-        operator: data.operator, answer_flipped: data.answer_flipped, geometry_hash_preserved: data.geometry_hash_preserved
-      }, null, 2);
-    }
-
-    async function mutateAppearance() {
-      if (!currentSceneId) return;
-      const r = await fetch(`/v1/scenes/${currentSceneId}/mutations`, {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({operator:"recolor", parameters:{palette_index:2, pattern:"hatch"}})
-      });
-      const data = await r.json();
-      renderResult(data);
-      document.getElementById("proofJson").textContent = JSON.stringify({
-        operator: data.operator, answer_flipped: data.answer_flipped, geometry_hash_preserved: data.geometry_hash_preserved
-      }, null, 2);
-    }
-
-    async function revealProof() {
-      if (!currentSceneId) return;
-      const r = await fetch(`/v1/tasks/${currentSceneId}/witness`);
-      const data = await r.json();
-      if (data.proof_image_data_url) document.getElementById("proofImg").src = data.proof_image_data_url;
-      document.getElementById("proofJson").textContent = JSON.stringify({
-        reference_answer: data.reference_answer,
-        agreed: data.agreed,
-        certificate_valid: data.certificate_valid,
-        primary_decision: data.primary.decision,
-        independent_decision: data.independent.decision,
-        certificate_hash: data.certificate.certificate_hash
-      }, null, 2);
-    }
-
-    async function runBoundaryAtlas() {
-      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
-      const r = await fetch("/v1/boundary-atlas", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({seed, include_nonmonotonic: true})
-      });
-      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
-    }
-
-    async function runInterventionIQ() {
-      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
-      const r = await fetch("/v1/intervention-iq", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({seed, allow_tie: false})
-      });
-      document.getElementById("iqJson").textContent = JSON.stringify(await r.json(), null, 2);
-    }
-
-    async function runToleranceTwin() {
-      const seed = parseInt(document.getElementById("seed").value, 10) || 42;
-      const r = await fetch("/v1/tolerance-twin", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({seed})
-      });
-      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
-    }
-
-    async function runViewQuest() {
-      const r = await fetch("/v1/viewquest", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({seed: 701})
-      });
-      document.getElementById("atlasJson").textContent = JSON.stringify(await r.json(), null, 2);
-    }
-
-    async function loadBlindReview() {
-      const rid = encodeURIComponent((document.getElementById("reviewerId")?.value || "abhijeet-01").trim() || "abhijeet-01");
-      const r = await fetch(`/v1/review/next?reviewer_id=${rid}`);
-      const data = await r.json();
-      if (data.status !== "ready") {
-        document.getElementById("reviewControls").style.display = "none";
-        document.getElementById("iqJson").textContent = JSON.stringify(data, null, 2);
-        return;
-      }
-      currentReviewTaskId = data.item.public_task_id;
-      document.getElementById("reviewControls").style.display = "block";
-      document.getElementById("reviewPrompt").textContent = `[Reviewed ${data.reviewed_count} / ${data.total_count} | Target: >=20] (${data.item.mechanism}) ${data.item.question}`;
-      document.getElementById("questionText").textContent = `[BLIND REVIEW ${data.reviewed_count + 1}/${data.total_count}] ${data.item.question}`;
-      document.getElementById("proofImg").removeAttribute("src");
-      document.getElementById("proofJson").textContent = "Blind review active — evaluator proof hidden.";
-      if (data.item.image_data_url) document.getElementById("publicImg").src = data.item.image_data_url;
-      const sel = document.getElementById("reviewAnswer");
-      sel.innerHTML = data.item.answer_options.map(o => `<option value="${o.id}">${o.id}) ${o.text}</option>`).join("");
-      document.getElementById("reviewAmbiguity").checked = false;
-      document.getElementById("reviewComment").value = "";
-      const targetNote = data.reviewed_count >= 20 ? " (Target >=20 reached! You can stop anytime or continue.)" : "";
-      document.getElementById("iqJson").textContent = `Blind review loaded for ${currentReviewTaskId} as ${data.reviewer_id}${targetNote}`;
-    }
-
-    async function submitBlindReview() {
-      if (!currentReviewTaskId) return;
-      const rid = (document.getElementById("reviewerId")?.value || "abhijeet-01").trim() || "abhijeet-01";
-      const r = await fetch("/v1/review/submit", {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({
-          reviewer_id: rid,
-          public_task_id: currentReviewTaskId,
-          reviewer_answer: document.getElementById("reviewAnswer").value,
-          reviewer_confidence: document.getElementById("reviewConfidence").value,
-          ambiguity_flag: document.getElementById("reviewAmbiguity").checked,
-          optional_comment: document.getElementById("reviewComment").value.trim()
-        })
-      });
-      const resp = await r.json();
-      document.getElementById("iqJson").textContent = JSON.stringify(resp, null, 2);
-      if (r.ok) await loadBlindReview();
-    }
-
-    loadHealth();
-  </script>
+  <script src="/static/js/icons.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/app.js"></script>
 </body>
 </html>
