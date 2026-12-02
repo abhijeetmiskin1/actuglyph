@@ -71,3 +71,18 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc
 | **C06** | Official requirement verification | **PARTIAL** | Organizer emails confirm Dec 6 2026 deadline & 1–4 member (solo valid) eligibility; login-gated portal form requires owner login |
 | **C07** | Exact package provenance | **PASS** | All release archives SHA-256 verified with 0 secret hits |
 | **C08** | Frozen fallback preservation | **PASS** | Frozen `v1.0.0` (`81d7987`) verified intact |
+
+## Discovery Intelligence Gates (`D01–D10`)
+
+| Gate | Requirement | Status | Evidence |
+| :--- | :--- | :--- | :--- |
+| **D01** | Campaign persistence | **PASS** | `runs/campaigns/camp-*.json` via `create_research_campaign` & `POST /v1/twin/campaigns` |
+| **D02** | Frozen evaluation configuration | **PASS** | Immutable `frozen_config` + SHA-256 `frozen_config_hash` |
+| **D03** | Request-budget enforcement | **PASS** | Bounded `request_budget <= 500`, `generation_limit <= 24`, explicit `remaining_budget` |
+| **D04** | Verified failure identification | **PASS** | `extract_failure_fingerprints` separates HTTP 429 transport failures from valid reasoning errors on `runs/pilot/evaluation_gemini.jsonl` |
+| **D05** | Repeatability evidence | **PASS** | Links genuine archived CounterForge repeatability (`verification/live-failure-investigation-v1.0.0.json`) |
+| **D06** | Targeted verified task synthesis | **PASS** | `synthesize_targeted_tasks` verifies every task via dual exact engines / PathForge certificate audit + duplicate rejection |
+| **D07** | Fixed/discovery/confirmation separation | **PASS** | Disjoint seed ranges + `verify_partition_isolation` asserts zero family overlap; `FIXED` locked (`HTTP 400`) |
+| **D08** | Actual authorized campaign results | **BLOCKED** | Requires fresh rotated VLM credential (exposed key excluded; never substituted with mock outputs) |
+| **D09** | Honest comparison metrics | **PASS** | `compute_discovery_comparison_metrics` reports separate rates & documents adaptive discovery bias |
+| **D10** | Reproducible evidence export | **PASS** | `GET /v1/twin/campaigns/{id}/export` exports campaign, partition-isolation proof & fingerprints |

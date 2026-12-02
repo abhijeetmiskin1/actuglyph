@@ -28,6 +28,14 @@ from actuglyph.domain import MutationOperator, SolverDecision, to_jsonable
 from actuglyph.geometry import solve_action
 from actuglyph.mutations import apply_mutation
 from actuglyph.render import render_public_png
+from actuglyph.twin.discovery_campaign import (
+    compute_discovery_comparison_metrics,
+    create_research_campaign,
+    extract_failure_fingerprints,
+    list_research_campaigns,
+    synthesize_targeted_tasks,
+    verify_partition_isolation,
+)
 from actuglyph.twin.scenario_studio import (
     arena_request_view,
     arena_submit_decision,
@@ -906,3 +914,78 @@ def list_scenarios_route() -> Dict[str, Any]:
     if not SCENARIO_DIR.exists():
         return {"scenarios": []}
     return {"scenarios": [json.loads(p.read_text(encoding="utf-8")) for p in sorted(SCENARIO_DIR.glob("scen-*.json"), reverse=True)[:50]]}
+
+
+CAMPAIGN_DIR = REPO_ROOT / "runs" / "campaigns"
+
+
+class CampaignCreateRequest(BaseModel):
+    name: str = "Physical Discovery Campaign"
+    scientific_objective: str = "Identify and verify boundary & spatial failure modes"
+    model_identity: str = "not_configured_offline_ready"
+    provider: str = "none"
+    request_budget: int = 24
+    observation_budget: float = 20.0
+    generation_limit: int = 12
+    random_seed: int = 100100
+
+
+class CampaignSynthesizeRequest(BaseModel):
+    weakness_type: str = "clearance_boundary"
+    partition: str = "DISCOVERY"
+    count: int = 4
+
+
+@router.get("/campaigns/fingerprints")
+def get_failure_fingerprints_route() -> Dict[str, Any]:
+    return extract_failure_fingerprints(REPO_ROOT)
+
+
+@router.post("/campaigns")
+def create_campaign_route(req: CampaignCreateRequest) -> Dict[str, Any]:
+    try:
+        return create_research_campaign(
+            CAMPAIGN_DIR,
+            name=req.name,
+            scientific_objective=req.scientific_objective,
+            model_identity=req.model_identity,
+            provider=req.provider,
+            request_budget=req.request_budget,
+            observation_budget=req.observation_budget,
+            generation_limit=req.generation_limit,
+            random_seed=req.random_seed,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/campaigns")
+def list_campaigns_route() -> Dict[str, Any]:
+    return {"campaigns": list_research_campaigns(CAMPAIGN_DIR)}
+
+
+@router.post("/campaigns/{campaign_id}/synthesize")
+def synthesize_campaign_tasks_route(campaign_id: str, req: CampaignSynthesizeRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    try:
+        return synthesize_targeted_tasks(
+            CAMPAIGN_DIR, cid, weakness_type=req.weakness_type, partition=req.partition, count=req.count
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/campaigns/{campaign_id}/export")
+def export_campaign_route(campaign_id: str) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    path = CAMPAIGN_DIR / f"{cid}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    camp = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "campaign": camp,
+        "partition_isolation": verify_partition_isolation(camp),
+        "archived_failure_fingerprints": extract_failure_fingerprints(REPO_ROOT),
+    }

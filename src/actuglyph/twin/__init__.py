@@ -76,6 +76,14 @@ from actuglyph.twin.robust_twin import (
     plan_robust_3d_path,
     verify_robust_path_certificate,
 )
+from actuglyph.twin.discovery_campaign import (
+    compute_discovery_comparison_metrics,
+    create_research_campaign,
+    extract_failure_fingerprints,
+    list_research_campaigns,
+    synthesize_targeted_tasks,
+    verify_partition_isolation,
+)
 from actuglyph.twin.scenario_studio import (
     arena_request_view,
     arena_submit_decision,

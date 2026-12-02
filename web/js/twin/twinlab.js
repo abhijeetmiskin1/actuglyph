@@ -112,6 +112,7 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" data-tab="viewforge">ViewForge</button>
             <button class="btn btn-outline btn-sm" data-tab="clearance">Clearance</button>
             <button class="btn btn-outline btn-sm" data-tab="motion">Motion</button>
+            <button class="btn btn-outline btn-sm" data-tab="discovery">Discovery</button>
             <button class="btn btn-outline btn-sm" data-tab="evidence">Evidence</button>
             <button class="btn btn-outline btn-sm" data-tab="experiments">Exps</button>
           </div>
@@ -301,6 +302,29 @@ window.AGTwinLabUI = (() => {
           const res = await api(`/v1/twin/scenes/${sess.session_id}/compose`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps: motionSteps }) });
           document.getElementById("mcOut").textContent = JSON.stringify({ all_valid: res.all_valid, goal_reached: res.goal_reached, events: res.events }, null, 2);
           toast(res.all_valid ? "Sequence verified!" : "Sequence halted on failure");
+        };
+      } else if (activeTab === "discovery") {
+        body.innerHTML = `
+          <div style="font-size:12px;margin-bottom:8px;">Discovery Intelligence — Failure Fingerprints &amp; Targeted Verified Synthesis</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+            <select id="dcWeakness" class="select" aria-label="Weakness target"><option value="clearance_boundary">Clearance Boundary</option><option value="appearance_sensitivity">Appearance Sensitivity</option><option value="spatial_planning_detour">Spatial Detour</option></select>
+            <select id="dcPart" class="select" aria-label="Target partition"><option value="DISCOVERY">DISCOVERY</option><option value="CONFIRMATION">CONFIRMATION</option></select>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="dcFpBtn">Load Fingerprints</button>
+            <button class="btn btn-primary btn-sm" id="dcSynthBtn" style="flex:1;">Create &amp; Synthesize</button>
+          </div>
+          <pre class="code-box" id="dcOut" style="max-height:210px;">Load real archived pilot fingerprints or synthesize verified targeted tasks into DISCOVERY / CONFIRMATION partitions.</pre>`;
+        document.getElementById("dcFpBtn").onclick = async () => {
+          const fp = await api("/v1/twin/campaigns/fingerprints");
+          document.getElementById("dcOut").textContent = JSON.stringify({ evidence_type: fp.evidence_type, valid_failures: fp.valid_reasoning_failures, transport_429_excluded: fp.transport_failures_excluded_from_reasoning, fingerprints: fp.fingerprints }, null, 2);
+          toast(`Loaded ${fp.fingerprints.length} failure fingerprint groups`);
+        };
+        document.getElementById("dcSynthBtn").onclick = async () => {
+          const camp = await api("/v1/twin/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Studio Discovery Run", request_budget: 24, generation_limit: 6 }) });
+          const syn = await api(`/v1/twin/campaigns/${camp.campaign_id}/synthesize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ weakness_type: document.getElementById("dcWeakness").value, partition: document.getElementById("dcPart").value, count: 4 }) });
+          document.getElementById("dcOut").textContent = JSON.stringify({ campaign_id: camp.campaign_id, partition: syn.partition, accepted: syn.accepted_count, isolated: syn.partition_isolation.isolated }, null, 2);
+          toast(`Synthesized ${syn.accepted_count} verified tasks (${syn.partition})`);
         };
       } else if (activeTab === "evidence") {
         const rec = await api("/v1/twin/evidence/recorded-failure");
