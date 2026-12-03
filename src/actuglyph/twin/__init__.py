@@ -129,12 +129,21 @@ from actuglyph.twin.motionspace_v2 import (
     verify_motionspace_certificate,
 )
 from actuglyph.twin.pacer import (
+    OBSERVABLE_BEHAVIORAL_HYPOTHESES,
     discover_physical_visual_double_boundary,
+    evaluate_observation_sufficiency,
     export_pacer_failure_certificate,
     generate_certified_intervention_family,
+    run_pacer_ablation_study,
     run_pacer_adaptive_search,
     run_proof_constrained_reduction,
     verify_pacer_failure_certificate,
+)
+from actuglyph.twin.scientific_audit import (
+    audit_canonical_structural_diversity,
+    audit_dataset_lineage,
+    audit_global_cohort_contamination,
+    replicate_worldforge_ablation,
 )
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
@@ -270,8 +279,15 @@ __all__ = [
     "build_evidence_graph",
     "compute_frontend_asset_hashes",
     "compute_scope_aggregates",
+    "OBSERVABLE_BEHAVIORAL_HYPOTHESES",
+    "audit_canonical_structural_diversity",
+    "audit_dataset_lineage",
+    "audit_global_cohort_contamination",
     "discover_physical_visual_double_boundary",
+    "evaluate_observation_sufficiency",
     "export_pacer_failure_certificate",
+    "replicate_worldforge_ablation",
+    "run_pacer_ablation_study",
     "generate_certified_intervention_family",
     "plan_motionspace_pose_path",
     "project_public_blind_task",

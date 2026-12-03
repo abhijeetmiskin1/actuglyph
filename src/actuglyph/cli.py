@@ -332,6 +332,27 @@ def cmd_pacer_demo(args: argparse.Namespace) -> int:
     return 0 if ver.get("verified") else 1
 
 
+def cmd_scientific_audit(args: argparse.Namespace) -> int:
+    from actuglyph.twin import (
+        audit_canonical_structural_diversity,
+        audit_dataset_lineage,
+        audit_global_cohort_contamination,
+        replicate_worldforge_ablation,
+    )
+
+    root = Path(args.repo_root)
+    rep = {
+        "lineage": audit_dataset_lineage(root),
+        "global_contamination": audit_global_cohort_contamination(root),
+        "compositional_v2_canonical_diversity": audit_canonical_structural_diversity(root / "runs" / "compositional-physics-v2"),
+        "worldforge_same_space_replication": replicate_worldforge_ablation(budgets=(32, 64), seeds=(101, 202, 303)),
+    }
+    if args.out:
+        Path(args.out).write_text(json.dumps(rep, indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps(rep, indent=2, sort_keys=True))
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -414,6 +435,11 @@ def build_parser() -> argparse.ArgumentParser:
     ppd.add_argument("--out-cert", type=str, default="")
     ppd.add_argument("--out-bench", type=str, default="")
     ppd.set_defaults(func=cmd_pacer_demo)
+
+    psa = sub.add_parser("scientific-audit", help="Run global dataset lineage, cross-cohort contamination, canonical diversity, and WorldForge replication audits")
+    psa.add_argument("--repo-root", type=str, default=".")
+    psa.add_argument("--out", type=str, default="")
+    psa.set_defaults(func=cmd_scientific_audit)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

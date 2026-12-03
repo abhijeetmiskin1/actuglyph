@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "captured_count": 14,
+  "captured_count": 15,
   "captured": [
     "01-overview-white.png",
     "02-world-lab-gold.png",
@@ -15,7 +15,18 @@
     "11-human-review.png",
     "12-settings.png",
     "13-jury-mode.png",
-    "14-mobile.png"
+    "14-mobile.png",
+    "15-twinlab-interactive-3d.png"
   ],
-  "console_errors": []
+  "console_errors": [],
+  "interactive_3d_checks": {
+    "twinlab_loaded": true,
+    "p09_orbit_drag_ok": true,
+    "p10_camera_and_pick_ok": true,
+    "p12_motion_playback_ok": true,
+    "svg_intervention_graph_ok": true,
+    "svg_adaptive_2d_ok": true,
+    "evidence_graph_2_ok": true,
+    "errors": []
+  }
 }

@@ -446,10 +446,11 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" id="evCompBtn">Compositional Bench</button>
             <button class="btn btn-outline btn-sm" id="evBlindBtn">BlindShield Audit</button>
             <button class="btn btn-outline btn-sm" id="evForensicsBtn">Human Forensics</button>
-            <button class="btn btn-primary btn-sm" id="evPacerDemoBtn">PACER Guided Demo</button>
+            <button class="btn btn-primary btn-sm" id="evPacerDemoBtn">PACER 2.0 Guided Demo</button>
             <button class="btn btn-outline btn-sm" id="evExportBundle">Bundle</button>
           </div>
-          <pre class="code-box" id="evOut" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
+          <div id="evPacerCard" style="margin-bottom:6px;"></div>
+          <pre class="code-box" id="evOut" style="max-height:190px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
         document.getElementById("evCapsuleBtn").onclick = async () => {
           const cap = await api("/v1/twin/capsules/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: 6.0 }) });
           const ver = await api("/v1/twin/capsules/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cap) });
@@ -497,6 +498,13 @@ window.AGTwinLabUI = (() => {
         };
         document.getElementById("evPacerDemoBtn").onclick = async () => {
           const pd = await api(`/v1/twin/pacer/demo?template=${encodeURIComponent(twin.template === "service_assembly" ? "battery_bay" : twin.template)}&seed=42`, { method: "POST" });
+          const layers = pd.independent_verification.layers || {};
+          const badges = Object.entries(layers).map(([k, v]) => {
+            const cls = v === true ? "sci-feasible" : (v === false ? "sci-blocked" : "sci-info");
+            return `<span class="sci-badge ${cls}" style="font-size:10px;">${esc(k)}: ${esc(String(v))}</span>`;
+          }).join(" ");
+          const card = document.getElementById("evPacerCard");
+          if (card) card.innerHTML = `<div class="panel" style="padding:8px;font-size:11px;"><strong>PACER 2.0 Layered Certificate (${esc(pd.certificate.evidence_tier)})</strong><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${badges}</div></div>`;
           document.getElementById("evOut").textContent = JSON.stringify({
             evidence_tier: pd.certificate.evidence_tier,
             certificate_verified: pd.independent_verification.verified,
@@ -504,7 +512,7 @@ window.AGTwinLabUI = (() => {
             reduction: pd.certificate.proof_constrained_reduction,
             strategies: pd.adaptive_search_comparison.strategies,
           }, null, 2);
-          toast(`PACER Demo verified=${pd.independent_verification.verified} (${pd.certificate.evidence_tier})`);
+          toast(`PACER 2.0 verified=${pd.independent_verification.verified} (${pd.certificate.evidence_tier})`);
         };
         document.getElementById("evExportBundle").onclick = async () => {
           const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);

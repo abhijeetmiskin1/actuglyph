@@ -71,8 +71,15 @@ from actuglyph.twin.motionspace_v2 import (
 )
 from actuglyph.twin.pacer import (
     export_pacer_failure_certificate,
+    run_pacer_ablation_study,
     run_pacer_adaptive_search,
     verify_pacer_failure_certificate,
+)
+from actuglyph.twin.scientific_audit import (
+    audit_canonical_structural_diversity,
+    audit_dataset_lineage,
+    audit_global_cohort_contamination,
+    replicate_worldforge_ablation,
 )
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
@@ -1487,3 +1494,18 @@ def pacer_guided_demo_route(template: str = Query(default="battery_bay"), seed: 
 @router.post("/pacer/certificate/verify")
 def pacer_verify_certificate_route(certificate: Dict[str, Any]) -> Dict[str, Any]:
     return verify_pacer_failure_certificate(certificate)
+
+
+@router.get("/pacer/ablation")
+def pacer_ablation_route(budget: int = Query(default=12, ge=4, le=24)) -> Dict[str, Any]:
+    return run_pacer_ablation_study(budget=budget)
+
+
+@router.get("/scientific-audit")
+def scientific_audit_route() -> Dict[str, Any]:
+    return {
+        "lineage": audit_dataset_lineage(REPO_ROOT),
+        "global_contamination": audit_global_cohort_contamination(REPO_ROOT),
+        "compositional_v2_canonical_diversity": audit_canonical_structural_diversity(REPO_ROOT / "runs" / "compositional-physics-v2"),
+        "worldforge_same_space_replication": replicate_worldforge_ablation(budgets=(32, 64), seeds=(101, 202)),
+    }

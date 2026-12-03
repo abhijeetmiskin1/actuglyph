@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.12 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.13 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
-Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `rc.8`/`rc.10`; `rc.12` adds **PACER** — Physical–Visual Double Boundary, Certified Intervention Families, Proof-Constrained Reduction, Adaptive Diagnostic Search, standalone tamper-resistant Physical Failure Certificates, `docs/PACER_RELATED_WORK.md`, and guided TwinLab demo; held pending host Chromium rerun on `rc.12`, external VLM credentials `S05`/`S06`/`D08`, and host Docker build).
+Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row): **70 PASS, 4 PARTIAL (`C06`, `N07`, `N09`, `N14`), 4 BLOCKED (`S05`, `S06`, `D08`, `S09` deferred), 0 FAILED**.
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P09`/`P10`/`P12`/`P17–P19` **PASSED 15/15 with 0 console errors** on `v1.5.0-rc.12` at `2026-12-03T12:49:07Z`, bound to exact full frontend SHA-256 digests; `rc.13` adds **PACER 2.0**, global scientific audits, canonical graph diversity verification, same-space WorldForge replication, 11-layer Physical Failure Certificate 2.0, and BlindShield transport-capture tests).
 
 ## Engineering Gates (`E01–E15`)
 
@@ -31,10 +31,10 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `
 | **P02–P06** | Five themes (White/Gold/Silver/Classic/RGB) | **PASS** | All 5 themes visually verified in host Chromium (`01` White, `02` Gold, `03` Silver, `04` Classic, `05` RGB, 0 console errors) |
 | **P07** | Typography and icon consistency | **PASS** | Visually verified in host Chromium across all 14 views (`verification/screenshots/01..14`) |
 | **P08** | Working controls | **PASS** | All nav views, theme selector, Jury Mode, and BoundaryAtlas SVG points verified live in host Chromium (`0ff8c47`) |
-| **P09** | Interactive 3D | **PARTIAL** | Level 1 PASS (Sutherland-Hodgman near-plane clipping, CCW back-face culling, HiDPI, overlays); interactive 3D drag/orbit test pending dedicated canvas gesture script |
-| **P10** | Camera and picking | **PARTIAL** | Level 1 PASS (back-faces/ghosts/envelopes excluded from `hitRegions`; `fitSelected`, `isolateSelected`, bookmarks) |
+| **P09** | Interactive 3D | **PASS** | Host Chromium verified (`v1.5.0-rc.12`, `2026-12-03T12:49:07Z`, `p09_orbit_drag_ok: true`, `15-twinlab-interactive-3d.png`, 0 console errors) |
+| **P10** | Camera and picking | **PASS** | Host Chromium verified (`v1.5.0-rc.12`, `p10_camera_and_pick_ok: true`: Top/Iso camera presets, component tree pick, Fit Sel, 0 console errors) |
 | **P11** | Physical editing | **PASS (Level 1)** | Stale-revision HTTP 409, NaN/Inf rejection, primary + independent verification before commit |
-| **P12** | Motion playback | **PARTIAL** | Level 1 PASS (witness-driven traces, `COLLISION_WITNESS` vs `FIRST_CONTACT_CERTIFIED`, elapsed-time rAF) |
+| **P12** | Motion playback | **PASS** | Host Chromium verified (`v1.5.0-rc.12`, `p12_motion_playback_ok: true`: Play/Pause/Restart + step controls, 0 console errors) |
 | **P13** | Integrated research workflow | **PASS (Level 1)** | Unified experiment identity across Constraints, PathForge, Robust, ViewForge, Clearance, Motion, Evidence, Exps |
 | **P14** | Experiment management | **PASS (Level 1)** | Save, list, rename, confirm-gated delete, scenario persistence, separated bundle export |
 | **P15** | Error recovery | **PASS (Level 1)** | Stale revision 409, invalid mutation 400/422 preserving prior world, timeout `SEARCH_LIMIT_REACHED` |

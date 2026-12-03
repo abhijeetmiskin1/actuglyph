@@ -572,14 +572,149 @@ def run_pacer_adaptive_search(*, budget: int = 12, adapter: Optional[ModelAdapte
     }
 
 
+OBSERVABLE_BEHAVIORAL_HYPOTHESES: Dict[str, Dict[str, Any]] = {
+    "H1_CLEARANCE_INSENSITIVITY": {
+        "description": "Model output fails to change when physical clearance flips reference feasibility.",
+        "discriminating_intervention": "physical_intervention",
+        "expected_pattern": "base=correct, physical_intervention=incorrect, cosmetic_intervention=correct",
+        "cognition_disclaimer": "Describes observable input-output pattern only; does not infer internal cognition.",
+    },
+    "H2_APPEARANCE_SENSITIVITY": {
+        "description": "Model output flips under geometry-preserving cosmetic recolor.",
+        "discriminating_intervention": "cosmetic_intervention",
+        "expected_pattern": "base=correct, cosmetic_intervention=incorrect",
+        "cognition_disclaimer": "Describes observable input-output pattern only; does not infer internal cognition.",
+    },
+    "H3_DEPENDENCY_NEGLECT": {
+        "description": "Model ignores attachment/fastener interlock prerequisites in composed mechanisms.",
+        "discriminating_intervention": "composed_dependency_ablation",
+        "expected_pattern": "direct_extraction_blocked_but_model_predicts_feasible",
+        "cognition_disclaimer": "Describes observable input-output pattern only; does not infer internal cognition.",
+    },
+    "H4_OBSERVATION_OVERCONFIDENCE": {
+        "description": "Model commits to a definite answer when public observations are pixel-identical across opposing worlds.",
+        "discriminating_intervention": "ambiguous_view_control",
+        "expected_pattern": "confident_answer_under_insufficient_observation",
+        "cognition_disclaimer": "Describes observable input-output pattern only; does not infer internal cognition.",
+    },
+}
+
+
+def evaluate_observation_sufficiency(
+    *,
+    world_a: World,
+    world_b: Optional[World],
+    question: QuestionContract,
+    img_a: Path,
+    img_b: Optional[Path] = None,
+    signed_margin_a: Optional[float] = None,
+    signed_margin_b: Optional[float] = None,
+) -> Dict[str, Any]:
+    """PACER 2.0 Sec 13: Explicit observation sufficiency contract separating heuristics from compatible-world certificates."""
+    vis_a = validate_visual_evidence(world_a, question, img_a, signed_margin_mm=signed_margin_a)
+    if world_b is None or img_b is None:
+        status = "SUPPORTED_BY_OBSERVATION_HEURISTICS" if vis_a.passed else "INSUFFICIENT_EVIDENCE"
+        return {
+            "classification": status,
+            "is_mathematical_certificate": False,
+            "single_world_vision_guard_passed": vis_a.passed,
+            "contract_scope": "Rendered 2D canonical PNG VisionGuard heuristic; does NOT certify human answerability.",
+        }
+
+    vis_b = validate_visual_evidence(world_b, question, img_b, signed_margin_mm=signed_margin_b)
+    px = _image_pixel_delta(img_a, img_b)
+    va, vb = _dual_verify_world(world_a), _dual_verify_world(world_b)
+    same_geom = va["geometry_hash"] == vb["geometry_hash"]
+    same_ans = va["decision"] == vb["decision"]
+
+    if not same_ans and px["changed_pixel_fraction"] == 0.0:
+        classification = "VISUALLY_AMBIGUOUS"
+        reason = "Opposing physical reference answers produce pixel-identical public observations."
+    elif same_geom and same_ans and px["changed_pixel_fraction"] > 0.0:
+        classification = "CERTIFIED_WITHIN_DECLARED_WORLD_SET"
+        reason = "Cosmetic-only difference: geometry_hash and physical reference answer are identical."
+    elif not (vis_a.passed and vis_b.passed):
+        classification = "INSUFFICIENT_EVIDENCE"
+        reason = "One or more worlds failed VisionGuard relevant-region visibility checks."
+    elif not same_ans and px["changed_pixel_fraction"] < 0.0005:
+        classification = "VISUALLY_AMBIGUOUS"
+        reason = "Opposing physical answers differ by fewer than 0.05% of rendered pixels."
+    else:
+        classification = "SUPPORTED_BY_OBSERVATION_HEURISTICS"
+        reason = "Both worlds pass VisionGuard visibility and exhibit measurable rendered differences."
+
+    return {
+        "classification": classification,
+        "is_mathematical_certificate": classification == "CERTIFIED_WITHIN_DECLARED_WORLD_SET",
+        "reason": reason,
+        "pixel_delta": px,
+        "vision_guard_passed": [vis_a.passed, vis_b.passed],
+        "physical_decisions": [va["decision"], vb["decision"]],
+        "contract_scope": "Evaluates declared 2-world compatible set + rendered 2D PNG VisionGuard; never claims universal human answerability.",
+    }
+
+
+def run_pacer_ablation_study(*, budget: int = 12, adapter: Optional["ModelAdapter"] = None) -> Dict[str, Any]:
+    """PACER 2.0 Sec 19 & 23: Fair matched-budget ablation comparing Full PACER vs No-Novelty vs Static Boundary vs Uniform Random."""
+    from actuglyph.evaluation.adapters import MockVisionAdapter
+
+    eval_adapter = adapter or MockVisionAdapter(mode="always_A")
+    base = run_pacer_adaptive_search(budget=budget, adapter=eval_adapter)
+
+    templates = ("battery_bay", "motor_cradle", "tool_station")
+    candidates = [(t, 160 + i, m) for i in range(6) for t in templates for m in (-4.0, -1.5, 1.5, 4.0)]
+    candidates_sorted = sorted(candidates, key=lambda x: (abs(x[2]), x[0], x[1]))[:budget]
+    no_nov_dnas: set[str] = set()
+    no_nov_sigs: set[str] = set()
+    no_nov_fails = 0
+    for t, s, m in candidates_sorted:
+        w, q = TEMPLATE_REGISTRY[t](s, target_margin_mm=m)
+        v = _dual_verify_world(w)
+        ref = _expected_option_id(q, SolverDecision(v["decision"]))
+        pub = PublicTaskRecord(
+            task_id=f"pacer-abl-{t}-{s}-{m}",
+            mechanism=w.mechanism,
+            question=q.prompt_text,
+            answer_type=AnswerType.CHOICE,
+            options=q.options,
+            image_relpath="inline.png",
+            image_sha256="0" * 64,
+        )
+        eval_adapter.prepare_public_payload(pub, None, text_only=True)
+        r = eval_adapter.evaluate(pub, None, text_only=True)
+        no_nov_dnas.add(v["scene_dna"])
+        if r.parsed_answer != ref:
+            no_nov_fails += 1
+            no_nov_sigs.add(f"{t}:{v['decision']}:{'near' if abs(m) <= 2.0 else 'far'}")
+
+    return {
+        "method": "PACER_2_0_ABLATION_STUDY",
+        "evidence_tier": base["evidence_tier"],
+        "matched_budget_per_variant": budget,
+        "heuristic_acquisition_label": "HEURISTIC_NOVELTY_PLUS_BOUNDARY_ENTROPY_PROXY",
+        "variants": {
+            "full_pacer": base["strategies"]["pacer_adaptive"],
+            "no_novelty_boundary_only": {
+                "attempted_requests": budget,
+                "unique_scene_dnas": len(no_nov_dnas),
+                "total_failures": no_nov_fails,
+                "unique_failure_signatures": len(no_nov_sigs),
+            },
+            "static_physical_boundary": base["strategies"]["static_physical_boundary"],
+            "uniform_random": base["strategies"]["uniform_random"],
+        },
+        "scientific_caveat": base["scientific_caveat"],
+    }
+
+
 def export_pacer_failure_certificate(
     *,
     template: str = "battery_bay",
     seed: int = 42,
     base_margin_mm: float = 6.0,
-    adapter: Optional[ModelAdapter] = None,
+    adapter: Optional["ModelAdapter"] = None,
 ) -> Dict[str, Any]:
-    """PACER Sec 7: Export standalone Physical Failure Certificate extending Research Capsule 2.0."""
+    """PACER 2.0 Sec 29: Export layered Physical Failure Certificate 2.0 extending Research Capsule 2.0."""
     from actuglyph.evaluation.adapters import MockVisionAdapter
 
     eval_adapter = adapter or MockVisionAdapter(mode="always_A")
@@ -596,10 +731,11 @@ def export_pacer_failure_certificate(
 
     body = {
         "certificate_type": "PACER_PHYSICAL_FAILURE_CERTIFICATE",
-        "certificate_version": "1.0.0",
+        "certificate_version": "2.0.0",
         "actuglyph_version": __version__,
         "created_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "evidence_tier": "DETERMINISTIC_FIXTURE" if eval_adapter.is_mock else "LIVE_MODEL_EVALUATED",
+        "model_id": eval_adapter.model_id,
         "source_spec": {"template": template, "seed": seed, "base_margin_mm": base_margin_mm},
         "research_capsule_v2": capsule,
         "observation_validity_contract": double_b["observation_model_scope"],
@@ -610,15 +746,16 @@ def export_pacer_failure_certificate(
         "held_out_confirmation": search_summary["held_out_confirmation"],
         "provenance_links": {
             "task_record": {"task_id": family["members"][0]["public_task_id"], "geometry_hash": ver_base["geometry_hash"]},
-            "response_record": {"task_id": family["members"][0]["public_task_id"]},
+            "response_record": {"task_id": family["members"][0]["public_task_id"], "model_id": eval_adapter.model_id},
             "certificate_record": {"geometry_hash": ver_base["geometry_hash"], "independent_verified": ver_base["agreed"]},
         },
+        "authenticity_note": "Local SHA-256 verifies artifact integrity only; external provider cryptographic origin is not claimed.",
     }
     return {**body, "certificate_sha256": _canonical_sha256(body)}
 
 
 def verify_pacer_failure_certificate(cert: Dict[str, Any]) -> Dict[str, Any]:
-    """Standalone PACER Failure Certificate verifier rejecting tampered physical labels & swapped evidence EVEN IF hashes are recomputed."""
+    """Standalone PACER 2.0 Layered Verifier returning 11 distinct evidence layers & rejecting forged labels/swapped models/swapped tasks."""
     errors: List[str] = []
     stored_sha = str(cert.get("certificate_sha256", ""))
     body = {k: v for k, v in cert.items() if k != "certificate_sha256"}
@@ -626,12 +763,11 @@ def verify_pacer_failure_certificate(cert: Dict[str, Any]) -> Dict[str, Any]:
     if not hash_match:
         errors.append("certificate_sha256 mismatch")
 
-    # 1. Independently verify embedded Research Capsule 2.0 (catches forged physical labels even with recomputed hash)
     cap_ver = verify_research_capsule(cert.get("research_capsule_v2") or {})
-    if not cap_ver.get("verified"):
+    phys_world_ok = bool(cap_ver.get("verified"))
+    if not phys_world_ok:
         errors.append(f"Embedded Research Capsule 2.0 failed independent proof verification: {cap_ver.get('errors')}")
 
-    # 2. Independently verify cross-artifact provenance (catches swapped task-response or stale geometry hash)
     links = cert.get("provenance_links") or {}
     prov = verify_provenance_integrity(
         task_record=links.get("task_record") or {},
@@ -641,7 +777,13 @@ def verify_pacer_failure_certificate(cert: Dict[str, Any]) -> Dict[str, Any]:
     if not prov["provenance_valid"]:
         errors.append(f"Cross-artifact provenance invalid: {prov['errors']}")
 
-    # 3. Independently re-verify physical outcome of source_spec
+    top_model = str(cert.get("model_id", ""))
+    resp_model = str((links.get("response_record") or {}).get("model_id", ""))
+    model_id_ok = (not top_model) or (not resp_model) or (top_model == resp_model)
+    if not model_id_ok:
+        errors.append(f"Swapped model identifier: certificate='{top_model}' vs response='{resp_model}'")
+
+    phys_ref_ok = True
     spec = cert.get("source_spec") or {}
     tpl = spec.get("template")
     if tpl in TEMPLATE_REGISTRY and tpl != "service_assembly":
@@ -649,12 +791,36 @@ def verify_pacer_failure_certificate(cert: Dict[str, Any]) -> Dict[str, Any]:
         ver = _dual_verify_world(w)
         claimed_base_dec = ((cert.get("intervention_family") or {}).get("members") or [{}])[0].get("decision")
         if claimed_base_dec and claimed_base_dec != ver["decision"]:
+            phys_ref_ok = False
             errors.append(f"Forged intervention_family base decision: claimed={claimed_base_dec}, independently_verified={ver['decision']}")
+
+    obs_ok = bool(cert.get("observation_validity_contract"))
+    fam = cert.get("intervention_family") or {}
+    int_ok = bool(fam.get("physical_flips_reference") and fam.get("cosmetic_preserves_reference_and_geometry"))
+    red = cert.get("proof_constrained_reduction") or {}
+    rep_ok = isinstance(red.get("repeatability_outcomes"), list)
+    red_ok = red.get("minimality_scope") == "LOCAL_MINIMALITY_RELATIVE_TO_EXPLORED_OPERATORS"
+    conf_ok = isinstance(cert.get("held_out_confirmation"), dict) and int((cert.get("held_out_confirmation") or {}).get("attempted_requests", 0)) > 0
+
+    layers = {
+        "A_physical_world_valid": phys_world_ok,
+        "B_physical_reference_correct": phys_ref_ok,
+        "C_observation_contract_valid": obs_ok,
+        "D_intervention_family_valid": int_ok,
+        "E_model_response_integrity": model_id_ok and bool(prov["provenance_valid"]),
+        "F_model_response_provenance_tier": str(cert.get("evidence_tier", "UNKNOWN")),
+        "G_repeatability_recorded": rep_ok,
+        "H_reduction_invariants_scoped": red_ok,
+        "I_confirmation_evidence_present": conf_ok,
+        "J_artifact_hash_integrity": hash_match,
+        "K_external_origin_authenticated": False,
+    }
 
     return {
         "verified": len(errors) == 0,
         "hash_integrity_ok": hash_match,
-        "independent_physical_proof_ok": bool(cap_ver.get("verified")),
-        "provenance_integrity_ok": bool(prov["provenance_valid"]),
+        "independent_physical_proof_ok": phys_world_ok and phys_ref_ok,
+        "provenance_integrity_ok": bool(prov["provenance_valid"]) and model_id_ok,
+        "layers": layers,
         "errors": errors,
     }

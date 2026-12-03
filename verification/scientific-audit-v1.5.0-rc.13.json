@@ -1,0 +1,232 @@
+{
+  "compositional_v2_canonical_diversity": {
+    "audit_note": "Raw action/dependency signatures previously included family-name and variant prefixes; canonical counts strip all generated identifiers.",
+    "available": true,
+    "canonical_core_topologies": 60,
+    "canonical_label_invariant_action_structures": 6,
+    "canonical_label_invariant_dependency_graphs": 6,
+    "cohort_dir": "runs/compositional-physics-v2",
+    "inflation_detected_in_raw_labels": true,
+    "raw_action_space_signatures": 80,
+    "raw_dependency_graph_signatures": 80,
+    "total_tasks": 96,
+    "unique_scene_dna_2": 96
+  },
+  "global_contamination": {
+    "audited_cohorts": {
+      "compositional-physics-v1": 49,
+      "compositional-physics-v2": 96,
+      "fixed-320": 320,
+      "smoke": 48,
+      "structural-generalization": 92
+    },
+    "honesty_note": "Exact overlaps between compositional-v1 and compositional-v2 are reported transparently without altering frozen cohorts; use disjoint EVAL_LOCKED/CONFIRMATION splits or novel seeds for uncontaminated evaluation.",
+    "overlapping_pairs": [
+      {
+        "cohort_a": "compositional-physics-v1",
+        "cohort_b": "compositional-physics-v2",
+        "overlap_count": 48,
+        "sample_overlapping_keys": [
+          "dna:dna-07963a5df137ab2726c6",
+          "dna:dna-0bee96fd90afaa44119e",
+          "dna:dna-128c6dde28ee45f901c3",
+          "dna:dna-1734713d07be79fb51af",
+          "dna:dna-20cf17d77f66f7bf1cb8"
+        ]
+      },
+      {
+        "cohort_a": "fixed-320",
+        "cohort_b": "smoke",
+        "overlap_count": 2,
+        "sample_overlapping_keys": [
+          "sig:3a119d913a93de2c",
+          "sig:44db6552d9ee846a"
+        ]
+      }
+    ],
+    "v1_vs_v2_scene_dna_overlap": 48
+  },
+  "lineage": {
+    "cohorts": [
+      {
+        "accepted_tasks": 320,
+        "benchmark_id": "fixed-320",
+        "manifest_sha256": "3971f1cce1ac0cccbcb25436f1cc255b26624dc82f550a415268d874fa939693",
+        "revision_id": "fixed-320-v1.0.0-frozen",
+        "status": "FROZEN_UNTOUCHED"
+      },
+      {
+        "accepted_tasks": 19,
+        "benchmark_id": "actuglyph-compositional-physics-v1",
+        "historical_public_tasks_sha256": "2ef3b81287e1f61b8eda01797c64781f399cfa5ddc655201192b25bf9727c380",
+        "note": "Original RC.9 cohort had 19 tasks (237 duplicates); regenerated in RC.10 under same directory before freeze-revision discipline was added.",
+        "revision_id": "comp-v1-rc9-historical-superseded",
+        "source_revision": "6497c59",
+        "status": "SUPERSEDED_BY_RC10_REGENERATION"
+      },
+      {
+        "accepted_tasks": 49,
+        "benchmark_id": "actuglyph-compositional-physics-v1",
+        "parent_revision_id": "comp-v1-rc9-historical-superseded",
+        "private_records_sha256": "1c4fd44911e962c00d1b6874cce58c9f5e87809340306b55cc43eff83f463f25",
+        "public_tasks_sha256": "7253d2b723cd802a0e602685e220272ccf5f1aad46e1865ba4abe37befa5a97f",
+        "revision_id": "comp-v1-rc10-frozen",
+        "source_revision": "c00773e",
+        "status": "FROZEN_ON_DISK"
+      },
+      {
+        "accepted_tasks": 96,
+        "benchmark_id": "actuglyph-compositional-physics-v2",
+        "parent_revision_id": "comp-v1-rc10-frozen",
+        "private_records_sha256": "5ec86837e9c64c70517b306d126be1d9ab8883a621ee59b12f703fd83679f541",
+        "public_tasks_sha256": "ae08aa8254de71b4f2f271dd5f8a321faa02d44efc242606e64c61b3ddd2fd40",
+        "revision_id": "comp-v2-rc11-frozen",
+        "source_revision": "d8f99e3",
+        "status": "FROZEN_SEPARATE_EXTENSION"
+      }
+    ],
+    "governance_rule": "New dataset generations must target a distinct revision directory and never overwrite frozen evaluation cohorts.",
+    "lineage_audit_version": "1.0.0"
+  },
+  "worldforge_same_space_replication": {
+    "ablation_type": "SAME_MECHANISM_SPACE_MULTI_SEED_REPLICATION",
+    "budgets": [
+      32,
+      64
+    ],
+    "interpretation": "When budget=32 matches the 32-state space, structure-first achieves 100% coverage with 0 duplicates vs random sampling's birthday-paradox duplicates; when budget=64 exceeds the 32-state space, both hit the 32-state ceiling honestly.",
+    "runs": [
+      {
+        "budget": 32,
+        "random_same_space": {
+          "accepted": 21,
+          "accepted_per_sec": 211.51,
+          "duplicate_rate": 0.3438,
+          "duplicates": 11,
+          "latency_ms": 99.28,
+          "unique_canonical_cores": 12
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 101,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 415.83,
+          "duplicate_rate": 0.0,
+          "duplicates": 0,
+          "latency_ms": 76.95,
+          "unique_canonical_cores": 16
+        }
+      },
+      {
+        "budget": 32,
+        "random_same_space": {
+          "accepted": 18,
+          "accepted_per_sec": 215.72,
+          "duplicate_rate": 0.4375,
+          "duplicates": 14,
+          "latency_ms": 83.44,
+          "unique_canonical_cores": 11
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 202,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 363.32,
+          "duplicate_rate": 0.0,
+          "duplicates": 0,
+          "latency_ms": 88.08,
+          "unique_canonical_cores": 16
+        }
+      },
+      {
+        "budget": 32,
+        "random_same_space": {
+          "accepted": 20,
+          "accepted_per_sec": 147.27,
+          "duplicate_rate": 0.375,
+          "duplicates": 12,
+          "latency_ms": 135.8,
+          "unique_canonical_cores": 14
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 303,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 330.98,
+          "duplicate_rate": 0.0,
+          "duplicates": 0,
+          "latency_ms": 96.68,
+          "unique_canonical_cores": 16
+        }
+      },
+      {
+        "budget": 64,
+        "random_same_space": {
+          "accepted": 26,
+          "accepted_per_sec": 103.6,
+          "duplicate_rate": 0.5938,
+          "duplicates": 38,
+          "latency_ms": 250.96,
+          "unique_canonical_cores": 14
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 101,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 99.55,
+          "duplicate_rate": 0.5,
+          "duplicates": 32,
+          "latency_ms": 321.45,
+          "unique_canonical_cores": 16
+        }
+      },
+      {
+        "budget": 64,
+        "random_same_space": {
+          "accepted": 28,
+          "accepted_per_sec": 89.8,
+          "duplicate_rate": 0.5625,
+          "duplicates": 36,
+          "latency_ms": 311.79,
+          "unique_canonical_cores": 16
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 202,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 242.07,
+          "duplicate_rate": 0.5,
+          "duplicates": 32,
+          "latency_ms": 132.19,
+          "unique_canonical_cores": 16
+        }
+      },
+      {
+        "budget": 64,
+        "random_same_space": {
+          "accepted": 28,
+          "accepted_per_sec": 215.15,
+          "duplicate_rate": 0.5625,
+          "duplicates": 36,
+          "latency_ms": 130.14,
+          "unique_canonical_cores": 16
+        },
+        "same_mechanism_space_size": 32,
+        "seed": 303,
+        "structure_first_same_space": {
+          "accepted": 32,
+          "accepted_per_sec": 229.24,
+          "duplicate_rate": 0.5,
+          "duplicates": 32,
+          "latency_ms": 139.59,
+          "unique_canonical_cores": 16
+        }
+      }
+    ],
+    "seeds": [
+      101,
+      202,
+      303
+    ]
+  }
+}
