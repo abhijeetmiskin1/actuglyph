@@ -69,6 +69,11 @@ from actuglyph.twin.motionspace_v2 import (
     plan_motionspace_pose_path,
     verify_motionspace_certificate,
 )
+from actuglyph.twin.pacer import (
+    export_pacer_failure_certificate,
+    run_pacer_adaptive_search,
+    verify_pacer_failure_certificate,
+)
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
     compute_constraint_intervention_graph,
@@ -1468,3 +1473,17 @@ def compositional_v2_route() -> Dict[str, Any]:
     if tracked.exists():
         return {"valid": True, "source": "tracked_manifest", "manifest": json.loads(tracked.read_text(encoding="utf-8"))}
     return {"valid": False, "errors": ["Compositional V2 benchmark not yet generated"]}
+
+
+@router.post("/pacer/demo")
+def pacer_guided_demo_route(template: str = Query(default="battery_bay"), seed: int = Query(default=42)) -> Dict[str, Any]:
+    """Guided PACER pipeline: Generate -> Verify -> Mutate -> Evaluate -> Discover -> Reduce -> Confirm -> Export."""
+    cert = export_pacer_failure_certificate(template=template, seed=seed, base_margin_mm=6.0)
+    ver = verify_pacer_failure_certificate(cert)
+    search = run_pacer_adaptive_search(budget=8)
+    return {"certificate": cert, "independent_verification": ver, "adaptive_search_comparison": search}
+
+
+@router.post("/pacer/certificate/verify")
+def pacer_verify_certificate_route(certificate: Dict[str, Any]) -> Dict[str, Any]:
+    return verify_pacer_failure_certificate(certificate)

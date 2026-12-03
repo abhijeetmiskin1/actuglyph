@@ -1,0 +1,34 @@
+{
+  "discovery_confirmation_isolated": true,
+  "evidence_tier": "DETERMINISTIC_FIXTURE_ALGORITHM_VALIDATION",
+  "held_out_confirmation": {
+    "attempted_requests": 6,
+    "total_failures": 4,
+    "unique_failure_signatures": 4,
+    "unique_scene_dnas": 6
+  },
+  "matched_request_budget": 12,
+  "method": "PACER_ADAPTIVE_DIAGNOSTIC_SEARCH",
+  "model_id": "mock:always_A",
+  "scientific_caveat": "Deterministic fixture validation verifies algorithmic selection & deduplication only; does NOT establish live VLM superiority.",
+  "strategies": {
+    "pacer_adaptive": {
+      "attempted_requests": 12,
+      "total_failures": 6,
+      "unique_failure_signatures": 3,
+      "unique_scene_dnas": 12
+    },
+    "static_physical_boundary": {
+      "attempted_requests": 12,
+      "total_failures": 8,
+      "unique_failure_signatures": 5,
+      "unique_scene_dnas": 12
+    },
+    "uniform_random": {
+      "attempted_requests": 12,
+      "total_failures": 6,
+      "unique_failure_signatures": 6,
+      "unique_scene_dnas": 12
+    }
+  }
+}

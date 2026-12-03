@@ -1,0 +1,434 @@
+{
+  "actuglyph_version": "1.5.0-rc.12",
+  "certificate_sha256": "cc2b509bb401af8c5f17121051b21a5dc54a425b9c0b3d00011b33f1c3ef5f07",
+  "certificate_type": "PACER_PHYSICAL_FAILURE_CERTIFICATE",
+  "certificate_version": "1.0.0",
+  "created_at_utc": "2026-12-03T12:22:52Z",
+  "double_boundary": {
+    "excluded_visually_ambiguous_count": 0,
+    "method": "PACER_PHYSICAL_VISUAL_DOUBLE_BOUNDARY",
+    "observation_model_scope": "Evaluates rendered 2D canonical PNG pixel delta + VisionGuard geometry visibility on finite sampled pairs; does NOT claim universal human visual answerability.",
+    "pairs": [
+      {
+        "classification": "PHYSICALLY_AND_VISUALLY_VERIFIED",
+        "eligible_for_deterministic_evaluation": true,
+        "margins_mm": [
+          -2.5,
+          2.5
+        ],
+        "model_evaluation": {
+          "blocked_correct": false,
+          "clear_correct": true,
+          "model_id": "mock:always_A",
+          "pair_decision_failure": true,
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "pair_label": "tight_physical_bracket",
+        "physical_decisions": [
+          "BLOCKED",
+          "FEASIBLE"
+        ],
+        "physical_outcome_flipped": true,
+        "pixel_delta": {
+          "changed_pixel_fraction": 0.017095,
+          "mean_abs_diff": 2.8759,
+          "same_shape": true
+        },
+        "visual_evidence_passed": [
+          true,
+          true
+        ]
+      },
+      {
+        "classification": "PHYSICALLY_AND_VISUALLY_VERIFIED",
+        "eligible_for_deterministic_evaluation": true,
+        "margins_mm": [
+          -5.5,
+          5.5
+        ],
+        "model_evaluation": {
+          "blocked_correct": false,
+          "clear_correct": true,
+          "model_id": "mock:always_A",
+          "pair_decision_failure": true,
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "pair_label": "visual_separated_pair",
+        "physical_decisions": [
+          "BLOCKED",
+          "FEASIBLE"
+        ],
+        "physical_outcome_flipped": true,
+        "pixel_delta": {
+          "changed_pixel_fraction": 0.034343,
+          "mean_abs_diff": 6.0217,
+          "same_shape": true
+        },
+        "visual_evidence_passed": [
+          true,
+          true
+        ]
+      }
+    ],
+    "physical_boundary": {
+      "boundary_found": true,
+      "bracket_hi_mm": 2.5,
+      "bracket_lo_mm": -2.5
+    },
+    "seed": 42,
+    "template": "battery_bay"
+  },
+  "evidence_tier": "DETERMINISTIC_FIXTURE",
+  "failure_signature": "PHYSICAL_FLIP_MISSED_COSMETIC_INVARIANT",
+  "held_out_confirmation": {
+    "attempted_requests": 6,
+    "total_failures": 4,
+    "unique_failure_signatures": 4,
+    "unique_scene_dnas": 6
+  },
+  "intervention_family": {
+    "all_visually_answerable": true,
+    "behavioral_failure_signature": "PHYSICAL_FLIP_MISSED_COSMETIC_INVARIANT",
+    "cognition_disclaimer": "Behavioral signature reflects observed input-output responses only; does not infer internal model cognition.",
+    "composed_matches_physical_outcome": true,
+    "cosmetic_preserves_reference_and_geometry": true,
+    "members": [
+      {
+        "decision": "FEASIBLE",
+        "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+        "image_sha256": "07159b08a7a9750f",
+        "member_kind": "base",
+        "model_response": {
+          "is_correct": true,
+          "model_id": "mock:always_A",
+          "parsed_answer": "A",
+          "reference_answer": "A",
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "public_task_id": "pub-b53ab4a70533",
+        "reference_answer": "A",
+        "scene_dna": "dna-0f3d7298339c8bf7ef94",
+        "visual_answerable": true
+      },
+      {
+        "decision": "BLOCKED",
+        "geometry_hash": "775d695edd9f6321831f4420da8a2d59ce0fe352e3670357fdea119b423228ae",
+        "image_sha256": "57dbe53de6e3019c",
+        "member_kind": "physical_intervention",
+        "model_response": {
+          "is_correct": false,
+          "model_id": "mock:always_A",
+          "parsed_answer": "A",
+          "reference_answer": "B",
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "public_task_id": "pub-3aec510dd62b",
+        "reference_answer": "B",
+        "scene_dna": "dna-65596cdd2539cb221e33",
+        "visual_answerable": true
+      },
+      {
+        "decision": "FEASIBLE",
+        "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+        "image_sha256": "6bd5caba7d0d474a",
+        "member_kind": "cosmetic_intervention",
+        "model_response": {
+          "is_correct": true,
+          "model_id": "mock:always_A",
+          "parsed_answer": "A",
+          "reference_answer": "A",
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "public_task_id": "pub-7e005b69bb14",
+        "reference_answer": "A",
+        "scene_dna": "dna-0f3d7298339c8bf7ef94",
+        "visual_answerable": true
+      },
+      {
+        "decision": "BLOCKED",
+        "geometry_hash": "775d695edd9f6321831f4420da8a2d59ce0fe352e3670357fdea119b423228ae",
+        "image_sha256": "cee4a6b839e53944",
+        "member_kind": "composed_physical_plus_cosmetic",
+        "model_response": {
+          "is_correct": false,
+          "model_id": "mock:always_A",
+          "parsed_answer": "A",
+          "reference_answer": "B",
+          "status": "DETERMINISTIC_FIXTURE"
+        },
+        "public_task_id": "pub-936d7dd8a64d",
+        "reference_answer": "B",
+        "scene_dna": "dna-65596cdd2539cb221e33",
+        "visual_answerable": true
+      }
+    ],
+    "method": "PACER_CERTIFIED_INTERVENTION_FAMILY",
+    "physical_flips_reference": true,
+    "seed": 42,
+    "template": "battery_bay"
+  },
+  "observation_validity_contract": "Evaluates rendered 2D canonical PNG pixel delta + VisionGuard geometry visibility on finite sampled pairs; does NOT claim universal human visual answerability.",
+  "proof_constrained_reduction": {
+    "accepted_steps": [],
+    "minimality_scope": "LOCAL_MINIMALITY_RELATIVE_TO_EXPLORED_OPERATORS",
+    "original_complexity": [
+      5,
+      0,
+      20,
+      7
+    ],
+    "reason": "initial_failure_not_repeatable",
+    "reduced": false,
+    "reduced_complexity": [
+      5,
+      0,
+      20,
+      7
+    ],
+    "rejected_steps": [],
+    "repeatability_outcomes": [
+      true,
+      true
+    ]
+  },
+  "provenance_links": {
+    "certificate_record": {
+      "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+      "independent_verified": true
+    },
+    "response_record": {
+      "task_id": "pub-b53ab4a70533"
+    },
+    "task_record": {
+      "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+      "task_id": "pub-b53ab4a70533"
+    }
+  },
+  "research_capsule_v2": {
+    "actuglyph_version": "1.5.0-rc.12",
+    "capsule_version": "2.0.0",
+    "checksums": {
+      "private_sha256": "6edfb90f38df0db4c85cb94130cad5a3ed59616f37570f1f40c502edffc6837c",
+      "public_sha256": "71e4dea81d6c9df627ffcafc546d1a63bfa996afe41ee85bf10bc68c6ff2d89d"
+    },
+    "created_at_utc": "2026-12-03T12:22:51Z",
+    "private_proof": {
+      "action_id": "extract_up",
+      "agreed": true,
+      "agreement_note": "Agreed: FEASIBLE",
+      "canonical_world": {
+        "allowed_actions": [
+          {
+            "component_id": "target",
+            "cost": 1.0,
+            "dx_mm": 0.0,
+            "dy_mm": 140.0,
+            "fastener_id": null,
+            "id": "extract_up",
+            "label": "Extract Up",
+            "pivot_x_mm": null,
+            "pivot_y_mm": null,
+            "precondition": {
+              "required_released_fasteners": [],
+              "required_removed_components": []
+            },
+            "start_angle_deg": 0.0,
+            "sweep_angle_deg": 0.0,
+            "type": "translate"
+          }
+        ],
+        "attachments": [],
+        "camera": {
+          "background_hex": "#F0F9FF",
+          "grid_visible": true,
+          "height_px": 720,
+          "origin_x_mm": 0.0,
+          "origin_y_mm": 0.0,
+          "pixels_per_mm": 3.0,
+          "projection": "orthographic",
+          "scale_bar_mm": 50.0,
+          "width_px": 960
+        },
+        "components": [
+          {
+            "id": "target",
+            "is_distractor": false,
+            "label": "Battery",
+            "layer_z_max_mm": 10.0,
+            "layer_z_min_mm": 0.0,
+            "movable": true,
+            "pose": {
+              "angle_deg": 0.0,
+              "x": 160.0,
+              "y": 62.0
+            },
+            "removable": true,
+            "role": "target",
+            "shape": {
+              "height_mm": 58.0,
+              "kind": "rect",
+              "width_mm": 84.0
+            },
+            "style": {
+              "fill_hex": "#4F46E5",
+              "opacity": 1.0,
+              "pattern": "solid",
+              "stroke_hex": "#0F172A"
+            }
+          },
+          {
+            "id": "left_wall",
+            "is_distractor": false,
+            "label": "Wall L",
+            "layer_z_max_mm": 10.0,
+            "layer_z_min_mm": 0.0,
+            "movable": false,
+            "pose": {
+              "angle_deg": 0.0,
+              "x": 88.0,
+              "y": 148.0
+            },
+            "removable": false,
+            "role": "housing",
+            "shape": {
+              "height_mm": 26.0,
+              "kind": "rect",
+              "width_mm": 44.0
+            },
+            "style": {
+              "fill_hex": "#1E293B",
+              "opacity": 1.0,
+              "pattern": "solid",
+              "stroke_hex": "#0F172A"
+            }
+          },
+          {
+            "id": "right_wall",
+            "is_distractor": false,
+            "label": "Wall R",
+            "layer_z_max_mm": 10.0,
+            "layer_z_min_mm": 0.0,
+            "movable": false,
+            "pose": {
+              "angle_deg": 0.0,
+              "x": 232.0,
+              "y": 148.0
+            },
+            "removable": false,
+            "role": "housing",
+            "shape": {
+              "height_mm": 26.0,
+              "kind": "rect",
+              "width_mm": 44.0
+            },
+            "style": {
+              "fill_hex": "#1E293B",
+              "opacity": 1.0,
+              "pattern": "solid",
+              "stroke_hex": "#0F172A"
+            }
+          },
+          {
+            "id": "bay_floor",
+            "is_distractor": false,
+            "label": "Floor",
+            "layer_z_max_mm": 10.0,
+            "layer_z_min_mm": 0.0,
+            "movable": false,
+            "pose": {
+              "angle_deg": 0.0,
+              "x": 160.0,
+              "y": 22.0
+            },
+            "removable": false,
+            "role": "housing",
+            "shape": {
+              "height_mm": 14.0,
+              "kind": "rect",
+              "width_mm": 210.0
+            },
+            "style": {
+              "fill_hex": "#4B5563",
+              "opacity": 1.0,
+              "pattern": "solid",
+              "stroke_hex": "#0F172A"
+            }
+          },
+          {
+            "id": "side_baffle",
+            "is_distractor": false,
+            "label": "Baffle",
+            "layer_z_max_mm": 10.0,
+            "layer_z_min_mm": 0.0,
+            "movable": false,
+            "pose": {
+              "angle_deg": 0.0,
+              "x": 84.0,
+              "y": 88.0
+            },
+            "removable": false,
+            "role": "rail",
+            "shape": {
+              "height_mm": 56.0,
+              "kind": "rect",
+              "width_mm": 14.0
+            },
+            "style": {
+              "fill_hex": "#4B5563",
+              "opacity": 1.0,
+              "pattern": "solid",
+              "stroke_hex": "#0F172A"
+            }
+          }
+        ],
+        "constraints": {
+          "allowed_contacts": [],
+          "clearance_mm": 2.0,
+          "contact_policy": "strict_except_declared",
+          "rotation_allowed": false,
+          "tolerance_mm": 0.05
+        },
+        "fasteners": [],
+        "goal_action_id": "extract_up",
+        "goal_component_id": "target",
+        "mechanism": "translational_feasibility",
+        "metadata": {
+          "opening_w_mm": 100.0,
+          "structural_variant": 1,
+          "target_margin_mm": 6.0
+        },
+        "schema_version": "1.1.0",
+        "seed": 42,
+        "template": "battery_bay",
+        "units": "mm",
+        "world_id": "ag-world-bb-42"
+      },
+      "independent_decision": "FEASIBLE",
+      "primary_decision": "FEASIBLE",
+      "scene_dna": "dna-0f3d7298339c8bf7ef94"
+    },
+    "public_evidence": {
+      "options": [
+        {
+          "id": "A",
+          "text": "Yes"
+        },
+        {
+          "id": "B",
+          "text": "No"
+        }
+      ],
+      "question_id": "ag-q-bb-42",
+      "seed": 42,
+      "target_margin_mm": 6.0,
+      "template": "battery_bay"
+    },
+    "source_revision": "unknown",
+    "trust_model_note": "Checksums verify accidental corruption only; physical validity is independently re-proved by dual exact solvers during verify_research_capsule()."
+  },
+  "source_spec": {
+    "base_margin_mm": 6.0,
+    "seed": 42,
+    "template": "battery_bay"
+  }
+}

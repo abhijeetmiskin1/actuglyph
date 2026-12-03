@@ -128,6 +128,14 @@ from actuglyph.twin.motionspace_v2 import (
     plan_motionspace_pose_path,
     verify_motionspace_certificate,
 )
+from actuglyph.twin.pacer import (
+    discover_physical_visual_double_boundary,
+    export_pacer_failure_certificate,
+    generate_certified_intervention_family,
+    run_pacer_adaptive_search,
+    run_proof_constrained_reduction,
+    verify_pacer_failure_certificate,
+)
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
     compute_constraint_intervention_graph,
@@ -262,8 +270,14 @@ __all__ = [
     "build_evidence_graph",
     "compute_frontend_asset_hashes",
     "compute_scope_aggregates",
+    "discover_physical_visual_double_boundary",
+    "export_pacer_failure_certificate",
+    "generate_certified_intervention_family",
     "plan_motionspace_pose_path",
     "project_public_blind_task",
+    "run_pacer_adaptive_search",
+    "run_proof_constrained_reduction",
+    "verify_pacer_failure_certificate",
     "prove_mechanism_interaction",
     "run_acceptance_evaluation",
     "verify_compositional_physics_benchmark",

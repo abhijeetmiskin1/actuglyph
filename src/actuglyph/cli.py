@@ -314,6 +314,24 @@ def cmd_accept(args: argparse.Namespace) -> int:
     return code
 
 
+def cmd_pacer_demo(args: argparse.Namespace) -> int:
+    from actuglyph.twin import (
+        export_pacer_failure_certificate,
+        run_pacer_adaptive_search,
+        verify_pacer_failure_certificate,
+    )
+
+    cert = export_pacer_failure_certificate(template=args.template, seed=args.seed, base_margin_mm=args.margin)
+    ver = verify_pacer_failure_certificate(cert)
+    search = run_pacer_adaptive_search(budget=args.budget)
+    if args.out_cert:
+        Path(args.out_cert).write_text(json.dumps(cert, indent=2, sort_keys=True), encoding="utf-8")
+    if args.out_bench:
+        Path(args.out_bench).write_text(json.dumps(search, indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps({"certificate_verified": ver, "adaptive_search": search}, indent=2, sort_keys=True))
+    return 0 if ver.get("verified") else 1
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -387,6 +405,15 @@ def build_parser() -> argparse.ArgumentParser:
     pac.add_argument("--dry-run", action="store_true")
     pac.add_argument("--no-write", action="store_true")
     pac.set_defaults(func=cmd_accept)
+
+    ppd = sub.add_parser("pacer-demo", help="Run guided PACER diagnostic search, proof-constrained reduction, and failure certificate verification")
+    ppd.add_argument("--template", type=str, default="battery_bay")
+    ppd.add_argument("--seed", type=int, default=42)
+    ppd.add_argument("--margin", type=float, default=6.0)
+    ppd.add_argument("--budget", type=int, default=12)
+    ppd.add_argument("--out-cert", type=str, default="")
+    ppd.add_argument("--out-bench", type=str, default="")
+    ppd.set_defaults(func=cmd_pacer_demo)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

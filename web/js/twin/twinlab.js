@@ -446,6 +446,7 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" id="evCompBtn">Compositional Bench</button>
             <button class="btn btn-outline btn-sm" id="evBlindBtn">BlindShield Audit</button>
             <button class="btn btn-outline btn-sm" id="evForensicsBtn">Human Forensics</button>
+            <button class="btn btn-primary btn-sm" id="evPacerDemoBtn">PACER Guided Demo</button>
             <button class="btn btn-outline btn-sm" id="evExportBundle">Bundle</button>
           </div>
           <pre class="code-box" id="evOut" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
@@ -493,6 +494,17 @@ window.AGTwinLabUI = (() => {
           const hf = await api("/v1/twin/forensics/human-audit");
           document.getElementById("evOut").textContent = JSON.stringify(hf, null, 2);
           toast(`Human Forensics: ${hf.primary_root_cause_classification}`);
+        };
+        document.getElementById("evPacerDemoBtn").onclick = async () => {
+          const pd = await api(`/v1/twin/pacer/demo?template=${encodeURIComponent(twin.template === "service_assembly" ? "battery_bay" : twin.template)}&seed=42`, { method: "POST" });
+          document.getElementById("evOut").textContent = JSON.stringify({
+            evidence_tier: pd.certificate.evidence_tier,
+            certificate_verified: pd.independent_verification.verified,
+            failure_signature: pd.certificate.failure_signature,
+            reduction: pd.certificate.proof_constrained_reduction,
+            strategies: pd.adaptive_search_comparison.strategies,
+          }, null, 2);
+          toast(`PACER Demo verified=${pd.independent_verification.verified} (${pd.certificate.evidence_tier})`);
         };
         document.getElementById("evExportBundle").onclick = async () => {
           const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);

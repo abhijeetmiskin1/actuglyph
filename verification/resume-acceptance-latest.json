@@ -24,12 +24,12 @@
     ],
     "skipped_requirements": []
   },
-  "actuglyph_version": "1.5.0-rc.11",
-  "checked_at_utc": "2026-12-03T11:59:16Z",
+  "actuglyph_version": "1.5.0-rc.12",
+  "checked_at_utc": "2026-12-03T12:23:12Z",
   "frontend_asset_hashes": {
     "web/index.html": "a1363e9c8cbc3629",
     "web/js/app.js": "de0f2235124394bd",
-    "web/js/twin/twinlab.js": "e83e78d9f0bebc61",
+    "web/js/twin/twinlab.js": "c10807e247910acd",
     "web/js/twin/viewer3d.js": "4c424a0b5ec4094c"
   },
   "gates": {
@@ -48,10 +48,21 @@
         "11-human-review.png",
         "12-settings.png",
         "13-jury-mode.png",
-        "14-mobile.png"
+        "14-mobile.png",
+        "15-twinlab-interactive-3d.png"
       ],
-      "captured_count": 14,
+      "captured_count": 15,
       "console_errors": [],
+      "interactive_3d_checks": {
+        "errors": [],
+        "evidence_graph_2_ok": true,
+        "p09_orbit_drag_ok": true,
+        "p10_camera_and_pick_ok": true,
+        "p12_motion_playback_ok": true,
+        "svg_adaptive_2d_ok": true,
+        "svg_intervention_graph_ok": true,
+        "twinlab_loaded": true
+      },
       "status": "PASS"
     },
     "compositional_physics_v1": {
