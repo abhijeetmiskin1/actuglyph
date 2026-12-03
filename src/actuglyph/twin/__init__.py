@@ -76,6 +76,12 @@ from actuglyph.twin.robust_twin import (
     plan_robust_3d_path,
     verify_robust_path_certificate,
 )
+from actuglyph.twin.autonomous_research import (
+    AdaptiveFrontierBandit,
+    compute_structural_difficulty,
+    run_adaptive_vs_random_fixture_comparison,
+    run_discovery_autopilot,
+)
 from actuglyph.twin.boundary_and_capsule import (
     build_intelligence_atlas,
     discover_decision_boundary,
@@ -205,7 +211,11 @@ __all__ = [
     "verify_path_certificate",
     "verify_path_optimality_independent",
     "verify_robust_path_certificate",
+    "AdaptiveFrontierBandit",
     "build_intelligence_atlas",
+    "compute_structural_difficulty",
+    "run_adaptive_vs_random_fixture_comparison",
+    "run_discovery_autopilot",
     "check_cross_partition_contamination",
     "compile_experiment_spec",
     "compute_3d_scene_dna",

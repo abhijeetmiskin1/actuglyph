@@ -1,11 +1,27 @@
 {
-  "actuglyph_version": "1.5.0-rc.5",
-  "checked_at_utc": "2026-12-03T03:47:47Z",
+  "actuglyph_version": "1.5.0-rc.6",
+  "checked_at_utc": "2026-12-03T05:38:24Z",
   "gates": {
     "browser_acceptance": {
-      "next_step": "Install playwright on host and run `.venv/bin/python scripts/verify_browser_ui.py` against a running `.venv/bin/python -m actuglyph serve` instance.",
-      "playwright_installed": true,
-      "status": "BLOCKED"
+      "captured": [
+        "01-overview-white.png",
+        "02-world-lab-gold.png",
+        "03-proof-lab-silver.png",
+        "04-model-arena-classic.png",
+        "05-failure-microscope-rgb.png",
+        "06-causal-matrix.png",
+        "07-boundary-atlas.png",
+        "08-intervention-iq.png",
+        "09-advanced-intelligence.png",
+        "10-dataset-hub.png",
+        "11-human-review.png",
+        "12-settings.png",
+        "13-jury-mode.png",
+        "14-mobile.png"
+      ],
+      "captured_count": 14,
+      "console_errors": [],
+      "status": "PASS"
     },
     "datasets_verified": {
       "fixed_320_checked": 320,

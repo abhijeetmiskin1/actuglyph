@@ -28,6 +28,11 @@ from actuglyph.domain import MutationOperator, SolverDecision, to_jsonable
 from actuglyph.geometry import solve_action
 from actuglyph.mutations import apply_mutation
 from actuglyph.render import render_public_png
+from actuglyph.twin.autonomous_research import (
+    compute_structural_difficulty,
+    run_adaptive_vs_random_fixture_comparison,
+    run_discovery_autopilot,
+)
 from actuglyph.twin.boundary_and_capsule import (
     build_intelligence_atlas,
     discover_decision_boundary,
@@ -1138,3 +1143,49 @@ def export_capsule_route(req: CapsuleExportRequest) -> Dict[str, Any]:
 @router.post("/capsules/verify")
 def verify_capsule_route(capsule: Dict[str, Any]) -> Dict[str, Any]:
     return verify_research_capsule(capsule)
+
+
+class DifficultyRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = 6.0
+
+
+class AutopilotRunRequest(BaseModel):
+    spec: Dict[str, Any]
+    hypothesis_pattern: str = "Tight clearance margins increase verified failure rate"
+    physical_variable: str = "target_margin_mm"
+    expected_relationship: str = "failure rate rises near 0 mm boundary"
+
+
+@router.post("/difficulty")
+def compute_difficulty_route(req: DifficultyRequest) -> Dict[str, Any]:
+    if req.template not in TEMPLATE_REGISTRY:
+        raise HTTPException(status_code=400, detail=f"Unknown template '{req.template}'")
+    gen = TEMPLATE_REGISTRY[req.template]
+    world, _ = gen(req.seed) if req.template == "service_assembly" else gen(req.seed, target_margin_mm=req.target_margin_mm)
+    return compute_structural_difficulty(world)
+
+
+@router.post("/autopilot/run")
+def run_autopilot_route(req: AutopilotRunRequest) -> Dict[str, Any]:
+    try:
+        return run_discovery_autopilot(
+            CAMPAIGN_DIR,
+            REPO_ROOT,
+            spec=req.spec,
+            hypothesis_pattern=req.hypothesis_pattern,
+            physical_variable=req.physical_variable,
+            expected_relationship=req.expected_relationship,
+            fixture_evaluator=None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/frontier/fixture-benchmark")
+def run_frontier_fixture_route(budget: int = Query(default=9, ge=3, le=18)) -> Dict[str, Any]:
+    try:
+        return run_adaptive_vs_random_fixture_comparison(CAMPAIGN_DIR, budget=budget)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

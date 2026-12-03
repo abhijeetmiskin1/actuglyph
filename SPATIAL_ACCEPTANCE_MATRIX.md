@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.5 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.6 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
-Consolidated authoritative index superseding standalone per-version tables (`TWINLAB_ACCEPTANCE_MATRIX.md`, `SP01–SP30`, `SI01–SI31`, `U01–U28`).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium browser acceptance `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47`; held at `v1.5.0-rc.5` pending external VLM credentials `S05`/`S06`/`D08`, real human review `S09`, and Docker host build).
+Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium browser acceptance `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47` with zero frontend changes in `rc.6`; held at `v1.5.0-rc.6` pending external VLM credentials `S05`/`S06`/`D08`, real human review `S09`, and host Docker build).
 
 ## Engineering Gates (`E01–E15`)
 
@@ -99,7 +99,7 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium brow
 | **N06** | Reproducible counterexample reduction | **PASS (Archived)** | Genuine CounterForge reduction (`verification/live-failure-investigation-v1.0.0.json`) + Failure Genome categories (`extract_failure_fingerprints`) |
 | **N07** | Controlled ambiguity & active perception | **PARTIAL** | ViewForge pixel-verified 24-task multiview cohort + blind Active Perception Arena verified (Level 1); live VLM evaluation blocked on fresh API credential |
 | **N08** | Robust uncertainty classification | **PASS** | Exact `Fraction` conservative enclosures (`ROBUST_PATH_VERIFIED`, `COUNTEREXAMPLE_REALIZATION_FOUND`, `ROBUST_CERTIFICATION_INCONCLUSIVE`) |
-| **N09** | Matched-budget adaptive discovery & Hypothesis Lab | **PARTIAL** | `compute_discovery_comparison_metrics`, targeted vs random synthesis, and frozen Hypothesis Lab (`create_hypothesis`/`evaluate_hypothesis`) verified offline; live VLM evaluation blocked on fresh credential |
+| **N09** | Matched-budget adaptive discovery, Autopilot & Hypothesis Lab | **PARTIAL** | `AdaptiveFrontierBandit` (UCB1 + SceneDNA novelty), `run_discovery_autopilot`, `compute_structural_difficulty`, and frozen Hypothesis Lab verified offline + deterministic fixture benchmark (`77/77` pytest); live VLM evaluation blocked on fresh credential |
 | **N10** | Declarative experiment compilation | **PASS** | Strict allowlist `compile_experiment_spec` & `POST /v1/twin/experiments/compile` rejecting unknown fields, nested containers, code/exec keys, NaN/Inf, path traversal, and oversized budgets |
 | **N11** | Resumable research campaign execution | **PASS** | `transition_campaign_status` (`pause`/`resume`/`cancel`), `POST /v1/twin/campaigns/{id}/lifecycle`, cancelled campaigns reject reservations |
 | **N12** | Evidence-backed Intelligence Atlas | **PASS** | `build_intelligence_atlas` & `GET /v1/twin/atlas` with asymptotic Wilson score 95% CIs (`wilson_score_asymptotic_95`) on archived pilot and explicit `NOT_EVALUATED` for unrun cohorts |
