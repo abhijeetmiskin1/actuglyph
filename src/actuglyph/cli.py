@@ -1,4 +1,4 @@
-"""ActuGlyph v0.3.0 command-line interface."""
+"""ActuGlyph command-line interface."""
 
 from __future__ import annotations
 
@@ -256,6 +256,36 @@ def cmd_diversity_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compositional_benchmark(args: argparse.Namespace) -> int:
+    from actuglyph.twin import build_compositional_physics_benchmark, verify_compositional_physics_benchmark
+
+    out_dir = Path(args.out)
+    if args.verify_only:
+        res = verify_compositional_physics_benchmark(out_dir)
+        print(json.dumps(res, indent=2, sort_keys=True))
+        return 0 if res.get("valid") else 1
+    manifest = build_compositional_physics_benchmark(out_dir)
+    ver = verify_compositional_physics_benchmark(out_dir)
+    print(json.dumps({"manifest": manifest, "verification": ver}, indent=2, sort_keys=True))
+    return 0 if ver.get("valid") else 1
+
+
+def cmd_human_forensics(args: argparse.Namespace) -> int:
+    from actuglyph.twin import audit_historical_human_disagreements
+
+    rep = audit_historical_human_disagreements(Path(args.repo_root))
+    print(json.dumps(rep, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_evidence_graph(args: argparse.Namespace) -> int:
+    from actuglyph.twin import build_evidence_graph
+
+    eg = build_evidence_graph(Path(args.repo_root))
+    print(json.dumps(eg, indent=2, sort_keys=True))
+    return 0 if (eg.get("all_links_resolved") and eg.get("all_semantically_valid")) else 1
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -299,6 +329,19 @@ def build_parser() -> argparse.ArgumentParser:
     pda = sub.add_parser("diversity-audit", help="Audit structural, dependency, action, parameter, and appearance diversity")
     pda.add_argument("--dataset", type=str, required=True)
     pda.set_defaults(func=cmd_diversity_audit)
+
+    pcb = sub.add_parser("compositional-benchmark", help="Build or verify the Compositional Physics Benchmark (BlindShield + SceneDNA 2.0)")
+    pcb.add_argument("--out", type=str, default="runs/compositional-physics-v1")
+    pcb.add_argument("--verify-only", action="store_true")
+    pcb.set_defaults(func=cmd_compositional_benchmark)
+
+    phf = sub.add_parser("human-forensics", help="Run non-destructive forensic audit on historical human review submissions")
+    phf.add_argument("--repo-root", type=str, default=".")
+    phf.set_defaults(func=cmd_human_forensics)
+
+    peg = sub.add_parser("evidence-graph", help="Verify Evidence Graph 2.0 (SHA-256 + semantic proof verification)")
+    peg.add_argument("--repo-root", type=str, default=".")
+    peg.set_defaults(func=cmd_evidence_graph)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

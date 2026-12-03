@@ -135,6 +135,12 @@ window.AGTwinLabUI = (() => {
     }
 
     async function renderRightTab() {
+      el.querySelectorAll("[data-tab]").forEach(b => {
+        const isActive = b.dataset.tab === activeTab;
+        b.classList.toggle("btn-primary", isActive);
+        b.classList.toggle("btn-outline", !isActive);
+        b.setAttribute("aria-pressed", isActive ? "true" : "false");
+      });
       const body = document.getElementById("tlTabBody");
       if (!sess) return;
       const twin = sess.twin_scene;
@@ -410,12 +416,15 @@ window.AGTwinLabUI = (() => {
       } else if (activeTab === "evidence") {
         const rec = await api("/v1/twin/evidence/recorded-failure");
         body.innerHTML = `
-          <div style="font-size:12px;margin-bottom:6px;"><span class="sci-badge sci-info">${esc(rec.evidence_type || "RECORDED_REAL_INFERENCE")}</span> Evidence · Regressions · Atlas · Research Capsule 2.0</div>
+          <div style="font-size:12px;margin-bottom:6px;"><span class="sci-badge sci-info">${esc(rec.evidence_type || "RECORDED_REAL_INFERENCE")}</span> Evidence Graph 2.0 · BlindShield · Compositional · Forensics</div>
           <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="evCapsuleBtn">Export &amp; Verify Capsule</button>
             <button class="btn btn-secondary btn-sm" id="evAtlasBtn">Intelligence Atlas</button>
             <button class="btn btn-outline btn-sm" id="evRegCreateBtn">+ Regression Case</button>
-            <button class="btn btn-outline btn-sm" id="evGraphBtn">Evidence Graph</button>
+            <button class="btn btn-outline btn-sm" id="evGraphBtn">Evidence Graph 2.0</button>
+            <button class="btn btn-outline btn-sm" id="evCompBtn">Compositional Bench</button>
+            <button class="btn btn-outline btn-sm" id="evBlindBtn">BlindShield Audit</button>
+            <button class="btn btn-outline btn-sm" id="evForensicsBtn">Human Forensics</button>
             <button class="btn btn-outline btn-sm" id="evExportBundle">Bundle</button>
           </div>
           <pre class="code-box" id="evOut" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
@@ -437,8 +446,32 @@ window.AGTwinLabUI = (() => {
         };
         document.getElementById("evGraphBtn").onclick = async () => {
           const eg = await api("/v1/twin/evidence/graph");
-          document.getElementById("evOut").textContent = JSON.stringify({ nodes: eg.node_count, edges: eg.edge_count, all_resolved: eg.all_links_resolved, artifacts: eg.nodes.map(n => n.relpath) }, null, 2);
-          toast(`Evidence Graph: ${eg.node_count} verified artifacts (all_resolved=${eg.all_links_resolved})`);
+          document.getElementById("evOut").textContent = JSON.stringify({
+            nodes: eg.node_count,
+            edges: eg.edge_count,
+            all_resolved: eg.all_links_resolved,
+            all_semantically_valid: eg.all_semantically_valid,
+            artifacts: eg.nodes.map(n => ({ id: n.id || n.node_id, relpath: n.relpath, semantic_valid: n.semantic_valid, sha256_prefix: (n.sha256 || "").slice(0, 12) })),
+          }, null, 2);
+          toast(`Evidence Graph 2.0: ${eg.node_count} verified (semantic=${eg.all_semantically_valid})`);
+        };
+        document.getElementById("evCompBtn").onclick = async () => {
+          const cb = await api("/v1/twin/compositional-benchmark");
+          document.getElementById("evOut").textContent = JSON.stringify(cb, null, 2);
+          toast(`Compositional Benchmark valid=${cb.valid} (${cb.manifest?.accepted_tasks ?? 0} tasks)`);
+        };
+        document.getElementById("evBlindBtn").onclick = async () => {
+          const bs = await api("/v1/twin/blindshield/audit", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task_id: "mv-clear-001", question: "Can the target move clear?", answer_options: [{ id: "A", text: "Yes" }, { id: "B", text: "No" }], reference_answer: "A", witness: "private" }),
+          });
+          document.getElementById("evOut").textContent = JSON.stringify(bs, null, 2);
+          toast(`BlindShield clean=${bs.audit?.clean} (${bs.projected_public_payload?.public_task_id})`);
+        };
+        document.getElementById("evForensicsBtn").onclick = async () => {
+          const hf = await api("/v1/twin/forensics/human-audit");
+          document.getElementById("evOut").textContent = JSON.stringify(hf, null, 2);
+          toast(`Human Forensics: ${hf.primary_root_cause_classification}`);
         };
         document.getElementById("evExportBundle").onclick = async () => {
           const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);

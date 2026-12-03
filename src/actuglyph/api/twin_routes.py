@@ -33,6 +33,12 @@ from actuglyph.twin.autonomous_research import (
     run_adaptive_vs_random_fixture_comparison,
     run_discovery_autopilot,
 )
+from actuglyph.twin.blindshield_and_compositional import (
+    audit_historical_human_disagreements,
+    audit_serialized_outbound_payload,
+    project_public_blind_task,
+    verify_compositional_physics_benchmark,
+)
 from actuglyph.twin.boundary_and_capsule import (
     build_intelligence_atlas,
     discover_decision_boundary,
@@ -1372,3 +1378,26 @@ def adaptive_2d_refine_route(req: Adaptive2DRefineRequest) -> Dict[str, Any]:
 @router.get("/evidence/graph")
 def evidence_graph_route() -> Dict[str, Any]:
     return build_evidence_graph(REPO_ROOT)
+
+
+@router.get("/compositional-benchmark")
+def compositional_benchmark_route() -> Dict[str, Any]:
+    comp_dir = REPO_ROOT / "runs" / "compositional-physics-v1"
+    tracked_manifest = REPO_ROOT / "verification" / "compositional-physics-v1-manifest.json"
+    if (comp_dir / "manifest.json").exists():
+        return verify_compositional_physics_benchmark(comp_dir)
+    if tracked_manifest.exists():
+        return {"valid": True, "source": "tracked_manifest", "manifest": json.loads(tracked_manifest.read_text(encoding="utf-8"))}
+    return {"valid": False, "errors": ["Compositional physics benchmark not yet generated"]}
+
+
+@router.post("/blindshield/audit")
+def blindshield_audit_route(raw_task: Dict[str, Any]) -> Dict[str, Any]:
+    projected = project_public_blind_task(raw_task)
+    audit = audit_serialized_outbound_payload(projected)
+    return {"projected_public_payload": projected, "audit": audit}
+
+
+@router.get("/forensics/human-audit")
+def human_audit_forensics_route() -> Dict[str, Any]:
+    return audit_historical_human_disagreements(REPO_ROOT)

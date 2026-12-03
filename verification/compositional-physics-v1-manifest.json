@@ -1,21 +1,21 @@
 {
-  "accepted_tasks": 19,
-  "actuglyph_version": "1.5.0-rc.9",
+  "accepted_tasks": 49,
+  "actuglyph_version": "1.5.0-rc.10",
   "all_outbound_payloads_blindshield_clean": true,
   "benchmark_id": "actuglyph-compositional-physics-v1",
-  "composed_multi_mechanism_tasks": 8,
-  "created_at_utc": "2026-12-03T08:00:15Z",
+  "composed_multi_mechanism_tasks": 38,
+  "created_at_utc": "2026-12-03T11:28:14Z",
   "cross_partition_contamination_clean": true,
   "partition_counts": {
-    "CONFIRMATION": 4,
-    "DEV": 6,
-    "DISCOVERY": 4,
-    "EVAL_LOCKED": 5
+    "CONFIRMATION": 12,
+    "DEV": 13,
+    "DISCOVERY": 12,
+    "EVAL_LOCKED": 12
   },
-  "private_records_sha256": "e8d4e8b9e1d3a2d1c743405e02c8e7c32d010b2a6f3617cd8a9d296353d0194e",
-  "public_tasks_sha256": "2ef3b81287e1f61b8eda01797c64781f399cfa5ddc655201192b25bf9727c380",
-  "rejected_tasks": 237,
-  "unique_action_space_structures": 18,
-  "unique_core_physical_structures": 13,
-  "unique_dependency_graphs": 18
+  "private_records_sha256": "1c4fd44911e962c00d1b6874cce58c9f5e87809340306b55cc43eff83f463f25",
+  "public_tasks_sha256": "7253d2b723cd802a0e602685e220272ccf5f1aad46e1865ba4abe37befa5a97f",
+  "rejected_tasks": 99,
+  "unique_action_space_structures": 33,
+  "unique_core_physical_structures": 28,
+  "unique_dependency_graphs": 33
 }

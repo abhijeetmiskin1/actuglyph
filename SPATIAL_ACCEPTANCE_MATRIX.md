@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.7 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.10 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
 Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47` with zero frontend changes in `rc.6`/`rc.7`; held at `v1.5.0-rc.7` pending external VLM credentials `S05`/`S06`/`D08` and host Docker build).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `rc.8`; `rc.10` adds BlindShield live evaluation enforcement, expanded 49-task Compositional Physics Benchmark, Evidence Graph 2.0 with 9 semantically verified artifacts, TwinLab SVG visuals & active-tab UI, and interactive 3D P09/P10/P12 host Playwright checks; held pending host Chromium rerun on `rc.10`, external VLM credentials `S05`/`S06`/`D08`, and host Docker build).
 
 ## Engineering Gates (`E01–E15`)
 
@@ -87,13 +87,13 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `
 | **D09** | Honest comparison metrics | **PASS** | `compute_discovery_comparison_metrics` reports separate rates & documents adaptive discovery bias |
 | **D10** | Reproducible evidence export | **PASS** | `GET /v1/twin/campaigns/{id}/export` exports campaign, partition-isolation proof & fingerprints |
 
-## Directive 16 & 17 Hardening & Scientific Discovery Gates (`N01–N15`)
+## Directive 16–22 Hardening & Scientific Discovery Gates (`N01–N15`)
 
-| Gate | Requirement | Status | Evidence (`v1.5.0-rc.5`) |
+| Gate | Requirement | Status | Evidence (`v1.5.0-rc.10`) |
 | :--- | :--- | :--- | :--- |
-| **N01** | Campaign atomicity & immutable configuration | **PASS** | `fcntl.flock` + atomic `os.replace`, `validate_campaign_integrity`, `reserve_campaign_budget` (16-thread AND 10-OS-process race tests, conflicting idempotency payload rejection, tamper & corrupt-JSON rejection in `test_directive16_hardening.py` & `test_directive17_deep_verification.py`) |
-| **N02** | Structural partition isolation (`SceneDNA 2.0`) | **PASS** | Order-invariant & ID-rename-invariant `compute_scene_dna`, `compute_3d_scene_dna`, `compute_scene_distance`, `check_cross_partition_contamination`; deliberate cross-partition contamination rejected |
-| **N03** | Visual answerability & leakage validation | **PASS** | `public_blind` HTTP 403 isolation, blind Arena truth isolation, zero-leakage multiview cohort audit (`runs/multiview-spatial-v1/`) |
+| **N01** | Campaign atomicity & immutable configuration | **PASS** | `fcntl.flock` + atomic `os.replace`, `validate_campaign_integrity`, `reserve_campaign_budget` (16-thread + 10-OS-process race tests + 3-window real `os._exit(9)` crash recovery) |
+| **N02** | Structural partition isolation (`SceneDNA 2.0`) | **PASS** | Order-invariant & ID-rename-invariant `SceneDNA 2.0`; 49-task `actuglyph-compositional-physics-v1` (38 composed multi-mechanism tasks, 28 core structures, 0 cross-partition contamination) |
+| **N03** | Visual answerability & leakage validation | **PASS** | `BlindShield` enforced in `run_evaluation` & `/v1/twin/blindshield/audit`, `public_blind` HTTP 403 isolation, blind Arena truth isolation, zero-leakage multiview cohort audit |
 | **N04** | Independently verified motion certificates | **PASS** | PathForge 3D C-space certificates + independent Dijkstra optimality oracle + `follow_verified_path` stale-cert invalidation |
 | **N05** | Physical decision-boundary discovery | **PASS** | `discover_decision_boundary` coarse grid scan (`grid_samples=9`) across non-UNKNOWN points + bisection + dual-sided verified synthesis; finite-grid scope disclosed |
 | **N06** | Reproducible counterexample reduction | **PASS (Archived)** | Genuine CounterForge reduction (`verification/live-failure-investigation-v1.0.0.json`) + Failure Genome categories (`extract_failure_fingerprints`) |

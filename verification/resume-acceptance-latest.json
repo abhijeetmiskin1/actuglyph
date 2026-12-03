@@ -1,6 +1,6 @@
 {
-  "actuglyph_version": "1.5.0-rc.9",
-  "checked_at_utc": "2026-12-03T08:00:53Z",
+  "actuglyph_version": "1.5.0-rc.10",
+  "checked_at_utc": "2026-12-03T11:30:55Z",
   "gates": {
     "browser_acceptance": {
       "captured": [
@@ -23,11 +23,46 @@
       "console_errors": [],
       "status": "PASS"
     },
+    "compositional_physics_benchmark": {
+      "blindshield_failures": 0,
+      "checked_public_tasks": 49,
+      "cross_partition_contamination_clean": true,
+      "errors": [],
+      "manifest": {
+        "accepted_tasks": 49,
+        "actuglyph_version": "1.5.0-rc.10",
+        "all_outbound_payloads_blindshield_clean": true,
+        "benchmark_id": "actuglyph-compositional-physics-v1",
+        "composed_multi_mechanism_tasks": 38,
+        "created_at_utc": "2026-12-03T11:28:14Z",
+        "cross_partition_contamination_clean": true,
+        "partition_counts": {
+          "CONFIRMATION": 12,
+          "DEV": 13,
+          "DISCOVERY": 12,
+          "EVAL_LOCKED": 12
+        },
+        "private_records_sha256": "1c4fd44911e962c00d1b6874cce58c9f5e87809340306b55cc43eff83f463f25",
+        "public_tasks_sha256": "7253d2b723cd802a0e602685e220272ccf5f1aad46e1865ba4abe37befa5a97f",
+        "rejected_tasks": 99,
+        "unique_action_space_structures": 33,
+        "unique_core_physical_structures": 28,
+        "unique_dependency_graphs": 33
+      },
+      "status": "PASS"
+    },
     "datasets_verified": {
       "fixed_320_checked": 320,
       "smoke_checked": 48,
       "status": "PASS",
       "structural_generalization_checked": 92
+    },
+    "evidence_graph_v2": {
+      "all_links_resolved": true,
+      "all_semantically_valid": true,
+      "edge_count": 5,
+      "node_count": 9,
+      "status": "PASS"
     },
     "fixed_320_diversity_audit": {
       "appearance_only_variations": 160,
@@ -57,6 +92,21 @@
       "fresh_blind_cohort_path": "runs/human-audit/blind_review_fresh_v3.jsonl",
       "fresh_blind_cohort_ready": true,
       "historical_audit_classification": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION_VISUAL_VALIDITY_NOT_ESTABLISHED",
+      "historical_forensics": {
+        "answer_distribution": {
+          "A": 20
+        },
+        "available": true,
+        "confidence_distribution": {
+          "medium": 20
+        },
+        "current_ui_defect_repaired": true,
+        "evidence_summary": "All 20/20 historical submissions recorded identical answer {'A': 20} and identical confidence {'medium': 20}, matching legacy pre-selected form defaults rather than independent judgment.",
+        "historical_records_preserved_untouched": true,
+        "historical_submitted_count": 20,
+        "primary_root_cause_classification": "INTERFACE_DEFAULT_SELECTION_DEFECT",
+        "s09_status": "DEFERRED_BY_OWNER \u2014 HUMAN_VALIDATION_PENDING"
+      },
       "historical_summary": {
         "ambiguity_flag_rate": 0.05,
         "human_certificate_agreement": 0.35,

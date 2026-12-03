@@ -16,6 +16,10 @@ from actuglyph.domain import (
     to_jsonable,
 )
 from actuglyph.evaluation.adapters import ModelAdapter, build_public_prompt
+from actuglyph.twin.blindshield_and_compositional import (
+    audit_serialized_outbound_payload,
+    project_public_blind_task,
+)
 
 
 def run_evaluation(
@@ -27,8 +31,9 @@ def run_evaluation(
     control_mode: Literal["standard", "text_only", "swapped_image", "masked_critical"] = "standard",
     trial_id: str = "trial-0",
     run_id: Optional[str] = None,
+    enforce_blindshield: bool = True,
 ) -> List[EvaluationRecord]:
-    """Execute budgeted, crash-safe resumable evaluation with explicit trial_id cache isolation."""
+    """Execute budgeted, crash-safe resumable evaluation with explicit trial_id cache isolation and BlindShield audit."""
     dataset_dir = Path(dataset_dir)
     out_jsonl = Path(out_jsonl)
     out_jsonl.parent.mkdir(parents=True, exist_ok=True)
@@ -79,6 +84,20 @@ def run_evaluation(
                 eff_img_hash = swapped_pub.image_sha256
                 ref_answer = priv_map[swapped_pub.task_id].reference_answer
 
+            blind_pub_id: Optional[str] = None
+            if enforce_blindshield:
+                projected = project_public_blind_task({
+                    "task_id": pub.task_id,
+                    "question": pub.question,
+                    "answer_options": [{"id": o.id, "text": o.text} for o in pub.options],
+                    "image_ref": pub.image_relpath,
+                    "observation_protocol": control_mode,
+                })
+                audit = audit_serialized_outbound_payload(projected)
+                if not audit["clean"]:
+                    raise ValueError(f"BlindShield rejected outbound payload for {pub.task_id}: {audit['errors']}")
+                blind_pub_id = projected["public_task_id"]
+
             prompt_text = build_public_prompt(pub, text_only=(control_mode == "text_only"))
             p_hash = sha256_text(prompt_text)
             cache_key = f"{adapter.provider}:{adapter.model_id}:{p_hash}:{eff_img_hash}:{control_mode}:{trial_id}"
@@ -92,6 +111,10 @@ def run_evaluation(
             spend_usd += resp.estimated_cost_usd
 
             is_correct = (not resp.transport_error) and (not resp.parse_error) and (resp.parsed_answer == ref_answer)
+            req_cfg = {"temperature": 0.0, "control_mode": control_mode, "trial_id": trial_id}
+            if enforce_blindshield:
+                req_cfg["blindshield_verified"] = True
+                req_cfg["blindshield_public_id"] = blind_pub_id
             ev = EvaluationRecord(
                 run_id=actual_run_id,
                 trial_id=trial_id,
@@ -118,7 +141,7 @@ def run_evaluation(
                 input_tokens=resp.input_tokens,
                 output_tokens=resp.output_tokens,
                 estimated_cost_usd=resp.estimated_cost_usd,
-                request_config={"temperature": 0.0, "control_mode": control_mode, "trial_id": trial_id},
+                request_config=req_cfg,
             )
             fh.write(json.dumps(to_jsonable(ev), sort_keys=True) + "\n")
             fh.flush()

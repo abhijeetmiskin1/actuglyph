@@ -27,7 +27,7 @@ from actuglyph.domain import SolverDecision
 from actuglyph.geometry import solve_action
 from actuglyph.twin.scene_dna import check_cross_partition_contamination, compute_scene_dna
 from actuglyph.verifier import check_agreement, verify_action
-from actuglyph.worlds.compositional import generate_composed_wrench_and_extract, solve_composed_world
+from actuglyph.worlds.compositional import enrich_structural_diversity, generate_composed_wrench_and_extract, solve_composed_world
 from actuglyph.worlds.structural_catalog import STRUCTURAL_GENERATORS
 
 LEAKAGE_ID_TOKENS = re.compile(r"(clear|blocked|feasible|infeasible|ground_truth|reference_answer|witness|certificate)", re.I)
@@ -138,11 +138,15 @@ def build_compositional_physics_benchmark(
     composed_accepted = 0
 
     # 1. Genuine multi-mechanism composed tasks: rotational wrench clearance + fastener release + translational extraction
+    # Apply genuine structural variants (0..15) so composed tasks span diverse non-interfering mechanical topologies
     for i in range(composed_count):
         seed = 50000 + i * 7
         wrench_blocked = (i % 2 == 1)
+        variant_code = (i // 2) % 16
         part = partitions[i % len(partitions)]
         w, q = generate_composed_wrench_and_extract(seed=seed, wrench_blocked=wrench_blocked)
+        if variant_code:
+            w = enrich_structural_diversity(w, variant_code)
         agreed, decision, _ = solve_composed_world(w)
         if not agreed or decision == SolverDecision.UNKNOWN:
             rejected_count += 1
@@ -154,8 +158,8 @@ def build_compositional_physics_benchmark(
             continue
         seen_dnas.add(dna)
         core_structures.add(dna_info["topology_signature"])
-        action_structures.add(f"composed:{len(w.allowed_actions)}")
-        dep_graphs.add(f"att:{len(w.attachments)}:fast:{len(w.fasteners)}")
+        action_structures.add(f"composed:v{variant_code}:{len(w.allowed_actions)}")
+        dep_graphs.add(f"composed:v{variant_code}:att:{len(w.attachments)}:fast:{len(w.fasteners)}")
         pub = project_public_blind_task({
             "task_id": f"comp-we-{seed}",
             "question": getattr(q, "prompt_text", getattr(q, "text", q.question_id)),
@@ -255,3 +259,49 @@ def build_compositional_physics_benchmark(
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
     return manifest
+
+
+def verify_compositional_physics_benchmark(out_dir: Path) -> Dict[str, Any]:
+    """Independently verify manifest SHA-256 digests, BlindShield outbound cleanliness, and zero partition overlap."""
+    manifest_path = out_dir / "manifest.json"
+    pub_path = out_dir / "public_tasks.jsonl"
+    priv_path = out_dir / "private_records.jsonl"
+    if not (manifest_path.exists() and pub_path.exists() and priv_path.exists()):
+        return {"valid": False, "errors": ["Missing manifest.json, public_tasks.jsonl, or private_records.jsonl"]}
+
+    errors: List[str] = []
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    pub_sha = hashlib.sha256(pub_path.read_bytes()).hexdigest()
+    priv_sha = hashlib.sha256(priv_path.read_bytes()).hexdigest()
+    if pub_sha != manifest.get("public_tasks_sha256"):
+        errors.append("public_tasks.jsonl SHA-256 mismatch")
+    if priv_sha != manifest.get("private_records_sha256"):
+        errors.append("private_records.jsonl SHA-256 mismatch")
+
+    pub_rows = [json.loads(l) for l in pub_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    priv_rows = [json.loads(l) for l in priv_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    if len(pub_rows) != len(priv_rows) or len(pub_rows) != manifest.get("accepted_tasks"):
+        errors.append(f"Task count mismatch: pub={len(pub_rows)}, priv={len(priv_rows)}, manifest={manifest.get('accepted_tasks')}")
+
+    blind_failures = 0
+    for row in pub_rows:
+        audit = audit_serialized_outbound_payload(row)
+        if not audit["clean"]:
+            blind_failures += 1
+            errors.append(f"BlindShield failure on {row.get('public_task_id')}: {audit['errors']}")
+
+    by_part: Dict[str, List[Dict[str, Any]]] = {}
+    for r in priv_rows:
+        by_part.setdefault(str(r.get("partition", "UNKNOWN")), []).append(r)
+    contam = check_cross_partition_contamination(by_part)
+    if not contam["clean"]:
+        errors.append(f"Cross-partition contamination detected: {contam}")
+
+    return {
+        "valid": len(errors) == 0,
+        "errors": errors,
+        "checked_public_tasks": len(pub_rows),
+        "blindshield_failures": blind_failures,
+        "cross_partition_contamination_clean": contam["clean"],
+        "manifest": manifest,
+    }

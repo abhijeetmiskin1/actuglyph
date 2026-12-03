@@ -276,6 +276,7 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         ("browser_acceptance", "product_verification", "verification/browser-ui-verification.json"),
         ("sample_capsule", "research_capsule", "verification/sample-research-capsule-v1.5.0-rc.5.json"),
         ("human_blind_cohort", "human_validation_deferred", "runs/human-audit/blind_review_fresh_v3.jsonl"),
+        ("compositional_physics_manifest", "dataset", "verification/compositional-physics-v1-manifest.json"),
     ]
     nodes: List[Dict[str, Any]] = []
     missing: List[str] = []
@@ -304,6 +305,10 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
                 mf = json.loads(raw.decode("utf-8"))
                 sem_ok = int(mf.get("accepted_tasks", mf.get("task_count", 0))) == 320
                 sem_detail = f"accepted_tasks={mf.get('accepted_tasks', mf.get('task_count'))}"
+            elif nid == "compositional_physics_manifest":
+                cm = json.loads(raw.decode("utf-8"))
+                sem_ok = bool(cm.get("cross_partition_contamination_clean")) and bool(cm.get("all_outbound_payloads_blindshield_clean")) and int(cm.get("composed_multi_mechanism_tasks", 0)) > 0
+                sem_detail = f"tasks={cm.get('accepted_tasks')},composed={cm.get('composed_multi_mechanism_tasks')},blindshield={cm.get('all_outbound_payloads_blindshield_clean')}"
         except Exception as exc:
             sem_ok = False
             sem_detail = f"parse_error:{exc}"
@@ -326,6 +331,7 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         ("archived_gemini_pilot", "counterforge_investigation", "minimized_failure"),
         ("fixed_320_manifest", "sample_capsule", "reproducible_proof"),
         ("fixed_320_manifest", "human_blind_cohort", "blind_review_sample"),
+        ("fixed_320_manifest", "compositional_physics_manifest", "compositional_diversity_upgrade"),
     ]
     edges = [{"from": a, "to": b, "relation": r} for a, b, r in raw_edges if a in present_ids and b in present_ids]
     broken_edges = [f"{a}->{b}" for a, b, _ in raw_edges if a not in present_ids or b not in present_ids]
@@ -338,6 +344,7 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         "broken_references": broken_edges,
         "missing_artifacts": missing,
         "semantic_errors": semantic_errors,
+        "all_semantically_valid": len(semantic_errors) == 0,
         "all_links_resolved": len(broken_edges) == 0 and len(missing) == 0 and len(semantic_errors) == 0,
         "nodes": nodes,
         "edges": edges,

@@ -1,9 +1,10 @@
-"""Idempotent single-command host acceptance runner for ActuGlyph (Directive 13 & 20).
+"""Idempotent single-command host acceptance runner for ActuGlyph (v1.5.0-rc.10).
 
 Reconciles repository revision, checks all verified datasets (smoke, fixed-320, structural-generalization,
-spatial-benchmark, multiview-spatial-v1), checks Playwright browser readiness, honestly reports
-owner-deferred human validation (S09), supports `--dry-run` and `--strict`, and never auto-spends
-on external VLM APIs unless `--run-live-eval` is explicitly passed.
+spatial-benchmark, multiview-spatial-v1, compositional-physics-v1), verifies Evidence Graph 2.0
+(SHA-256 + semantic proof verification), audits historical human-review forensics while keeping S09
+explicitly DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING, checks Playwright browser readiness, supports
+`--dry-run` and `--strict`, and never auto-spends on external VLM APIs unless `--run-live-eval` is passed.
 """
 
 from __future__ import annotations
@@ -21,7 +22,12 @@ from actuglyph.api.app import get_review_agreement
 from actuglyph.datasets import verify_dataset
 from actuglyph.evaluation import create_adapter, run_evaluation
 from actuglyph.metrics import audit_structural_diversity, compute_evaluation_metrics
-from actuglyph.twin import audit_multiview_cohort_zero_leakage
+from actuglyph.twin import (
+    audit_historical_human_disagreements,
+    audit_multiview_cohort_zero_leakage,
+    build_evidence_graph,
+    verify_compositional_physics_benchmark,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +48,8 @@ def main() -> int:
                 "datasets_verified",
                 "spatial_benchmark",
                 "multiview_benchmark",
+                "compositional_physics_benchmark",
+                "evidence_graph_v2",
                 "fixed_320_diversity_audit",
                 "browser_acceptance",
                 "live_model_evaluation",
@@ -71,7 +79,7 @@ def main() -> int:
         "structural_generalization_checked": sg_ver.checked_tasks if sg_ver else 0,
     }
 
-    # 2. Spatial Planning (28 tasks) & Multiview Active Perception (24 tasks) cohort audits
+    # 2. Spatial Planning (28 tasks), Multiview Active Perception (24 tasks), and Compositional Physics Benchmark
     sp_manifest = REPO_ROOT / "runs" / "spatial-benchmark" / "manifest.json"
     summary["gates"]["spatial_benchmark"] = (
         {"status": "PASS", **json.loads(sp_manifest.read_text(encoding="utf-8"))}
@@ -81,10 +89,35 @@ def main() -> int:
     mv_audit = audit_multiview_cohort_zero_leakage(REPO_ROOT / "runs" / "multiview-spatial-v1")
     summary["gates"]["multiview_benchmark"] = {"status": "PASS" if mv_audit.get("valid") else "FAIL", **mv_audit}
 
-    # 3. Structural diversity audit (locked fixed-320)
+    comp_dir = REPO_ROOT / "runs" / "compositional-physics-v1"
+    if (comp_dir / "manifest.json").exists():
+        comp_ver = verify_compositional_physics_benchmark(comp_dir)
+        summary["gates"]["compositional_physics_benchmark"] = {
+            "status": "PASS" if comp_ver.get("valid") else "FAIL",
+            "checked_public_tasks": comp_ver.get("checked_public_tasks", 0),
+            "blindshield_failures": comp_ver.get("blindshield_failures", 0),
+            "cross_partition_contamination_clean": comp_ver.get("cross_partition_contamination_clean", False),
+            "errors": comp_ver.get("errors", []),
+            "manifest": comp_ver.get("manifest", {}),
+        }
+    else:
+        summary["gates"]["compositional_physics_benchmark"] = {"status": "MISSING"}
+
+    # 3. Evidence Graph 2.0 (SHA-256 + semantic proof verification)
+    eg = build_evidence_graph(REPO_ROOT)
+    eg_ok = bool(eg.get("all_links_resolved")) and bool(eg.get("all_semantically_valid"))
+    summary["gates"]["evidence_graph_v2"] = {
+        "status": "PASS" if eg_ok else "FAIL",
+        "node_count": eg.get("node_count", 0),
+        "edge_count": eg.get("edge_count", 0),
+        "all_links_resolved": eg.get("all_links_resolved", False),
+        "all_semantically_valid": eg.get("all_semantically_valid", False),
+    }
+
+    # 4. Structural diversity audit (locked fixed-320)
     summary["gates"]["fixed_320_diversity_audit"] = audit_structural_diversity(REPO_ROOT / "runs" / "fixed-320")
 
-    # 4. Browser verification readiness (never fakes browser acceptance)
+    # 5. Browser verification readiness (never fakes browser acceptance)
     pw_available = importlib.util.find_spec("playwright") is not None
     browser_report = REPO_ROOT / "verification" / "browser-ui-verification.json"
     if browser_report.exists():
@@ -96,7 +129,7 @@ def main() -> int:
             "next_step": "Install playwright on host and run `.venv/bin/python scripts/verify_browser_ui.py` against a running `.venv/bin/python -m actuglyph serve` instance.",
         }
 
-    # 5. Live model evaluation gate (strictly opt-in via --run-live-eval; never auto-spends)
+    # 6. Live model evaluation gate (strictly opt-in via --run-live-eval; never auto-spends)
     if args.run_live_eval:
         adapter_name = "gemini" if os.getenv("GEMINI_API_KEY") else ("openai" if os.getenv("OPENAI_API_KEY") else ("local" if (os.getenv("LOCAL_VISION_MODEL") or os.getenv("OLLAMA_VISION_MODEL")) else None))
         if adapter_name:
@@ -125,13 +158,15 @@ def main() -> int:
             "detail": "Opt-in only (pass --run-live-eval with a freshly rotated API key or local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
         }
 
-    # 6. Human visual validation gate (deferred by owner; honestly flags historical 20/20 'A' bias)
+    # 7. Human visual validation gate (deferred by owner; honestly flags historical 20/20 'A' bias)
     agreement = get_review_agreement()
+    forensics = audit_historical_human_disagreements(REPO_ROOT)
     fresh_cohort = REPO_ROOT / "runs" / "human-audit" / "blind_review_fresh_v3.jsonl"
     summary["gates"]["human_visual_validation"] = {
         "status": "BLOCKED",
         "owner_status": "DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING",
         "historical_audit_classification": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION_VISUAL_VALIDITY_NOT_ESTABLISHED",
+        "historical_forensics": forensics,
         "historical_summary": agreement,
         "fresh_blind_cohort_ready": fresh_cohort.exists(),
         "fresh_blind_cohort_path": "runs/human-audit/blind_review_fresh_v3.jsonl",
@@ -140,7 +175,8 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
     print(json.dumps(summary, indent=2, sort_keys=True))
-    if args.strict and any(summary["gates"][k].get("status") == "FAIL" for k in ("datasets_verified", "multiview_benchmark")):
+    strict_required = ("datasets_verified", "multiview_benchmark", "compositional_physics_benchmark", "evidence_graph_v2")
+    if args.strict and any(summary["gates"][k].get("status") != "PASS" for k in strict_required):
         return 1
     return 0
 
