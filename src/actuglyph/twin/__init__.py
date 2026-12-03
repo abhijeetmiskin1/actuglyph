@@ -104,6 +104,12 @@ from actuglyph.twin.discovery_campaign import (
     validate_campaign_integrity,
     verify_partition_isolation,
 )
+from actuglyph.twin.physical_intelligence_v2 import (
+    build_evidence_graph,
+    compute_constraint_intervention_graph,
+    compute_proof_delta,
+    refine_2d_boundary_adaptive,
+)
 from actuglyph.twin.regression_and_mutations import (
     compose_and_verify_mutation_chain,
     create_regression_case,
@@ -220,7 +226,11 @@ __all__ = [
     "verify_path_optimality_independent",
     "verify_robust_path_certificate",
     "AdaptiveFrontierBandit",
+    "build_evidence_graph",
     "build_intelligence_atlas",
+    "compute_constraint_intervention_graph",
+    "compute_proof_delta",
+    "refine_2d_boundary_adaptive",
     "compute_structural_difficulty",
     "run_adaptive_vs_random_fixture_comparison",
     "run_discovery_autopilot",

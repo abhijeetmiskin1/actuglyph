@@ -316,6 +316,8 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" id="dcFpBtn">Fingerprints</button>
             <button class="btn btn-outline btn-sm" id="dcMutChainBtn">Mutation Chain</button>
             <button class="btn btn-outline btn-sm" id="dcMap2dBtn">2D Boundary</button>
+            <button class="btn btn-outline btn-sm" id="dcIntGraphBtn">Intervention Graph</button>
+            <button class="btn btn-outline btn-sm" id="dcRefine2dBtn">Adaptive 2D</button>
           </div>
           <div style="display:flex;gap:4px;margin-bottom:8px;">
             <button class="btn btn-ghost btn-sm" id="dcPauseBtn" disabled>Pause</button>
@@ -378,6 +380,16 @@ window.AGTwinLabUI = (() => {
           document.getElementById("dcOut").textContent = JSON.stringify({ grid: bm.grid_shape, summary: bm.sampled_physical_summary, model_boundary: bm.empirical_model_boundary, scope_note: bm.scope_note }, null, 2);
           toast(`2D Boundary Map: ${bm.sampled_physical_summary.feasible} feasible / ${bm.sampled_physical_summary.blocked} blocked`);
         };
+        document.getElementById("dcIntGraphBtn").onclick = async () => {
+          const ig = await api("/v1/twin/interventions/graph", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: -6.0 }) });
+          document.getElementById("dcOut").textContent = JSON.stringify({ sufficient_singles: ig.sufficient_single_interventions, pair_sufficient: ig.interacting_pair_sufficient, nodes: ig.nodes.map(n => ({ id: n.node_id, cls: n.classification, dec: n.decision })) }, null, 2);
+          toast(`Intervention Graph: ${ig.sufficient_single_interventions.length} single / pair=${ig.interacting_pair_sufficient}`);
+        };
+        document.getElementById("dcRefine2dBtn").onclick = async () => {
+          const rf = await api("/v1/twin/boundary/refine-2d", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, max_samples: 25 }) });
+          document.getElementById("dcOut").textContent = JSON.stringify({ total_samples: rf.total_samples_evaluated, refined_cells: rf.refined_transition_cells, feasible: rf.feasible_samples, blocked: rf.blocked_samples, scope_note: rf.scope_note }, null, 2);
+          toast(`Adaptive 2D refined ${rf.refined_transition_cells} transition cells (${rf.total_samples_evaluated} samples)`);
+        };
       } else if (activeTab === "evidence") {
         const rec = await api("/v1/twin/evidence/recorded-failure");
         body.innerHTML = `
@@ -386,6 +398,7 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-primary btn-sm" id="evCapsuleBtn">Export &amp; Verify Capsule</button>
             <button class="btn btn-secondary btn-sm" id="evAtlasBtn">Intelligence Atlas</button>
             <button class="btn btn-outline btn-sm" id="evRegCreateBtn">+ Regression Case</button>
+            <button class="btn btn-outline btn-sm" id="evGraphBtn">Evidence Graph</button>
             <button class="btn btn-outline btn-sm" id="evExportBundle">Bundle</button>
           </div>
           <pre class="code-box" id="evOut" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
@@ -404,6 +417,11 @@ window.AGTwinLabUI = (() => {
           const reg = await api("/v1/twin/regressions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: 6.0, failure_signature: "clearance_misunderstanding", original_model_answer: "B" }) });
           document.getElementById("evOut").textContent = JSON.stringify({ regression_id: reg.regression_id, partition: reg.partition, required_decision: reg.required_physical_decision, scene_dna: reg.scene_dna }, null, 2);
           toast(`Created regression case ${reg.regression_id}`);
+        };
+        document.getElementById("evGraphBtn").onclick = async () => {
+          const eg = await api("/v1/twin/evidence/graph");
+          document.getElementById("evOut").textContent = JSON.stringify({ nodes: eg.node_count, edges: eg.edge_count, all_resolved: eg.all_links_resolved, artifacts: eg.nodes.map(n => n.relpath) }, null, 2);
+          toast(`Evidence Graph: ${eg.node_count} verified artifacts (all_resolved=${eg.all_links_resolved})`);
         };
         document.getElementById("evExportBundle").onclick = async () => {
           const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);

@@ -1,0 +1,33 @@
+{
+  "actuglyph_version": "1.5.0-rc.8",
+  "measured_at_utc": "2026-12-03T07:36:39Z",
+  "peak_rss_mb": 49.31,
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python_version": "3.11.18",
+  "workloads": {
+    "adaptive_2d_boundary_refine_25": {
+      "max_ms": 16.951,
+      "median_ms": 16.429,
+      "n": 20,
+      "p95_ms": 16.934
+    },
+    "constraint_intervention_graph": {
+      "max_ms": 9.553,
+      "median_ms": 7.773,
+      "n": 20,
+      "p95_ms": 9.347
+    },
+    "evidence_graph_build": {
+      "max_ms": 0.197,
+      "median_ms": 0.067,
+      "n": 20,
+      "p95_ms": 0.075
+    },
+    "proof_delta": {
+      "max_ms": 1.394,
+      "median_ms": 1.204,
+      "n": 20,
+      "p95_ms": 1.373
+    }
+  }
+}

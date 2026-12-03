@@ -54,6 +54,12 @@ from actuglyph.twin.discovery_campaign import (
     validate_campaign_integrity,
     verify_partition_isolation,
 )
+from actuglyph.twin.physical_intelligence_v2 import (
+    build_evidence_graph,
+    compute_constraint_intervention_graph,
+    compute_proof_delta,
+    refine_2d_boundary_adaptive,
+)
 from actuglyph.twin.regression_and_mutations import (
     compose_and_verify_mutation_chain,
     create_regression_case,
@@ -1308,3 +1314,61 @@ def discover_2d_boundary_route(req: Boundary2DRequest) -> Dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class InterventionGraphRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = -6.0
+
+
+class ProofDeltaRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    margin_a_mm: float = 6.0
+    margin_b_mm: float = -6.0
+
+
+class Adaptive2DRefineRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    margin_bounds: Tuple[float, float] = (-8.0, 8.0)
+    shift_bounds: Tuple[float, float] = (-4.0, 4.0)
+    max_samples: int = 25
+
+
+@router.post("/interventions/graph")
+def constraint_intervention_graph_route(req: InterventionGraphRequest) -> Dict[str, Any]:
+    try:
+        return compute_constraint_intervention_graph(template=req.template, seed=req.seed, target_margin_mm=req.target_margin_mm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/proof-delta")
+def proof_delta_route(req: ProofDeltaRequest) -> Dict[str, Any]:
+    if req.template not in TEMPLATE_REGISTRY or req.template == "service_assembly":
+        raise HTTPException(status_code=400, detail=f"Unsupported template '{req.template}'")
+    gen = TEMPLATE_REGISTRY[req.template]
+    wa, _ = gen(req.seed, target_margin_mm=req.margin_a_mm)
+    wb, _ = gen(req.seed, target_margin_mm=req.margin_b_mm)
+    return compute_proof_delta(wa, wb)
+
+
+@router.post("/boundary/refine-2d")
+def adaptive_2d_refine_route(req: Adaptive2DRefineRequest) -> Dict[str, Any]:
+    try:
+        return refine_2d_boundary_adaptive(
+            template=req.template,
+            seed=req.seed,
+            margin_bounds=req.margin_bounds,
+            shift_bounds=req.shift_bounds,
+            max_samples=req.max_samples,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/evidence/graph")
+def evidence_graph_route() -> Dict[str, Any]:
+    return build_evidence_graph(REPO_ROOT)
