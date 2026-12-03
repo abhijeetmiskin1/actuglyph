@@ -111,11 +111,29 @@ from actuglyph.twin.discovery_campaign import (
     validate_campaign_integrity,
     verify_partition_isolation,
 )
+from actuglyph.twin.host_acceptance import (
+    SCOPE_REQUIREMENTS,
+    compute_frontend_asset_hashes,
+    compute_scope_aggregates,
+    run_acceptance_evaluation,
+)
+from actuglyph.twin.mechanism_grammar import (
+    MECHANISM_GRAMMAR,
+    PhysicalPrimitive,
+    benchmark_generation_strategies,
+    build_compositional_physics_v2,
+    prove_mechanism_interaction,
+)
+from actuglyph.twin.motionspace_v2 import (
+    plan_motionspace_pose_path,
+    verify_motionspace_certificate,
+)
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
     compute_constraint_intervention_graph,
     compute_proof_delta,
     refine_2d_boundary_adaptive,
+    verify_provenance_integrity,
 )
 from actuglyph.twin.regression_and_mutations import (
     compose_and_verify_mutation_chain,
@@ -236,9 +254,21 @@ __all__ = [
     "audit_historical_human_disagreements",
     "audit_serialized_outbound_payload",
     "build_compositional_physics_benchmark",
+    "MECHANISM_GRAMMAR",
+    "PhysicalPrimitive",
+    "SCOPE_REQUIREMENTS",
+    "benchmark_generation_strategies",
+    "build_compositional_physics_v2",
     "build_evidence_graph",
+    "compute_frontend_asset_hashes",
+    "compute_scope_aggregates",
+    "plan_motionspace_pose_path",
     "project_public_blind_task",
+    "prove_mechanism_interaction",
+    "run_acceptance_evaluation",
     "verify_compositional_physics_benchmark",
+    "verify_motionspace_certificate",
+    "verify_provenance_integrity",
     "build_intelligence_atlas",
     "compute_constraint_intervention_graph",
     "compute_proof_delta",

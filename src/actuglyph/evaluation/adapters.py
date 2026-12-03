@@ -89,8 +89,36 @@ class ModelAdapter(ABC):
     def check_vision_support(self) -> Tuple[bool, str]: ...
 
     def prepare_public_payload(self, task: PublicTaskRecord, image_path: Optional[Path], text_only: bool = False) -> Dict[str, Any]:
+        """Canonical BlindShield-enforced outbound projection at the real ModelAdapter boundary (Directive 23 Sec 21).
+
+        All provider adapters inherit this method; it projects the task into an allowlisted opaque `pub-*`
+        public payload and audits the serialized outbound request before any prompt or image leaves the process.
+        Neutral physical words (such as 'blocked') inside question prose are permitted; leakage is blocked
+        on identifier/filename/private-field provenance.
+        """
+        from actuglyph.twin.blindshield_and_compositional import (
+            audit_serialized_outbound_payload,
+            project_public_blind_task,
+        )
+
+        projected = project_public_blind_task({
+            "task_id": task.task_id,
+            "question": task.question,
+            "answer_options": [{"id": o.id, "text": o.text} for o in task.options],
+            "image_ref": getattr(task, "image_relpath", "image.png"),
+            "observation_protocol": "text_only" if text_only else "single_view_blind",
+        })
+        audit = audit_serialized_outbound_payload(projected)
+        if not audit["clean"]:
+            raise ValueError(f"BlindShield blocked outbound adapter dispatch: {audit['errors']}")
+
         prompt = build_public_prompt(task, text_only=text_only)
-        payload: Dict[str, Any] = {"task_id": task.task_id, "prompt": prompt, "has_image": False}
+        payload: Dict[str, Any] = {
+            "public_task_id": projected["public_task_id"],
+            "blindshield_audited": True,
+            "prompt": prompt,
+            "has_image": False,
+        }
         if not text_only and image_path is not None and image_path.exists():
             payload["image_b64"] = base64.b64encode(image_path.read_bytes()).decode("ascii")
             payload["has_image"] = True

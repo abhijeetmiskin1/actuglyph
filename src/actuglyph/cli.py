@@ -286,6 +286,34 @@ def cmd_evidence_graph(args: argparse.Namespace) -> int:
     return 0 if (eg.get("all_links_resolved") and eg.get("all_semantically_valid")) else 1
 
 
+def cmd_compositional_v2(args: argparse.Namespace) -> int:
+    from actuglyph.twin import build_compositional_physics_v2, verify_compositional_physics_benchmark
+
+    out_dir = Path(args.out)
+    manifest = build_compositional_physics_v2(out_dir, budget=args.budget)
+    ver = verify_compositional_physics_benchmark(out_dir)
+    print(json.dumps({"manifest": manifest, "verification": ver}, indent=2, sort_keys=True))
+    return 0 if ver.get("valid") else 1
+
+
+def cmd_worldforge_benchmark(args: argparse.Namespace) -> int:
+    from actuglyph.twin import benchmark_generation_strategies
+
+    res = benchmark_generation_strategies(budget=args.budget)
+    print(json.dumps(res, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_accept(args: argparse.Namespace) -> int:
+    from actuglyph.twin import run_acceptance_evaluation
+
+    code, rep = run_acceptance_evaluation(
+        Path(args.repo_root), scope=args.scope, strict=args.strict, dry_run=args.dry_run, write_report=not args.no_write
+    )
+    print(json.dumps(rep, indent=2, sort_keys=True))
+    return code
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -339,9 +367,26 @@ def build_parser() -> argparse.ArgumentParser:
     phf.add_argument("--repo-root", type=str, default=".")
     phf.set_defaults(func=cmd_human_forensics)
 
-    peg = sub.add_parser("evidence-graph", help="Verify Evidence Graph 2.0 (SHA-256 + semantic proof verification)")
+    peg = sub.add_parser("evidence-graph", help="Verify Evidence Graph 3.0 (SHA-256 + semantic proof verification)")
     peg.add_argument("--repo-root", type=str, default=".")
     peg.set_defaults(func=cmd_evidence_graph)
+
+    pc2 = sub.add_parser("compositional-v2", help="Build and verify Structure-First Compositional Physics V2 benchmark")
+    pc2.add_argument("--out", type=str, default="runs/compositional-physics-v2")
+    pc2.add_argument("--budget", type=int, default=96)
+    pc2.set_defaults(func=cmd_compositional_v2)
+
+    pwf = sub.add_parser("worldforge-benchmark", help="Run matched-budget legacy vs structure-first generation efficiency benchmark")
+    pwf.add_argument("--budget", type=int, default=64)
+    pwf.set_defaults(func=cmd_worldforge_benchmark)
+
+    pac = sub.add_parser("accept", help="Run scoped ActuGlyph acceptance evaluation with explicit aggregate requirements")
+    pac.add_argument("--repo-root", type=str, default=".")
+    pac.add_argument("--scope", choices=["offline_engineering", "host_browser", "scientific", "full_declared"], default="offline_engineering")
+    pac.add_argument("--strict", action="store_true")
+    pac.add_argument("--dry-run", action="store_true")
+    pac.add_argument("--no-write", action="store_true")
+    pac.set_defaults(func=cmd_accept)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

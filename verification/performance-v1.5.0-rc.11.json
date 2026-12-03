@@ -1,0 +1,48 @@
+{
+  "actuglyph_version": "1.5.0-rc.11",
+  "max_rss_mb": 50.53,
+  "workloads": {
+    "adaptive_2d_boundary": {
+      "max_ms": 62.83,
+      "median_ms": 35.89,
+      "p95_ms": 62.83,
+      "samples": 8
+    },
+    "capsule_2_verify": {
+      "max_ms": 2.88,
+      "median_ms": 1.6,
+      "p95_ms": 2.88,
+      "samples": 10
+    },
+    "interaction_proof": {
+      "max_ms": 6.27,
+      "median_ms": 3.3,
+      "p95_ms": 6.27,
+      "samples": 15
+    },
+    "intervention_graph": {
+      "max_ms": 23.89,
+      "median_ms": 17.55,
+      "p95_ms": 23.89,
+      "samples": 10
+    },
+    "motionspace_2_plan": {
+      "max_ms": 5.03,
+      "median_ms": 4.91,
+      "p95_ms": 5.03,
+      "samples": 10
+    },
+    "scene_dna_2": {
+      "max_ms": 0.15,
+      "median_ms": 0.1,
+      "p95_ms": 0.15,
+      "samples": 20
+    },
+    "worldforge_vs_legacy_32": {
+      "max_ms": 573.29,
+      "median_ms": 459.09,
+      "p95_ms": 573.29,
+      "samples": 5
+    }
+  }
+}

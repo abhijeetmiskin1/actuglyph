@@ -97,6 +97,8 @@ window.AGTwinLabUI = (() => {
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;">
             <button class="btn btn-primary btn-sm" id="tlPlay">Play</button>
             <button class="btn btn-secondary btn-sm" id="tlPause">Pause</button>
+            <button class="btn btn-outline btn-sm" id="tlStepBack" aria-label="Step backward">-10%</button>
+            <button class="btn btn-outline btn-sm" id="tlStepFwd" aria-label="Step forward">+10%</button>
             <button class="btn btn-outline btn-sm" id="tlResetPlay">Restart</button>
             <select id="tlSpeed" class="select" style="width:70px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
             <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:100px;" aria-label="Playback scrubber"/>
@@ -324,6 +326,8 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" id="dcMap2dBtn">2D Boundary</button>
             <button class="btn btn-outline btn-sm" id="dcIntGraphBtn">Intervention Graph</button>
             <button class="btn btn-outline btn-sm" id="dcRefine2dBtn">Adaptive 2D</button>
+            <button class="btn btn-outline btn-sm" id="dcIntProofBtn">InteractionProof</button>
+            <button class="btn btn-outline btn-sm" id="dcMotion2Btn">MotionSpace 2.0</button>
           </div>
           <div style="display:flex;gap:4px;margin-bottom:8px;">
             <button class="btn btn-ghost btn-sm" id="dcPauseBtn" disabled>Pause</button>
@@ -410,8 +414,25 @@ window.AGTwinLabUI = (() => {
             return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${fill}" stroke="#fff" stroke-width="1"><title>margin=${pt.margin_mm}mm, shift=${pt.shift_dx_mm}mm -> ${esc(pt.decision)}</title></circle>`;
           }).join("");
           viz.innerHTML = `<svg viewBox="0 0 310 116" style="width:100%;height:auto;border:1px solid var(--border);border-radius:6px;background:var(--surface-secondary);" role="img" aria-label="Adaptive 2D Boundary Map"><rect x="24" y="16" width="260" height="80" fill="none" stroke="var(--border)"/>${dots}<text x="24" y="110" font-size="9" fill="currentColor">margin -8..+8mm (green=feasible, red=blocked)</text></svg>`;
+          viz.querySelectorAll("circle").forEach((c, idx) => {
+            c.style.cursor = "pointer";
+            c.onclick = () => {
+              const pt = (rf.samples || [])[idx];
+              if (pt) document.getElementById("dcOut").textContent = JSON.stringify({ selected_boundary_sample: pt, scope_note: rf.scope_note }, null, 2);
+            };
+          });
           document.getElementById("dcOut").textContent = JSON.stringify({ total_samples: rf.total_samples_evaluated, refined_cells: rf.refined_transition_cells, feasible: rf.feasible_samples, blocked: rf.blocked_samples, scope_note: rf.scope_note }, null, 2);
           toast(`Adaptive 2D refined ${rf.refined_transition_cells} transition cells (${rf.total_samples_evaluated} samples)`);
+        };
+        document.getElementById("dcIntProofBtn").onclick = async () => {
+          const ip = await api("/v1/twin/interaction-proof?seed=50007&wrench_blocked=true", { method: "POST" });
+          document.getElementById("dcOut").textContent = JSON.stringify(ip, null, 2);
+          toast(`InteractionProof: ${ip.classification}`);
+        };
+        document.getElementById("dcMotion2Btn").onclick = async () => {
+          const mp = await api("/v1/twin/motionspace/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+          document.getElementById("dcOut").textContent = JSON.stringify({ status: mp.certificate.status, rotation_steps: mp.certificate.rotation_steps, audit_verified: mp.independent_audit.verified, scope_note: mp.certificate.scope_note }, null, 2);
+          toast(`MotionSpace 2.0: ${mp.certificate.status} (rotations=${mp.certificate.rotation_steps})`);
         };
       } else if (activeTab === "evidence") {
         const rec = await api("/v1/twin/evidence/recorded-failure");
@@ -552,8 +573,19 @@ window.AGTwinLabUI = (() => {
     document.getElementById("tlBookmarkBtn").onclick = () => { activeViewer.saveBookmark("quick"); toast("Saved camera bookmark"); };
     let isOrtho = false;
     document.getElementById("tlProjBtn").onclick = () => { isOrtho = !isOrtho; activeViewer.setProjection(isOrtho ? "orthographic" : "perspective"); toast(`Projection: ${isOrtho ? "Orthographic" : "Perspective"}`); };
+    const stepTimeline = delta => {
+      activeViewer.pause();
+      const slider = document.getElementById("tlPlaySlider");
+      const nextPct = Math.max(0, Math.min(100, (parseInt(slider.value, 10) || 0) + delta));
+      slider.value = nextPct;
+      const t = nextPct / 100;
+      activeViewer.setPlayT(t);
+      document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`;
+    };
     document.getElementById("tlPlay").onclick = () => activeViewer.play(parseFloat(document.getElementById("tlSpeed").value) || 1.0, false);
     document.getElementById("tlPause").onclick = () => activeViewer.pause();
+    document.getElementById("tlStepBack").onclick = () => stepTimeline(-10);
+    document.getElementById("tlStepFwd").onclick = () => stepTimeline(10);
     document.getElementById("tlResetPlay").onclick = () => { activeViewer.pause(); activeViewer.setPlayT(0); document.getElementById("tlPlaySlider").value = 0; document.getElementById("tlPlayLbl").textContent = "t=0.00"; };
     document.getElementById("tlPlaySlider").oninput = e => { activeViewer.pause(); const t = parseInt(e.target.value, 10) / 100; activeViewer.setPlayT(t); document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`; };
     document.getElementById("tlExportGltf").onclick = async () => {

@@ -277,6 +277,7 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         ("sample_capsule", "research_capsule", "verification/sample-research-capsule-v1.5.0-rc.5.json"),
         ("human_blind_cohort", "human_validation_deferred", "runs/human-audit/blind_review_fresh_v3.jsonl"),
         ("compositional_physics_manifest", "dataset", "verification/compositional-physics-v1-manifest.json"),
+        ("compositional_physics_v2_manifest", "dataset", "verification/compositional-physics-v2-manifest.json"),
     ]
     nodes: List[Dict[str, Any]] = []
     missing: List[str] = []
@@ -309,6 +310,10 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
                 cm = json.loads(raw.decode("utf-8"))
                 sem_ok = bool(cm.get("cross_partition_contamination_clean")) and bool(cm.get("all_outbound_payloads_blindshield_clean")) and int(cm.get("composed_multi_mechanism_tasks", 0)) > 0
                 sem_detail = f"tasks={cm.get('accepted_tasks')},composed={cm.get('composed_multi_mechanism_tasks')},blindshield={cm.get('all_outbound_payloads_blindshield_clean')}"
+            elif nid == "compositional_physics_v2_manifest":
+                cm2 = json.loads(raw.decode("utf-8"))
+                sem_ok = bool(cm2.get("cross_partition_contamination_clean")) and bool(cm2.get("all_outbound_payloads_blindshield_clean")) and int(cm2.get("interaction_proven_composed_tasks", 0)) > 0
+                sem_detail = f"tasks={cm2.get('accepted_tasks')},interaction_proven={cm2.get('interaction_proven_composed_tasks')}"
         except Exception as exc:
             sem_ok = False
             sem_detail = f"parse_error:{exc}"
@@ -332,13 +337,15 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         ("fixed_320_manifest", "sample_capsule", "reproducible_proof"),
         ("fixed_320_manifest", "human_blind_cohort", "blind_review_sample"),
         ("fixed_320_manifest", "compositional_physics_manifest", "compositional_diversity_upgrade"),
+        ("compositional_physics_manifest", "compositional_physics_v2_manifest", "structure_first_interaction_proof_extension"),
     ]
     edges = [{"from": a, "to": b, "relation": r} for a, b, r in raw_edges if a in present_ids and b in present_ids]
     broken_edges = [f"{a}->{b}" for a, b, _ in raw_edges if a not in present_ids or b not in present_ids]
 
     return {
         "actuglyph_version": __version__,
-        "evidence_graph_version": "2.0.0",
+        "evidence_graph_version": "3.0.0",
+        "provenance_note": "Distinguishes SHA-256 artifact integrity from independent physical proof validity; does not claim cryptographic origin signing.",
         "node_count": len(nodes),
         "edge_count": len(edges),
         "broken_references": broken_edges,
@@ -348,4 +355,29 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
         "all_links_resolved": len(broken_edges) == 0 and len(missing) == 0 and len(semantic_errors) == 0,
         "nodes": nodes,
         "edges": edges,
+    }
+
+
+def verify_provenance_integrity(
+    *, task_record: Dict[str, Any], response_record: Dict[str, Any], certificate_record: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Evidence Graph 3.0 cross-artifact provenance verifier rejecting swapped task-response or stale certificate links (Sec 23)."""
+    errors: List[str] = []
+    t_id = str(task_record.get("task_id") or task_record.get("public_task_id") or "")
+    r_id = str(response_record.get("task_id") or response_record.get("public_task_id") or "")
+    if not t_id or t_id != r_id:
+        errors.append(f"Swapped task-response association: task='{t_id}' vs response='{r_id}'")
+
+    t_hash = str(task_record.get("geometry_hash") or task_record.get("task_hash") or "")
+    c_hash = str(certificate_record.get("geometry_hash") or certificate_record.get("world_hash") or "")
+    if t_hash and c_hash and t_hash != c_hash:
+        errors.append(f"Stale or mismatched certificate hash: task='{t_hash}' vs cert='{c_hash}'")
+
+    if certificate_record.get("independent_verified") is False:
+        errors.append("Certificate failed independent physical verification")
+
+    return {
+        "provenance_valid": len(errors) == 0,
+        "errors": errors,
+        "hash_integrity_distinct_from_physical_validity": True,
     }

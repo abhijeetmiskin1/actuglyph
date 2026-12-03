@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.10 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.11 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
 Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `rc.8`; `rc.10` adds BlindShield live evaluation enforcement, expanded 49-task Compositional Physics Benchmark, Evidence Graph 2.0 with 9 semantically verified artifacts, TwinLab SVG visuals & active-tab UI, and interactive 3D P09/P10/P12 host Playwright checks; held pending host Chromium rerun on `rc.10`, external VLM credentials `S05`/`S06`/`D08`, and host Docker build).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `rc.8`/`rc.10`; `rc.11` adds Structure-First `MechanismGrammar`, `InteractionProof`, 96-task `compositional-physics-v2`, `BlindShield` enforced inside `ModelAdapter.prepare_public_payload`, `MotionSpace 2.0`, `Evidence Graph 3.0`, scoped strict acceptance `actuglyph accept --scope ...`, and TwinLab interactive timeline/SVG upgrades; held pending host Chromium rerun on `rc.11`, external VLM credentials `S05`/`S06`/`D08`, and host Docker build).
 
 ## Engineering Gates (`E01–E15`)
 

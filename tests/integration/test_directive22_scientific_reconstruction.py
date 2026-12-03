@@ -61,7 +61,7 @@ def test_d22_compositional_benchmark_and_evidence_graph_2_0(tmp_path: Path):
 
     repo_root = Path(__file__).resolve().parents[2]
     eg = build_evidence_graph(repo_root)
-    assert eg["evidence_graph_version"] == "2.0.0"
+    assert eg["evidence_graph_version"] in ("2.0.0", "3.0.0")
     assert eg["all_links_resolved"] is True
     assert eg["semantic_errors"] == []
     assert all(n.get("sha256") and n.get("semantic_valid") for n in eg["nodes"])

@@ -60,6 +60,15 @@ from actuglyph.twin.discovery_campaign import (
     validate_campaign_integrity,
     verify_partition_isolation,
 )
+from actuglyph.twin.mechanism_grammar import (
+    MECHANISM_GRAMMAR,
+    benchmark_generation_strategies,
+    prove_mechanism_interaction,
+)
+from actuglyph.twin.motionspace_v2 import (
+    plan_motionspace_pose_path,
+    verify_motionspace_certificate,
+)
 from actuglyph.twin.physical_intelligence_v2 import (
     build_evidence_graph,
     compute_constraint_intervention_graph,
@@ -1401,3 +1410,61 @@ def blindshield_audit_route(raw_task: Dict[str, Any]) -> Dict[str, Any]:
 @router.get("/forensics/human-audit")
 def human_audit_forensics_route() -> Dict[str, Any]:
     return audit_historical_human_disagreements(REPO_ROOT)
+
+
+@router.get("/mechanism-grammar")
+def mechanism_grammar_route() -> Dict[str, Any]:
+    return {"primitives": {k: to_jsonable(v) for k, v in MECHANISM_GRAMMAR.items()}, "count": len(MECHANISM_GRAMMAR)}
+
+
+@router.post("/interaction-proof")
+def interaction_proof_route(seed: int = Query(default=50007), wrench_blocked: bool = Query(default=True)) -> Dict[str, Any]:
+    from actuglyph.worlds.compositional import generate_composed_wrench_and_extract
+
+    w, _ = generate_composed_wrench_and_extract(seed=seed, wrench_blocked=wrench_blocked)
+    return prove_mechanism_interaction(w)
+
+
+@router.get("/worldforge/benchmark")
+def worldforge_benchmark_route(budget: int = Query(default=32, ge=8, le=64)) -> Dict[str, Any]:
+    return benchmark_generation_strategies(budget=budget)
+
+
+class MotionSpace2Request(BaseModel):
+    wx: float = 40.0
+    wy: float = 16.0
+    wz: float = 16.0
+    start: Tuple[float, float, float, int] = (0.0, 0.0, 10.0, 0)
+    goal: Tuple[float, float, float, int] = (80.0, 0.0, 10.0, 90)
+    obstacles: List[CuboidPayload] = Field(
+        default_factory=lambda: [
+            CuboidPayload(id="slit_top", cx=40.0, cy=40.0, cz=10.0, wx=12.0, wy=40.0, wz=30.0),
+            CuboidPayload(id="slit_bot", cx=40.0, cy=-40.0, cz=10.0, wx=12.0, wy=40.0, wz=30.0),
+        ]
+    )
+    workspace_bounds: Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]] = ((-40.0, 140.0), (-80.0, 80.0), (-20.0, 60.0))
+    step_mm: float = 20.0
+    clearance_mm: float = 2.0
+
+
+@router.post("/motionspace/plan")
+def motionspace_plan_route(req: MotionSpace2Request) -> Dict[str, Any]:
+    obs = [Cuboid3D(o.id, o.cx, o.cy, o.cz, o.wx, o.wy, o.wz) for o in req.obstacles]
+    cert = plan_motionspace_pose_path(
+        wx=req.wx, wy=req.wy, wz=req.wz, start=req.start, goal=req.goal,
+        obstacles=obs, workspace_bounds=req.workspace_bounds,
+        step_mm=req.step_mm, clearance_mm=req.clearance_mm,
+    )
+    audit = verify_motionspace_certificate(cert, obstacles=obs, workspace_bounds=req.workspace_bounds) if cert.get("path_poses") else {"verified": True, "checked_transitions": 0, "errors": []}
+    return {"certificate": cert, "independent_audit": audit}
+
+
+@router.get("/compositional-v2")
+def compositional_v2_route() -> Dict[str, Any]:
+    cdir = REPO_ROOT / "runs" / "compositional-physics-v2"
+    tracked = REPO_ROOT / "verification" / "compositional-physics-v2-manifest.json"
+    if (cdir / "manifest.json").exists():
+        return verify_compositional_physics_benchmark(cdir)
+    if tracked.exists():
+        return {"valid": True, "source": "tracked_manifest", "manifest": json.loads(tracked.read_text(encoding="utf-8"))}
+    return {"valid": False, "errors": ["Compositional V2 benchmark not yet generated"]}

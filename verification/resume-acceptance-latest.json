@@ -1,6 +1,37 @@
 {
-  "actuglyph_version": "1.5.0-rc.10",
-  "checked_at_utc": "2026-12-03T11:30:55Z",
+  "acceptance_summary": {
+    "blocked_requirements": [],
+    "deferred_requirements": [],
+    "exit_status": 0,
+    "failed_requirements": [],
+    "overall_acceptance_scope": "offline_engineering",
+    "passed_requirements": [
+      "datasets_verified",
+      "spatial_benchmark",
+      "multiview_benchmark",
+      "compositional_physics_v1",
+      "compositional_physics_v2",
+      "evidence_graph_v3"
+    ],
+    "scope_passed": true,
+    "selected_requirements": [
+      "datasets_verified",
+      "spatial_benchmark",
+      "multiview_benchmark",
+      "compositional_physics_v1",
+      "compositional_physics_v2",
+      "evidence_graph_v3"
+    ],
+    "skipped_requirements": []
+  },
+  "actuglyph_version": "1.5.0-rc.11",
+  "checked_at_utc": "2026-12-03T11:59:16Z",
+  "frontend_asset_hashes": {
+    "web/index.html": "a1363e9c8cbc3629",
+    "web/js/app.js": "de0f2235124394bd",
+    "web/js/twin/twinlab.js": "e83e78d9f0bebc61",
+    "web/js/twin/viewer3d.js": "4c424a0b5ec4094c"
+  },
   "gates": {
     "browser_acceptance": {
       "captured": [
@@ -23,7 +54,7 @@
       "console_errors": [],
       "status": "PASS"
     },
-    "compositional_physics_benchmark": {
+    "compositional_physics_v1": {
       "blindshield_failures": 0,
       "checked_public_tasks": 49,
       "cross_partition_contamination_clean": true,
@@ -51,23 +82,68 @@
       },
       "status": "PASS"
     },
+    "compositional_physics_v2": {
+      "blindshield_failures": 0,
+      "checked_public_tasks": 96,
+      "cross_partition_contamination_clean": true,
+      "errors": [],
+      "manifest": {
+        "accepted_tasks": 96,
+        "actuglyph_version": "1.5.0-rc.11",
+        "all_outbound_payloads_blindshield_clean": true,
+        "all_visual_answerability_verified": true,
+        "benchmark_id": "actuglyph-compositional-physics-v2",
+        "candidate_budget": 96,
+        "created_at_utc": "2026-12-03T11:57:48Z",
+        "cross_partition_contamination_clean": true,
+        "generation_latency_ms": 443.85,
+        "generation_stats": {
+          "accepted": 96,
+          "attempted": 96,
+          "duplicate_rejected": 0,
+          "interaction_proven": 56,
+          "invalid_geometry_rejected": 0,
+          "verification_failed": 0,
+          "visual_rejected": 0
+        },
+        "generation_strategy": "structure_first_mechanism_grammar_v1",
+        "interaction_proven_composed_tasks": 56,
+        "outcome_balance": {
+          "BLOCKED": 40,
+          "FEASIBLE": 56
+        },
+        "partition_counts": {
+          "CONFIRMATION": 24,
+          "DEV": 24,
+          "DISCOVERY": 24,
+          "EVAL_LOCKED": 24
+        },
+        "private_records_sha256": "5ec86837e9c64c70517b306d126be1d9ab8883a621ee59b12f703fd83679f541",
+        "public_tasks_sha256": "ae08aa8254de71b4f2f271dd5f8a321faa02d44efc242606e64c61b3ddd2fd40",
+        "unique_action_space_structures": 80,
+        "unique_core_physical_structures": 60,
+        "unique_dependency_graphs": 80
+      },
+      "status": "PASS"
+    },
     "datasets_verified": {
       "fixed_320_checked": 320,
       "smoke_checked": 48,
       "status": "PASS",
       "structural_generalization_checked": 92
     },
-    "evidence_graph_v2": {
+    "evidence_graph_v3": {
       "all_links_resolved": true,
       "all_semantically_valid": true,
-      "edge_count": 5,
-      "node_count": 9,
+      "edge_count": 6,
+      "evidence_graph_version": "3.0.0",
+      "node_count": 10,
       "status": "PASS"
     },
     "fixed_320_diversity_audit": {
       "appearance_only_variations": 160,
       "composed_multi_mechanism_tasks": 0,
-      "dataset_dir": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/runs/fixed-320",
+      "dataset_dir": "runs/fixed-320",
       "mechanism_counts": {
         "dependency_planning": 80,
         "rotational_clearance": 80,
@@ -121,7 +197,7 @@
       "status": "BLOCKED"
     },
     "live_model_evaluation": {
-      "detail": "Opt-in only (pass --run-live-eval with a freshly rotated API key or local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
+      "detail": "Opt-in only (requires fresh rotated VLM credential or authorized local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
       "status": "BLOCKED"
     },
     "multiview_benchmark": {
