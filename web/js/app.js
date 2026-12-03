@@ -695,6 +695,52 @@
       };
     }
 
+    // Frontier 2026 Shortcut, Visual-Necessity & 3-Stage Physical IR Lab (GroundBench / PhysVista / Sketch-to-IR)
+    const scSec = document.createElement("section");
+    scSec.className = "panel";
+    scSec.innerHTML = `
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Shortcut Resistance, Visual Necessity &amp; 3-Stage Physical IR Audit</h2>
+          <p class="muted" style="margin:2px 0 0;font-size:12px;">Proves no-vision text-only shortcuts cannot solve ActuGlyph cohorts and decomposes model reasoning into Perception → Geometry → Verdict.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="psShortcutAuditBtn">Run 4-Condition Shortcut &amp; IR Audit</button>
+      </div>
+      <div id="psShortcutOut" class="muted" style="font-size:12.5px;">Click <strong>Run 4-Condition Shortcut &amp; IR Audit</strong> to inspect the v3-clean No-Vision Ceiling, 4-condition GroundBench-style counterfactual battery, and 3-stage Physical IR diagnosis.</div>`;
+    el.appendChild(scSec);
+
+    document.getElementById("psShortcutAuditBtn").onclick = async () => {
+      const out = document.getElementById("psShortcutOut");
+      out.textContent = "Running shortcut resistance & 4-condition counterfactual audit…";
+      try {
+        const [dsAudit, v3Audit, battery] = await Promise.all([
+          api("/v1/twin/shortcut-audit/dataset/structural-generalization"),
+          api("/v1/twin/shortcut-audit/dataset/compositional-physics-v3-clean"),
+          api(`/v1/twin/shortcut-audit/battery?template=${encodeURIComponent(p.template)}&seed=${encodeURIComponent(p.seed)}`, { method: "POST" }),
+        ]);
+        const gt = battery.ground_truth_ir;
+        const irShortcutProbe = await api("/v1/twin/shortcut-audit/ir-verify", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ground_truth_ir: gt,
+            predicted_ir: { component_count: 1, blocking_obstacle_id: "wrong_part", estimated_signed_margin_mm: -9.0, predicted_decision: gt.base_decision },
+          }),
+        });
+        out.innerHTML = `
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div class="metric-card"><div class="metric-label">Structural-Gen Visual Necessity</div><div class="metric-val">${dsAudit.available ? (dsAudit.visual_necessity_anti_shortcut_score * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${esc(dsAudit.classification || "N/A")} · ${dsAudit.task_id_keyword_leaks ?? 0} keyword leaks</div></div>
+            <div class="metric-card"><div class="metric-label">No-Vision Text-Only Ceiling</div><div class="metric-val">${dsAudit.available ? (dsAudit.no_vision_majority_baseline * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">v3-clean audit caught option-order lockstep (${esc(v3Audit.classification || "N/A")})</div></div>
+            <div class="metric-card"><div class="metric-label">IR Shortcut Detector Demo</div><div style="margin-top:6px;"><span class="sci-badge sci-uncertain">${esc(irShortcutProbe.diagnosis)}</span></div><div class="metric-note">Catches right verdict with wrong perception/geometry</div></div>
+          </div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Condition</th><th>Purpose</th><th>Verified Outcome</th></tr></thead><tbody>
+            ${battery.conditions.map(c => `<tr><td class="mono"><strong>${esc(c.condition_id)}</strong></td><td>${esc(c.diagnostic_purpose)}</td><td><span class="sci-badge ${c.verdict_flipped ? "sci-blocked" : "sci-feasible"}">${esc(c.verified_decision)}${c.verdict_flipped ? " (Flipped)" : c.geometry_hash_preserved ? " (Geom Preserved)" : ""}</span></td></tr>`).join("")}
+          </tbody></table></div>`;
+        toast(`Shortcut Audit complete: VNAS=${dsAudit.visual_necessity_anti_shortcut_score ?? "N/A"}`);
+      } catch (e) {
+        out.innerHTML = formatActionableError(e, "Shortcut & Physical IR Audit");
+      }
+    };
+
     renderPacerResults();
   }
 

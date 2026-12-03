@@ -1534,3 +1534,42 @@ def compositional_v3_clean_route() -> Dict[str, Any]:
     if tracked.exists():
         return {"valid": True, "source": "tracked_manifest", "manifest": json.loads(tracked.read_text(encoding="utf-8"))}
     return {"valid": False, "errors": ["Compositional V3-clean benchmark not yet generated"]}
+
+
+class PhysicalIRVerifyRequest(BaseModel):
+    ground_truth_ir: Dict[str, Any]
+    predicted_ir: Dict[str, Any]
+    margin_tolerance_mm: float = 2.0
+
+
+@router.get("/shortcut-audit/dataset/{dataset_name}")
+def shortcut_audit_dataset_route(dataset_name: str) -> Dict[str, Any]:
+    from actuglyph.twin.shortcut_audit import audit_dataset_shortcut_resistance
+
+    dname = _safe_id(dataset_name)
+    return audit_dataset_shortcut_resistance(REPO_ROOT / "runs" / dname)
+
+
+@router.post("/shortcut-audit/battery")
+def shortcut_audit_battery_route(
+    template: str = Query(default="battery_bay"),
+    seed: int = Query(default=42),
+    base_margin_mm: float = Query(default=6.0),
+) -> Dict[str, Any]:
+    from actuglyph.twin.shortcut_audit import build_factorized_diagnostic_battery
+
+    try:
+        return build_factorized_diagnostic_battery(template=template, seed=seed, base_margin_mm=base_margin_mm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/shortcut-audit/ir-verify")
+def shortcut_audit_ir_verify_route(req: PhysicalIRVerifyRequest) -> Dict[str, Any]:
+    from actuglyph.twin.shortcut_audit import evaluate_physical_ir_submission
+
+    return evaluate_physical_ir_submission(
+        req.ground_truth_ir,
+        req.predicted_ir,
+        margin_tolerance_mm=req.margin_tolerance_mm,
+    )

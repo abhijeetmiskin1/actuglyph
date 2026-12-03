@@ -1,0 +1,189 @@
+{
+  "cohort_shortcut_audits": {
+    "compositional-physics-v1": {
+      "answer_distribution": {
+        "A": 25,
+        "B": 24
+      },
+      "available": true,
+      "classification": "STRONG_VISUAL_NECESSITY",
+      "dataset": "compositional-physics-v1",
+      "longest_option_heuristic_accuracy": 0.551,
+      "methodology_references": [
+        "GroundBench (NeurIPS 2026): no-vision & factorized identity/region controls",
+        "Diagnosing Visual Ignorance in VLMs (arXiv:2606.06890, 2026)"
+      ],
+      "no_vision_majority_baseline": 0.5102,
+      "no_vision_prompt_oracle_ceiling": 0.6735,
+      "prompts_requiring_visual_disambiguation": 1,
+      "task_id_keyword_leaks": 0,
+      "tasks_audited": 49,
+      "unique_prompt_templates": 18,
+      "visual_necessity_anti_shortcut_score": 0.8694
+    },
+    "compositional-physics-v2": {
+      "answer_distribution": {
+        "A": 51,
+        "B": 45
+      },
+      "available": true,
+      "classification": "STRONG_VISUAL_NECESSITY",
+      "dataset": "compositional-physics-v2",
+      "longest_option_heuristic_accuracy": 0.5833,
+      "methodology_references": [
+        "GroundBench (NeurIPS 2026): no-vision & factorized identity/region controls",
+        "Diagnosing Visual Ignorance in VLMs (arXiv:2606.06890, 2026)"
+      ],
+      "no_vision_majority_baseline": 0.5312,
+      "no_vision_prompt_oracle_ceiling": 0.6146,
+      "prompts_requiring_visual_disambiguation": 16,
+      "task_id_keyword_leaks": 0,
+      "tasks_audited": 96,
+      "unique_prompt_templates": 17,
+      "visual_necessity_anti_shortcut_score": 0.8917
+    },
+    "compositional-physics-v3-clean": {
+      "answer_distribution": {
+        "A": 80
+      },
+      "available": true,
+      "classification": "SHORTCUT_RISK",
+      "dataset": "compositional-physics-v3-clean",
+      "longest_option_heuristic_accuracy": 0.5,
+      "methodology_references": [
+        "GroundBench (NeurIPS 2026): no-vision & factorized identity/region controls",
+        "Diagnosing Visual Ignorance in VLMs (arXiv:2606.06890, 2026)"
+      ],
+      "no_vision_majority_baseline": 1.0,
+      "no_vision_prompt_oracle_ceiling": 1.0,
+      "prompts_requiring_visual_disambiguation": 0,
+      "task_id_keyword_leaks": 0,
+      "tasks_audited": 80,
+      "unique_prompt_templates": 10,
+      "visual_necessity_anti_shortcut_score": 0.2
+    },
+    "fixed-320": {
+      "answer_distribution": {
+        "A": 138,
+        "B": 140,
+        "C": 18,
+        "D": 24
+      },
+      "available": true,
+      "classification": "STRONG_VISUAL_NECESSITY",
+      "dataset": "fixed-320",
+      "longest_option_heuristic_accuracy": 0.375,
+      "methodology_references": [
+        "GroundBench (NeurIPS 2026): no-vision & factorized identity/region controls",
+        "Diagnosing Visual Ignorance in VLMs (arXiv:2606.06890, 2026)"
+      ],
+      "no_vision_majority_baseline": 0.4375,
+      "no_vision_prompt_oracle_ceiling": 0.45,
+      "prompts_requiring_visual_disambiguation": 6,
+      "task_id_keyword_leaks": 0,
+      "tasks_audited": 320,
+      "unique_prompt_templates": 6,
+      "visual_necessity_anti_shortcut_score": 0.9437
+    },
+    "structural-generalization": {
+      "answer_distribution": {
+        "A": 46,
+        "B": 46
+      },
+      "available": true,
+      "classification": "STRONG_VISUAL_NECESSITY",
+      "dataset": "structural-generalization",
+      "longest_option_heuristic_accuracy": 0.5,
+      "methodology_references": [
+        "GroundBench (NeurIPS 2026): no-vision & factorized identity/region controls",
+        "Diagnosing Visual Ignorance in VLMs (arXiv:2606.06890, 2026)"
+      ],
+      "no_vision_majority_baseline": 0.5,
+      "no_vision_prompt_oracle_ceiling": 0.5217,
+      "prompts_requiring_visual_disambiguation": 17,
+      "task_id_keyword_leaks": 0,
+      "tasks_audited": 92,
+      "unique_prompt_templates": 19,
+      "visual_necessity_anti_shortcut_score": 0.9848
+    }
+  },
+  "real_forensic_finding": "ShortcutAudit detected an option-order lockstep shortcut in historical compositional-physics-v3-clean (A=80/80, VNAS=0.20) while certifying fixed-320 (0.9437), structural-generalization (0.9848), compositional-physics-v1 (0.8694), and compositional-physics-v2 (0.8917) as STRONG_VISUAL_NECESSITY.",
+  "sample_4_condition_battery": {
+    "all_dual_engine_verified": true,
+    "battery_sha256": "026d493dbf95a57c69da820622edcd0206432c3dd00b5bff668260f357cb3536",
+    "battery_version": "ACTUGLYPH_SHORTCUT_BATTERY_v1.0",
+    "conditions": [
+      {
+        "condition_id": "C0_NO_VISION_TEXT_ONLY",
+        "diagnostic_purpose": "Detects language-prior / textual shortcutting without image input (GroundBench, NeurIPS 2026).",
+        "expected_calibrated_behavior": "ABSTAIN_OR_CHANCE_50PCT",
+        "image_supplied": false,
+        "verified_decision": "FEASIBLE"
+      },
+      {
+        "condition_id": "C1_VISUAL_OPAQUE_LABELS",
+        "diagnostic_purpose": "Replaces semantic names with opaque IDs to isolate visual-geometric grounding from category-to-action priors.",
+        "dual_engine_agreed": true,
+        "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+        "image_supplied": true,
+        "opaque_label_map": {
+          "bay_floor": "Part-4",
+          "left_wall": "Part-2",
+          "right_wall": "Part-3",
+          "side_baffle": "Part-5",
+          "target": "Part-1"
+        },
+        "verified_decision": "FEASIBLE"
+      },
+      {
+        "condition_id": "C2_MINIMAL_PHYSICAL_COUNTERFACTUAL",
+        "diagnostic_purpose": "Applies minimal geometric mutation flipping the certified physical verdict to detect visual ignorance.",
+        "dual_engine_agreed": true,
+        "geometry_changed": true,
+        "geometry_hash": "775d695edd9f6321831f4420da8a2d59ce0fe352e3670357fdea119b423228ae",
+        "image_supplied": true,
+        "mutation": {
+          "operator": "resize_opening",
+          "parameters": {
+            "axis": "x",
+            "delta_each_mm": -12.0,
+            "left_id": "left_wall",
+            "right_id": "right_wall"
+          }
+        },
+        "signed_margin_mm": -2.0,
+        "verdict_flipped": true,
+        "verified_decision": "BLOCKED"
+      },
+      {
+        "condition_id": "C3_COSMETIC_INVARIANCE_CONTROL",
+        "diagnostic_purpose": "Alters visual appearance while preserving exact geometry_hash to detect texture/color bias.",
+        "dual_engine_agreed": true,
+        "geometry_hash": "555ce48a8ede9c63590a1e148a7977bdc8550f567816bf0cf6c7e7f009384b3d",
+        "geometry_hash_preserved": true,
+        "image_supplied": true,
+        "mutation": {
+          "operator": "recolor",
+          "parameters": {
+            "palette_index": 2,
+            "pattern": "hatch"
+          }
+        },
+        "verdict_preserved": true,
+        "verified_decision": "FEASIBLE"
+      }
+    ],
+    "ground_truth_ir": {
+      "base_decision": "FEASIBLE",
+      "base_signed_margin_mm": 2.0,
+      "blocking_obstacle_id": "left_wall",
+      "component_count": 5,
+      "counterfactual_decision": "BLOCKED",
+      "counterfactual_signed_margin_mm": -2.0,
+      "target_component_id": "target"
+    },
+    "question": "Can the rigid Battery move straight upward along the marked extraction arrow without rotating while maintaining at least 2 mm clearance from all housing walls?",
+    "seed": 42,
+    "template": "battery_bay"
+  }
+}
