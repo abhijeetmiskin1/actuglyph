@@ -1,9 +1,9 @@
-"""Idempotent single-command host acceptance runner for ActuGlyph v1.5.0-rc.2 (Directive 13 Sec 63).
+"""Idempotent single-command host acceptance runner for ActuGlyph (Directive 13 & 20).
 
 Reconciles repository revision, checks all verified datasets (smoke, fixed-320, structural-generalization,
 spatial-benchmark, multiview-spatial-v1), checks Playwright browser readiness, honestly reports
-human-review validity (flagging the historical 20/20 'A' audit as potentially compromised), and
-never auto-spends on external VLM APIs unless `--run-live-eval` is explicitly passed.
+owner-deferred human validation (S09), supports `--dry-run` and `--strict`, and never auto-spends
+on external VLM APIs unless `--run-live-eval` is explicitly passed.
 """
 
 from __future__ import annotations
@@ -27,9 +27,30 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="ActuGlyph idempotent acceptance runner")
+    ap = argparse.ArgumentParser(description="ActuGlyph consolidated idempotent acceptance runner")
     ap.add_argument("--run-live-eval", action="store_true", help="Explicitly authorize live VLM API evaluation (never auto-spends without this flag)")
+    ap.add_argument("--dry-run", action="store_true", help="Print planned acceptance checks without executing or writing artifacts (never counts as acceptance)")
+    ap.add_argument("--strict", action="store_true", help="Return nonzero exit status if any required offline dataset/audit gate fails")
     args = ap.parse_args()
+
+    if args.dry_run:
+        print(json.dumps({
+            "mode": "DRY_RUN_NOT_ACCEPTANCE",
+            "actuglyph_version": __version__,
+            "repo_root": str(REPO_ROOT),
+            "planned_gates": [
+                "datasets_verified",
+                "spatial_benchmark",
+                "multiview_benchmark",
+                "fixed_320_diversity_audit",
+                "browser_acceptance",
+                "live_model_evaluation",
+                "human_visual_validation",
+            ],
+            "live_eval_authorized": bool(args.run_live_eval),
+            "human_validation_status": "DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING",
+        }, indent=2, sort_keys=True))
+        return 0
 
     out_path = REPO_ROOT / "verification" / "resume-acceptance-latest.json"
     summary: Dict[str, Any] = {
@@ -63,7 +84,7 @@ def main() -> int:
     # 3. Structural diversity audit (locked fixed-320)
     summary["gates"]["fixed_320_diversity_audit"] = audit_structural_diversity(REPO_ROOT / "runs" / "fixed-320")
 
-    # 4. Browser verification readiness (Playwright check — never fakes browser acceptance)
+    # 4. Browser verification readiness (never fakes browser acceptance)
     pw_available = importlib.util.find_spec("playwright") is not None
     browser_report = REPO_ROOT / "verification" / "browser-ui-verification.json"
     if browser_report.exists():
@@ -104,11 +125,12 @@ def main() -> int:
             "detail": "Opt-in only (pass --run-live-eval with a freshly rotated API key or local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
         }
 
-    # 6. Human visual validation gate (honestly flags historical 20/20 'A' bias)
+    # 6. Human visual validation gate (deferred by owner; honestly flags historical 20/20 'A' bias)
     agreement = get_review_agreement()
     fresh_cohort = REPO_ROOT / "runs" / "human-audit" / "blind_review_fresh_v3.jsonl"
     summary["gates"]["human_visual_validation"] = {
         "status": "BLOCKED",
+        "owner_status": "DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING",
         "historical_audit_classification": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION_VISUAL_VALIDITY_NOT_ESTABLISHED",
         "historical_summary": agreement,
         "fresh_blind_cohort_ready": fresh_cohort.exists(),
@@ -118,6 +140,8 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
     print(json.dumps(summary, indent=2, sort_keys=True))
+    if args.strict and any(summary["gates"][k].get("status") == "FAIL" for k in ("datasets_verified", "multiview_benchmark")):
+        return 1
     return 0
 
 

@@ -305,16 +305,51 @@ window.AGTwinLabUI = (() => {
         };
       } else if (activeTab === "discovery") {
         body.innerHTML = `
-          <div style="font-size:12px;margin-bottom:8px;">Discovery Intelligence — Failure Fingerprints &amp; Targeted Verified Synthesis</div>
+          <div style="font-size:12px;margin-bottom:8px;">Autonomous Research Control — Autopilot · Frontier · Mutation Timeline · 2D Boundary</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
             <select id="dcWeakness" class="select" aria-label="Weakness target"><option value="clearance_boundary">Clearance Boundary</option><option value="appearance_sensitivity">Appearance Sensitivity</option><option value="spatial_planning_detour">Spatial Detour</option></select>
             <select id="dcPart" class="select" aria-label="Target partition"><option value="DISCOVERY">DISCOVERY</option><option value="CONFIRMATION">CONFIRMATION</option></select>
           </div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" id="dcFpBtn">Load Fingerprints</button>
-            <button class="btn btn-primary btn-sm" id="dcSynthBtn" style="flex:1;">Create &amp; Synthesize</button>
+          <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="dcAutopilotBtn">Run Autopilot</button>
+            <button class="btn btn-secondary btn-sm" id="dcSynthBtn">Synthesize</button>
+            <button class="btn btn-outline btn-sm" id="dcFpBtn">Fingerprints</button>
+            <button class="btn btn-outline btn-sm" id="dcMutChainBtn">Mutation Chain</button>
+            <button class="btn btn-outline btn-sm" id="dcMap2dBtn">2D Boundary</button>
           </div>
-          <pre class="code-box" id="dcOut" style="max-height:210px;">Load real archived pilot fingerprints or synthesize verified targeted tasks into DISCOVERY / CONFIRMATION partitions.</pre>`;
+          <div style="display:flex;gap:4px;margin-bottom:8px;">
+            <button class="btn btn-ghost btn-sm" id="dcPauseBtn" disabled>Pause</button>
+            <button class="btn btn-ghost btn-sm" id="dcResumeBtn" disabled>Resume</button>
+            <button class="btn btn-ghost btn-sm" id="dcCancelBtn" disabled>Cancel</button>
+          </div>
+          <pre class="code-box" id="dcOut" style="max-height:210px;">Run Discovery Autopilot, compose verified mutation chains, explore 2D boundaries, or load archived pilot fingerprints.</pre>`;
+        let activeCampId = null;
+        const enableLifecycle = cid => {
+          activeCampId = cid;
+          ["dcPauseBtn", "dcResumeBtn", "dcCancelBtn"].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = !cid; });
+        };
+        const callLifecycle = async action => {
+          if (!activeCampId) return;
+          try {
+            const st = await api(`/v1/twin/campaigns/${activeCampId}/lifecycle`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+            document.getElementById("dcOut").textContent = JSON.stringify(st, null, 2);
+            toast(`Campaign ${activeCampId}: ${st.campaign_status}`);
+          } catch (e) { toast(`Lifecycle error: ${e.message}`); }
+        };
+        document.getElementById("dcPauseBtn").onclick = () => callLifecycle("pause");
+        document.getElementById("dcResumeBtn").onclick = () => callLifecycle("resume");
+        document.getElementById("dcCancelBtn").onclick = () => callLifecycle("cancel");
+        document.getElementById("dcAutopilotBtn").onclick = async () => {
+          try {
+            const r = await api("/v1/twin/autopilot/run", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ spec: { name: "TwinLab Autopilot", weakness_type: document.getElementById("dcWeakness").value, partition: document.getElementById("dcPart").value, request_budget: 12, generation_count: 4, margin_mm: 4.0 } }),
+            });
+            enableLifecycle(r.campaign_id);
+            document.getElementById("dcOut").textContent = JSON.stringify(r, null, 2);
+            toast(`Autopilot: ${r.autopilot_status}`);
+          } catch (e) { toast(`Autopilot error: ${e.message}`); }
+        };
         document.getElementById("dcFpBtn").onclick = async () => {
           const fp = await api("/v1/twin/campaigns/fingerprints");
           document.getElementById("dcOut").textContent = JSON.stringify({ evidence_type: fp.evidence_type, valid_failures: fp.valid_reasoning_failures, transport_429_excluded: fp.transport_failures_excluded_from_reasoning, fingerprints: fp.fingerprints }, null, 2);
@@ -322,18 +357,54 @@ window.AGTwinLabUI = (() => {
         };
         document.getElementById("dcSynthBtn").onclick = async () => {
           const camp = await api("/v1/twin/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Studio Discovery Run", request_budget: 24, generation_limit: 6 }) });
+          enableLifecycle(camp.campaign_id);
           const syn = await api(`/v1/twin/campaigns/${camp.campaign_id}/synthesize`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ weakness_type: document.getElementById("dcWeakness").value, partition: document.getElementById("dcPart").value, count: 4 }) });
           document.getElementById("dcOut").textContent = JSON.stringify({ campaign_id: camp.campaign_id, partition: syn.partition, accepted: syn.accepted_count, isolated: syn.partition_isolation.isolated }, null, 2);
           toast(`Synthesized ${syn.accepted_count} verified tasks (${syn.partition})`);
         };
+        document.getElementById("dcMutChainBtn").onclick = async () => {
+          const mc = await api("/v1/twin/mutations/compose", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: 6.0, mutations: [{ operator: "recolor", parameters: { palette_index: 2 } }, { operator: "resize_opening", parameters: { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: -12.0 } }] }),
+          });
+          document.getElementById("dcOut").textContent = JSON.stringify({ initial: mc.initial_decision, final: mc.final_decision, flipped: mc.net_answer_flipped, lineage: mc.lineage.map(s => ({ step: s.step, op: s.operator, dec: s.decision, dna: s.scene_dna })) }, null, 2);
+          toast(`Mutation chain verified (${mc.steps_applied} steps, flipped=${mc.net_answer_flipped})`);
+        };
+        document.getElementById("dcMap2dBtn").onclick = async () => {
+          const bm = await api("/v1/twin/boundary/map-2d", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, margins_mm: [-6.0, -2.0, 2.0, 6.0], shift_dx_mm: [-2.0, 0.0, 2.0] }),
+          });
+          document.getElementById("dcOut").textContent = JSON.stringify({ grid: bm.grid_shape, summary: bm.sampled_physical_summary, model_boundary: bm.empirical_model_boundary, scope_note: bm.scope_note }, null, 2);
+          toast(`2D Boundary Map: ${bm.sampled_physical_summary.feasible} feasible / ${bm.sampled_physical_summary.blocked} blocked`);
+        };
       } else if (activeTab === "evidence") {
         const rec = await api("/v1/twin/evidence/recorded-failure");
         body.innerHTML = `
-          <div style="font-size:12px;margin-bottom:6px;"><span class="sci-badge sci-info">${esc(rec.evidence_type || "RECORDED_REAL_INFERENCE")}</span> Recorded Failure &amp; Evidence Inspector</div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <button class="btn btn-secondary btn-sm" id="evExportBundle" style="flex:1;">Export Experiment Bundle</button>
+          <div style="font-size:12px;margin-bottom:6px;"><span class="sci-badge sci-info">${esc(rec.evidence_type || "RECORDED_REAL_INFERENCE")}</span> Evidence · Regressions · Atlas · Research Capsule 2.0</div>
+          <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="evCapsuleBtn">Export &amp; Verify Capsule</button>
+            <button class="btn btn-secondary btn-sm" id="evAtlasBtn">Intelligence Atlas</button>
+            <button class="btn btn-outline btn-sm" id="evRegCreateBtn">+ Regression Case</button>
+            <button class="btn btn-outline btn-sm" id="evExportBundle">Bundle</button>
           </div>
-          <pre class="code-box" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
+          <pre class="code-box" id="evOut" style="max-height:220px;">${esc(JSON.stringify(rec.available ? { source: rec.source_file, note: rec.note, task_id: rec.data?.task_id, reduction: rec.data?.counterforge?.complexity_reduction } : rec, null, 2))}</pre>`;
+        document.getElementById("evCapsuleBtn").onclick = async () => {
+          const cap = await api("/v1/twin/capsules/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: 6.0 }) });
+          const ver = await api("/v1/twin/capsules/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cap) });
+          document.getElementById("evOut").textContent = JSON.stringify({ capsule_version: cap.capsule_version, verification: ver }, null, 2);
+          toast(`Research Capsule 2.0 verified=${ver.verified}`);
+        };
+        document.getElementById("evAtlasBtn").onclick = async () => {
+          const atlas = await api("/v1/twin/atlas");
+          document.getElementById("evOut").textContent = JSON.stringify({ ci_method: atlas.ci_method, pilot: atlas.historical_pilot_summary, dimensions: atlas.dimensions }, null, 2);
+          toast(`Loaded Intelligence Atlas (${atlas.dimensions.length} dimensions)`);
+        };
+        document.getElementById("evRegCreateBtn").onclick = async () => {
+          const reg = await api("/v1/twin/regressions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: 6.0, failure_signature: "clearance_misunderstanding", original_model_answer: "B" }) });
+          document.getElementById("evOut").textContent = JSON.stringify({ regression_id: reg.regression_id, partition: reg.partition, required_decision: reg.required_physical_decision, scene_dna: reg.scene_dna }, null, 2);
+          toast(`Created regression case ${reg.regression_id}`);
+        };
         document.getElementById("evExportBundle").onclick = async () => {
           const b = await api(`/v1/twin/scenes/${sess.session_id}/export/experiment-bundle`);
           const blob = new Blob([JSON.stringify(b, null, 2)], { type: "application/json" });
