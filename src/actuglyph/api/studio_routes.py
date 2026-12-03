@@ -70,11 +70,23 @@ def _safe_name(val: str) -> str:
     return val
 
 
+ALL_COHORTS = (
+    "smoke",
+    "pilot",
+    "fixed-320",
+    "structural-generalization",
+    "compositional-physics-v1",
+    "compositional-physics-v2",
+    "compositional-physics-v3-clean",
+    "compositional-physics-v3.1-debiased",
+)
+
+
 @router.get("/v1/studio/overview")
 def studio_overview() -> Dict[str, Any]:
     datasets = []
     total_verified_tasks = 0
-    for name in ("smoke", "pilot", "fixed-320", "structural-generalization"):
+    for name in ALL_COHORTS:
         d = RUNS_DIR / name
         mpath = d / "manifest.json"
         if mpath.exists():
@@ -84,11 +96,12 @@ def studio_overview() -> Dict[str, Any]:
             datasets.append(
                 {
                     "name": name,
-                    "dataset_id": m.get("dataset_id"),
+                    "dataset_id": m.get("dataset_id") or m.get("benchmark_id") or name,
                     "accepted_tasks": acc,
-                    "families": len(m.get("family_ids", [])),
-                    "manifest_sha256": m.get("manifest_sha256", "")[:16],
+                    "families": len(m.get("family_ids", [])) or int(m.get("canonical_core_topologies", 0) or m.get("unique_core_physical_structures", 0)),
+                    "manifest_sha256": (m.get("manifest_sha256") or m.get("public_tasks_sha256") or "")[:16],
                     "created_at_utc": m.get("created_at_utc", ""),
+                    "vnas": m.get("visual_necessity_anti_shortcut_score"),
                 }
             )
 
@@ -124,7 +137,7 @@ def studio_overview() -> Dict[str, Any]:
 @router.get("/v1/studio/datasets")
 def studio_datasets() -> Dict[str, Any]:
     items = []
-    for name in ("smoke", "pilot", "fixed-320", "structural-generalization"):
+    for name in ALL_COHORTS:
         d = RUNS_DIR / name
         mpath = d / "manifest.json"
         if not mpath.exists():
@@ -134,13 +147,15 @@ def studio_datasets() -> Dict[str, Any]:
         items.append(
             {
                 "name": name,
-                "dataset_id": m.get("dataset_id"),
-                "generator_version": m.get("generator_version"),
+                "dataset_id": m.get("dataset_id") or m.get("benchmark_id") or name,
+                "generator_version": m.get("generator_version") or m.get("actuglyph_version"),
                 "created_at_utc": m.get("created_at_utc"),
                 "accepted_tasks": m.get("accepted_tasks", 0),
-                "families": len(m.get("family_ids", [])),
+                "families": len(m.get("family_ids", [])) or int(m.get("canonical_core_topologies", 0) or m.get("unique_core_physical_structures", 0)),
                 "mechanisms": m.get("mechanism_counts", {}),
-                "manifest_sha256": m.get("manifest_sha256", ""),
+                "manifest_sha256": m.get("manifest_sha256") or m.get("public_tasks_sha256") or "",
+                "vnas": m.get("visual_necessity_anti_shortcut_score"),
+                "shortcut_classification": m.get("shortcut_audit_classification"),
                 "diversity": div,
             }
         )
@@ -157,6 +172,10 @@ def studio_dataset_tasks(
 ) -> Dict[str, Any]:
     dname = _safe_name(dataset_name)
     pub_path = RUNS_DIR / dname / "public" / "tasks.jsonl"
+    is_compositional = False
+    if not pub_path.exists():
+        pub_path = RUNS_DIR / dname / "public_tasks.jsonl"
+        is_compositional = True
     if not pub_path.exists():
         raise HTTPException(status_code=404, detail="Dataset public tasks not found")
 
@@ -165,25 +184,31 @@ def studio_dataset_tasks(
     rows = [json.loads(l) for l in pub_path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
     if mechanism:
-        rows = [r for r in rows if r.get("mechanism") == mechanism]
+        rows = [r for r in rows if (r.get("mechanism") or r.get("mechanism_family") or "compositional_physics") == mechanism]
     if q:
         ql = q.strip().lower()
-        rows = [r for r in rows if ql in r.get("task_id", "").lower() or ql in r.get("question", "").lower()]
+        rows = [
+            r for r in rows
+            if ql in (r.get("task_id") or r.get("public_task_id") or "").lower()
+            or ql in (r.get("question") or "").lower()
+        ]
 
     total = len(rows)
     start = (page - 1) * page_size
     sliced = rows[start : start + page_size]
     public_items = []
     for r in sliced:
-        img_name = Path(r.get("image_relpath", "")).name
+        tid = r.get("task_id") or r.get("public_task_id") or "task"
+        img_name = Path(r.get("image_relpath", "")).name if r.get("image_relpath") else ""
         public_items.append(
             {
-                "task_id": r["task_id"],
-                "mechanism": r["mechanism"],
-                "question": r["question"],
-                "options": r["options"],
-                "image_sha256": r["image_sha256"],
-                "image_url": f"/v1/studio/datasets/{dname}/images/{img_name}",
+                "task_id": tid,
+                "mechanism": r.get("mechanism") or r.get("mechanism_family") or "compositional_physics",
+                "question": r.get("question", ""),
+                "options": r.get("options") or r.get("answer_options") or [],
+                "image_sha256": r.get("image_sha256", ""),
+                "image_url": f"/v1/studio/datasets/{dname}/images/{img_name}" if img_name and not is_compositional else "",
+                "partition": r.get("partition"),
             }
         )
     return {"dataset": dname, "page": page, "page_size": page_size, "total": total, "items": public_items}

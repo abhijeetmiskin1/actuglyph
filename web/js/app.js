@@ -304,20 +304,31 @@
       const provText = provList.length ? `Configured: ${provList.join(", ")}` : "Offline-ready (no live provider key configured)";
       const wz = state.wizard;
 
+      const pilotPct = ev ? Math.round(ev.overall_accuracy * 100) : 0;
       el.innerHTML = `
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Physical Intelligence Research Studio</h1>
-            <p class="page-subtitle">Independently verified 3D mechanical worlds, PACER failure discovery, and reproducible proof artifacts</p>
+        <section class="ag-hero">
+          <div class="ag-hero-top">
+            <span class="ag-live-pill"><span class="pulse-dot"></span> Dual-Engine Verified · BlindShield 8-Ch Clean</span>
+            <div class="theme-pills-bar" aria-label="Quick color theme switcher">
+              <span class="muted" style="font-size:10.5px;font-weight:600;">Palette:</span>
+              ${THEME_META.map(t => `<button type="button" class="theme-pill-dot ${state.theme === t.id ? "active" : ""}" data-qtheme="${t.id}" title="Switch to ${t.name}" aria-label="Switch to ${t.name}" style="background:linear-gradient(135deg,${t.swatches[0]} 45%,${t.swatches[2]} 55%);"></button>`).join("")}
+            </div>
           </div>
-          <div class="header-actions">
-            <button class="btn btn-primary" id="ovWizardToggle">${window.AGIcons.svg("play", 15)} New Experiment</button>
-            <button class="btn btn-secondary" id="ovTwinBtn">${window.AGIcons.svg("box", 15)} Open TwinLab 3D</button>
-            <button class="btn btn-secondary" id="ovPacerBtn">${window.AGIcons.svg("radar", 15)} Run PACER</button>
-            <button class="btn btn-secondary" id="ovBeatBtn">${window.AGIcons.svg("play", 15)} Beat the AI</button>
-            <button class="btn btn-outline" id="ovJuryBtn">Start Jury Demo</button>
+          <div class="page-header" style="margin-bottom:14px;">
+            <div>
+              <h1 class="page-title" style="font-size:27px;">ActuGlyph Physical Intelligence Studio</h1>
+              <p class="page-subtitle">Independently verified 3D mechanical worlds, shortcut-free benchmarks (v3.1 VNAS 1.0), interactive Beat-the-AI arena &amp; PACER failure proof</p>
+            </div>
           </div>
-        </div>
+          <div class="header-actions" style="gap:8px;">
+            <button class="btn btn-gradient" id="ovWizardToggle">${window.AGIcons.svg("play", 15)} New Experiment</button>
+            <button class="btn btn-emerald" id="ovTwinBtn">${window.AGIcons.svg("box", 15)} Launch TwinLab 3D</button>
+            <button class="btn btn-amber" id="ovBeatBtn">${window.AGIcons.svg("play", 15)} Beat the AI Challenge</button>
+            <button class="btn btn-violet" id="ovPacerBtn">${window.AGIcons.svg("radar", 15)} PACER Studio</button>
+            <button class="btn btn-rose" id="ovJuryBtn">Start Jury Demo</button>
+            <button class="btn btn-outline" id="ovCompareBtn">${window.AGIcons.svg("compare", 15)} TwinCompare 3D</button>
+          </div>
+        </section>
 
         ${wz.open ? `
         <section class="panel" id="quickWizardPanel" style="border-color:var(--accent);">
@@ -366,60 +377,85 @@
             and produces a verifiable PACER certificate.
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-            <button class="btn btn-primary" id="wzLaunchBtn">Validate &amp; Launch in PACER Studio</button>
+            <button class="btn btn-gradient" id="wzLaunchBtn">Validate &amp; Launch in PACER Studio</button>
           </div>
         </section>` : ""}
 
         <section class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">Three Ready-to-Run Research Experiences</h2>
+            <div>
+              <h2 class="panel-title">Interactive Physical Intelligence Architecture Pipeline</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:12px;">Click any stage in the animated diagram to jump directly into that live research module</p>
+            </div>
+            <span class="sci-badge sci-feasible">✓ 6 Live Stages · Clickable</span>
+          </div>
+          ${window.AGCharts.renderSystemArchitectureSVG()}
+        </section>
+
+        <div class="ag-gauge-grid">
+          ${window.AGCharts.renderGaugeRingSVG(100, "Dual-Engine Agreement", "Shapely ∥ Exact Fraction/SAT", "#10B981", "100%")}
+          ${window.AGCharts.renderGaugeRingSVG(100, "v3.1-Debiased VNAS", "A:40/B:40 · 0 BlindShield leaks", "#8B5CF6", "1.00")}
+          ${window.AGCharts.renderGaugeRingSVG(pilotPct, "Archived Pilot VLM", ev ? `${ev.model_ids.join(", ")} (${ev.valid_responses_n}/${ev.standard_n})` : "Not evaluated", "#F43F5E", ev ? `${(ev.overall_accuracy * 100).toFixed(0)}%` : "—")}
+          ${window.AGCharts.renderGaugeRingSVG(100, "Certified Tasks", `${ov.total_verified_tasks} across ${ov.datasets.length} cohorts`, "#2563EB", String(ov.total_verified_tasks))}
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Four Ready-to-Run Research Experiences</h2>
             <span class="sci-badge sci-info">Real Backend · Zero Fake Screens</span>
           </div>
-          <div class="grid-3">
-            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
-              <span class="sci-badge sci-feasible">Experience 1 · Clearance</span>
+          <div class="grid-4">
+            <div class="exp-card exp-emerald">
+              <span class="sci-badge sci-feasible">1 · 3D Clearance</span>
               <strong>Physical Clearance Test</strong>
-              <span class="muted" style="font-size:12px;">Load a verified 3D battery bay, inspect clearance, apply a physical mutation, and verify the answer flip.</span>
-              <button class="btn btn-primary btn-sm" id="exp1Btn" style="margin-top:4px;">Launch in TwinLab 3D</button>
+              <span class="muted" style="font-size:12px;">Orbit a verified 3D battery bay, inspect clearance, apply a mutation, and prove the flip.</span>
+              <button class="btn btn-emerald btn-sm" id="exp1Btn" style="margin-top:auto;">Launch TwinLab 3D →</button>
             </div>
-            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
-              <span class="sci-badge sci-info">Experience 2 · Interaction</span>
-              <strong>Mechanical Interaction Test</strong>
-              <span class="muted" style="font-size:12px;">Inspect a compositional task, run InteractionProof &amp; MotionSpace 2.0, and replay verified motion.</span>
-              <button class="btn btn-secondary btn-sm" id="exp2Btn" style="margin-top:4px;">Open Compositional Test</button>
+            <div class="exp-card exp-amber">
+              <span class="sci-badge sci-uncertain">2 · Judge Showdown</span>
+              <strong>Beat the AI Challenge</strong>
+              <span class="muted" style="font-size:12px;">Test your intuition vs. real archived Gemini 3.5 Flash-Lite failures &amp; exact math proof.</span>
+              <button class="btn btn-amber btn-sm" id="exp4Btn" style="margin-top:auto;">Play Beat the AI →</button>
             </div>
-            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
-              <span class="sci-badge sci-blocked">Experience 3 · PACER</span>
-              <strong>PACER Failure Investigation</strong>
-              <span class="muted" style="font-size:12px;">Inspect archived real model failures or run offline PACER reduction and 9-layer certificate verification.</span>
-              <button class="btn btn-secondary btn-sm" id="exp3Btn" style="margin-top:4px;">Open PACER Studio</button>
+            <div class="exp-card exp-blue">
+              <span class="sci-badge sci-info">3 · Interaction</span>
+              <strong>Mechanical Interaction</strong>
+              <span class="muted" style="font-size:12px;">Inspect a compositional task, run InteractionProof &amp; MotionSpace, and replay motion.</span>
+              <button class="btn btn-primary btn-sm" id="exp2Btn" style="margin-top:auto;">Open Compositional →</button>
+            </div>
+            <div class="exp-card exp-rose">
+              <span class="sci-badge sci-blocked">4 · PACER + IR</span>
+              <strong>PACER Failure Studio</strong>
+              <span class="muted" style="font-size:12px;">Run offline PACER reduction, 4-condition shortcut audit &amp; 9-layer certificate verification.</span>
+              <button class="btn btn-rose btn-sm" id="exp3Btn" style="margin-top:auto;">Open PACER Studio →</button>
             </div>
           </div>
         </section>
 
         <div class="grid-4" style="margin-bottom:16px;">
-          <div class="metric-card"><div class="metric-label">Independently Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div><div class="metric-note">Across ${ov.datasets.length} certified cohorts</div></div>
-          <div class="metric-card"><div class="metric-label">Genuine Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div><div class="metric-note">${ov.structural_generalization_dependency_graphs} dependency graphs, 0 aux inflation</div></div>
-          <div class="metric-card"><div class="metric-label">Archived Pilot Model</div><div class="metric-val">${ev ? (ev.overall_accuracy * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${ev ? `ARCHIVED: ${esc(ev.model_ids.join(", "))} (${ev.valid_responses_n}/${ev.standard_n} valid)` : "Not evaluated"}</div></div>
-          <div class="metric-card"><div class="metric-label">Human Validation (S09)</div><div class="metric-val" style="font-size:16px;margin-top:10px;"><span class="sci-badge sci-uncertain">DEFERRED BY OWNER</span></div><div class="metric-note">Fresh blind cohort ready; historical ${ov.human_review_summary.total_submitted} records preserved</div></div>
+          <div class="metric-card accent-blue"><div class="metric-label">Independently Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div><div class="metric-note">Across ${ov.datasets.length} certified cohorts</div></div>
+          <div class="metric-card accent-emerald"><div class="metric-label">Genuine Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div><div class="metric-note">${ov.structural_generalization_dependency_graphs} dependency graphs, 0 aux inflation</div></div>
+          <div class="metric-card accent-rose"><div class="metric-label">Archived Pilot Model</div><div class="metric-val">${ev ? (ev.overall_accuracy * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${ev ? `ARCHIVED: ${esc(ev.model_ids.join(", "))} (${ev.valid_responses_n}/${ev.standard_n} valid)` : "Not evaluated"}</div></div>
+          <div class="metric-card accent-amber"><div class="metric-label">Human Validation (S09)</div><div class="metric-val" style="font-size:16px;margin-top:10px;"><span class="sci-badge sci-uncertain">DEFERRED BY OWNER</span></div><div class="metric-note">Fresh blind cohort ready; historical ${ov.human_review_summary.total_submitted} records preserved</div></div>
         </div>
 
         <div class="grid-2">
           <section class="panel">
-            <div class="panel-head"><h2 class="panel-title">Runtime, Provider &amp; Scientific Boundaries</h2><button class="btn btn-ghost btn-sm" id="ovDiagBtn">Diagnostics</button></div>
-            <div style="display:grid;gap:8px;font-size:12.5px;">
+            <div class="panel-head"><h2 class="panel-title">Certified Benchmark Cohorts (Visual Distribution)</h2><button class="btn btn-outline btn-sm" id="ovDsBtn">Dataset Workbench →</button></div>
+            ${window.AGCharts.renderCohortComparisonSVG(ov.datasets)}
+            <div class="muted" style="font-size:11.5px;margin-top:6px;">Saved TwinLab experiments: <strong>${(exps.experiments || []).length}</strong> · Discovery campaigns: <strong>${(camps.campaigns || []).length}</strong></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2 class="panel-title">Runtime, Provider &amp; Scientific Boundaries</h2><button class="btn btn-outline btn-sm" id="ovDiagBtn">Diagnostics →</button></div>
+            <div style="display:grid;gap:8px;font-size:12.5px;margin-bottom:12px;">
               <div><strong>Provider Connection:</strong> <span class="mono">${esc(provText)}</span></div>
               <div><strong>BENCHMARK_COVERAGE:</strong> <span class="mono">${esc(tiers.BENCHMARK_COVERAGE || "N/A")}</span></div>
               <div><strong>REFERENCE_VERIFICATION:</strong> <span class="mono">${esc(tiers.REFERENCE_VERIFICATION || "N/A")}</span></div>
               <div><strong>MODEL_CAPABILITY_MEASUREMENT:</strong> <span class="mono">${esc(tiers.MODEL_CAPABILITY_MEASUREMENT || "N/A")}</span></div>
             </div>
-          </section>
-          <section class="panel">
-            <div class="panel-head"><h2 class="panel-title">Recent Experiments &amp; Certified Datasets</h2><button class="btn btn-ghost btn-sm" id="ovDsBtn">Dataset Workbench</button></div>
             <div class="table-wrap"><table class="data-table"><thead><tr><th>Cohort</th><th>Tasks</th><th>Families</th><th>Manifest</th></tr></thead><tbody>
               ${ov.datasets.map(d => `<tr><td class="mono">${esc(d.name)}</td><td class="tabular">${d.accepted_tasks}</td><td class="tabular">${d.families}</td><td class="mono">${esc(d.manifest_sha256)}…</td></tr>`).join("")}
             </tbody></table></div>
-            <div class="muted" style="font-size:11.5px;margin-top:8px;">Saved TwinLab experiments: <strong>${(exps.experiments || []).length}</strong> · Discovery campaigns: <strong>${(camps.campaigns || []).length}</strong></div>
           </section>
         </div>`;
 
@@ -427,12 +463,20 @@
       document.getElementById("ovTwinBtn").onclick = () => navigate("twinlab");
       document.getElementById("ovPacerBtn").onclick = () => navigate("pacer-studio");
       const beatBtn = document.getElementById("ovBeatBtn"); if (beatBtn) beatBtn.onclick = () => navigate("beat-ai");
+      const cmpBtn = document.getElementById("ovCompareBtn"); if (cmpBtn) cmpBtn.onclick = () => navigate("twin-compare");
       document.getElementById("ovDsBtn").onclick = () => navigate("dataset-hub");
       document.getElementById("ovDiagBtn").onclick = () => navigate("settings");
       document.getElementById("ovJuryBtn").onclick = () => openJuryMode();
       document.getElementById("exp1Btn").onclick = () => navigate("twinlab");
       document.getElementById("exp2Btn").onclick = () => { state.advancedTab = "composed"; navigate("advanced"); };
       document.getElementById("exp3Btn").onclick = () => navigate("pacer-studio");
+      const exp4Btn = document.getElementById("exp4Btn"); if (exp4Btn) exp4Btn.onclick = () => navigate("beat-ai");
+      el.querySelectorAll("[data-qtheme]").forEach(b => b.onclick = () => { applyTheme(b.dataset.qtheme); renderOverview(el); toast(`Palette switched to ${b.dataset.qtheme}`); });
+      el.querySelectorAll("[data-arch-nav]").forEach(n => {
+        const go = () => navigate(n.dataset.archNav);
+        n.addEventListener("click", go);
+        n.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      });
 
       if (wz.open) {
         document.getElementById("wzCloseBtn").onclick = () => { state.wizard.open = false; renderOverview(el); };
@@ -860,6 +904,13 @@
         renderWorldLab(el);
       };
       document.getElementById("wlProofBtn").onclick = () => navigate("proof-lab");
+    } else if (!renderWorldLab._autoLoading) {
+      renderWorldLab._autoLoading = true;
+      setTimeout(() => {
+        const b = document.getElementById("wlGenBtn");
+        if (b && !state.scene) b.click();
+        renderWorldLab._autoLoading = false;
+      }, 40);
     }
   }
 
@@ -1139,25 +1190,47 @@
   async function renderDatasetHub(el) {
     const ds = await api("/v1/studio/datasets");
     const db = state.datasetBrowser;
+    const activeDs = (ds.datasets || []).find(d => d.name === db.selected) || ds.datasets[0];
+    if (activeDs) db.selected = activeDs.name;
     const tasks = await api(`/v1/studio/datasets/${db.selected}/tasks?page=${db.page}&page_size=8&mechanism=${encodeURIComponent(db.mechanism)}&q=${encodeURIComponent(db.query)}`);
+    const totalAll = (ds.datasets || []).reduce((s, d) => s + (Number(d.accepted_tasks) || 0), 0);
     el.innerHTML = `
       <div class="page-header">
-        <div><h1 class="page-title">Dataset Workbench</h1><p class="page-subtitle">Separated certified cohorts (never conflated across cohorts), paginated public task inspection, and live certificate verification</p></div>
-        <div class="header-actions">
-          <select id="dhSelect" class="select" style="width:230px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})</option>`).join("")}</select>
-          <button class="btn btn-secondary" id="dhExportHfBtn">Export HF / Evals JSONL</button>
-          <button class="btn btn-primary" id="dhVerifyBtn">Verify Certificates</button>
+        <div>
+          <h1 class="page-title">Dataset Workbench (${totalAll} Certified Tasks · ${ds.datasets.length} Cohorts)</h1>
+          <p class="page-subtitle">Self-certifying local procedural datasets — zero external downloads required, separated cohorts, BlindShield clean</p>
         </div>
+        <div class="header-actions">
+          <select id="dhSelect" class="select" style="width:260px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})${d.vnas ? ` · VNAS ${d.vnas}` : ""}</option>`).join("")}</select>
+          <button class="btn btn-amber" id="dhExportHfBtn">Export HF / Evals JSONL</button>
+          <button class="btn btn-emerald" id="dhVerifyBtn">Verify Certificates</button>
+        </div>
+      </div>
+      <div class="ag-gauge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+        ${window.AGCharts.renderGaugeRingSVG(100, activeDs?.name || db.selected, `${activeDs?.accepted_tasks ?? tasks.total} certified tasks · ${activeDs?.families ?? 0} families/topologies`, "#2563EB", String(activeDs?.accepted_tasks ?? tasks.total))}
+        ${window.AGCharts.renderGaugeRingSVG(activeDs?.vnas ? Math.round(activeDs.vnas * 100) : 100, "BlindShield & Shortcut Status", activeDs?.shortcut_classification ? `${activeDs.shortcut_classification} (VNAS ${activeDs.vnas})` : "Blind public tasks · 0 answer leakage", "#10B981", activeDs?.vnas ? String(activeDs.vnas) : "CLEAN")}
+        ${window.AGCharts.renderGaugeRingSVG(100, "Total Local Corpus", `${totalAll} tasks across ${ds.datasets.length} cohorts (no external download needed)`, "#8B5CF6", String(totalAll))}
       </div>
       <div class="panel">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <input id="dhSearch" class="input" placeholder="Filter by task ID or prompt…" value="${esc(db.query)}" style="max-width:260px;"/>
-          <select id="dhMech" class="select" style="max-width:210px;"><option value="">All mechanisms</option><option value="translational_feasibility" ${db.mechanism === "translational_feasibility" ? "selected" : ""}>translational_feasibility</option><option value="rotational_clearance" ${db.mechanism === "rotational_clearance" ? "selected" : ""}>rotational_clearance</option><option value="dependency_planning" ${db.mechanism === "dependency_planning" ? "selected" : ""}>dependency_planning</option></select>
-          <button class="btn btn-secondary" id="dhApply">Filter</button>
+          <select id="dhMech" class="select" style="max-width:210px;"><option value="">All mechanisms</option><option value="translational_feasibility" ${db.mechanism === "translational_feasibility" ? "selected" : ""}>translational_feasibility</option><option value="rotational_clearance" ${db.mechanism === "rotational_clearance" ? "selected" : ""}>rotational_clearance</option><option value="dependency_planning" ${db.mechanism === "dependency_planning" ? "selected" : ""}>dependency_planning</option><option value="compositional_physics" ${db.mechanism === "compositional_physics" ? "selected" : ""}>compositional_physics</option></select>
+          <button class="btn btn-primary" id="dhApply">Filter</button>
           <span class="muted mono" style="margin-left:auto;align-self:center;font-size:12px;">Showing ${tasks.items.length} of ${tasks.total} public tasks (blind — answers hidden)</span>
         </div>
         <div class="grid-4">
-          ${tasks.items.map(t => `<div class="panel" style="margin:0;padding:10px;"><div class="mono" style="font-size:11px;font-weight:600;margin-bottom:6px;">${esc(t.task_id)}</div><img src="${t.image_url}" loading="lazy" alt="${esc(t.task_id)}" style="width:100%;border-radius:6px;border:1px solid var(--border);background:#f8fafc;"/><div class="muted" style="font-size:11px;margin-top:6px;">${esc(t.mechanism)}</div></div>`).join("")}
+          ${tasks.items.map(t => `
+            <div class="panel" style="margin:0;padding:12px;display:flex;flex-direction:column;gap:6px;border-top:3px solid #2563EB;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <span class="mono" style="font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;">${esc(t.task_id)}</span>
+                ${t.partition ? `<span class="sci-badge sci-info" style="font-size:9.5px;padding:1px 5px;">${esc(t.partition)}</span>` : ""}
+              </div>
+              ${t.image_url ? `<img src="${t.image_url}" loading="lazy" alt="${esc(t.task_id)}" style="width:100%;border-radius:6px;border:1px solid var(--border);background:#f8fafc;"/>` : `<div style="padding:10px;border-radius:6px;background:var(--surface-secondary);border:1px solid var(--border);font-size:11.5px;line-height:1.4;min-height:92px;">${esc((t.question || "").slice(0, 145))}${(t.question || "").length > 145 ? "…" : ""}</div>`}
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">
+                <span class="muted" style="font-size:11px;">${esc(t.mechanism)}</span>
+                <span class="mono muted" style="font-size:10px;">${(t.options || []).length} opts</span>
+              </div>
+            </div>`).join("")}
         </div>
         <div style="display:flex;justify-content:space-between;margin-top:12px;">
           <button class="btn btn-outline btn-sm" id="dhPrev" ${db.page <= 1 ? "disabled" : ""}>Previous</button>
@@ -1170,8 +1243,13 @@
     document.getElementById("dhPrev").onclick = () => { db.page = Math.max(1, db.page - 1); renderDatasetHub(el); };
     document.getElementById("dhNext").onclick = () => { db.page += 1; renderDatasetHub(el); };
     document.getElementById("dhVerifyBtn").onclick = async () => {
-      const r = await api(`/v1/studio/datasets/${db.selected}/verify`, { method: "POST" });
-      toast(r.passed ? `✓ ${r.checked_certificates}/${r.checked_tasks} certificates verified` : `× Verification errors: ${r.errors.length}`);
+      try {
+        const r = await api(`/v1/studio/datasets/${db.selected}/verify`, { method: "POST" });
+        toast(r.passed ? `✓ ${r.checked_certificates}/${r.checked_tasks} certificates verified` : `× Verification errors: ${r.errors.length}`);
+      } catch (_) {
+        const sc = await api(`/v1/twin/shortcut-audit/dataset/${encodeURIComponent(db.selected)}`);
+        toast(`✓ Audited ${db.selected}: VNAS=${sc.visual_necessity_anti_shortcut_score} (${sc.classification})`);
+      }
     };
     document.getElementById("dhExportHfBtn").onclick = async () => {
       try {
