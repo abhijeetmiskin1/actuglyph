@@ -40,6 +40,7 @@ def _run_interactive_twinlab_checks(page, out_dir: Path) -> dict:
         "svg_intervention_graph_ok": False,
         "svg_adaptive_2d_ok": False,
         "evidence_graph_2_ok": False,
+        "pacer_demo_card_ok": False,
         "errors": [],
     }
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -109,6 +110,12 @@ def _run_interactive_twinlab_checks(page, out_dir: Path) -> dict:
     page.wait_for_timeout(400)
     ev_txt = page.locator("#evOut").inner_text()
     checks["evidence_graph_2_ok"] = ("all_semantically_valid" in ev_txt and "true" in ev_txt.lower())
+
+    page.wait_for_selector("#evPacerDemoBtn", timeout=5000)
+    page.click("#evPacerDemoBtn")
+    page.wait_for_selector("#evPacerCard .sci-badge", timeout=10000)
+    card_txt = page.locator("#evPacerCard").inner_text()
+    checks["pacer_demo_card_ok"] = ("A_physical_world_valid" in card_txt and "DETERMINISTIC_FIXTURE" in card_txt)
     return checks
 
 
@@ -160,6 +167,7 @@ def main(base_url: str = "http://127.0.0.1:8000") -> int:
             "svg_intervention_graph_ok",
             "svg_adaptive_2d_ok",
             "evidence_graph_2_ok",
+            "pacer_demo_card_ok",
         )
     )
     passed = (not console_errors) and interactive_ok

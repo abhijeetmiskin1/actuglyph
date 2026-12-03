@@ -11,6 +11,8 @@
       "multiview_benchmark",
       "compositional_physics_v1",
       "compositional_physics_v2",
+      "compositional_physics_v3_clean",
+      "blindshield_8_channels",
       "evidence_graph_v3"
     ],
     "scope_passed": true,
@@ -20,19 +22,55 @@
       "multiview_benchmark",
       "compositional_physics_v1",
       "compositional_physics_v2",
+      "compositional_physics_v3_clean",
+      "blindshield_8_channels",
       "evidence_graph_v3"
     ],
     "skipped_requirements": []
   },
   "actuglyph_version": "1.5.0-rc.14",
-  "checked_at_utc": "2026-12-03T14:12:22Z",
+  "checked_at_utc": "2026-12-03T14:55:30Z",
   "frontend_asset_hashes": {
-    "web/index.html": "a1363e9c8cbc3629",
+    "web/index.html": "08b69cefe1346557",
     "web/js/app.js": "de0f2235124394bd",
     "web/js/twin/twinlab.js": "40243695a4c78b7a",
-    "web/js/twin/viewer3d.js": "4c424a0b5ec4094c"
+    "web/js/twin/viewer3d.js": "c96c973f481c929d"
   },
   "gates": {
+    "blindshield_8_channels": {
+      "all_channels_clean": true,
+      "audit_version": "BLINDSHIELD_8_CHANNEL_v2.1",
+      "channels": {
+        "1_url_query_params": {
+          "clean": true
+        },
+        "2_http_headers_isolation": {
+          "clean": true,
+          "note": "API keys sent only via dedicated auth headers, never embedded in prompt/task payload"
+        },
+        "3_serialized_json_body": {
+          "clean": true
+        },
+        "4_exception_redaction": {
+          "clean": true
+        },
+        "5_log_output_hygiene": {
+          "clean": true
+        },
+        "6_retry_payload_invariance": {
+          "clean": true,
+          "note": "Retries reuse identical BlindShield-audited payload"
+        },
+        "7_cached_prompt_isolation": {
+          "clean": true
+        },
+        "8_telemetry_sanitization": {
+          "clean": true,
+          "note": "Telemetry emits opaque pub-* IDs and redacted error strings only"
+        }
+      },
+      "status": "PASS"
+    },
     "browser_acceptance": {
       "captured": [
         "01-overview-white.png",
@@ -134,6 +172,38 @@
         "unique_action_space_structures": 80,
         "unique_core_physical_structures": 60,
         "unique_dependency_graphs": 80
+      },
+      "status": "PASS"
+    },
+    "compositional_physics_v3_clean": {
+      "blindshield_failures": 0,
+      "checked_public_tasks": 80,
+      "cross_partition_contamination_clean": true,
+      "errors": [],
+      "manifest": {
+        "accepted_tasks": 80,
+        "actuglyph_version": "1.5.0-rc.14",
+        "all_outbound_payloads_blindshield_clean": true,
+        "benchmark_id": "actuglyph-compositional-physics-v3-clean",
+        "canonical_core_topologies": 60,
+        "canonical_label_invariant_action_structures": 32,
+        "canonical_label_invariant_dependency_graphs": 20,
+        "created_at_utc": "2026-12-03T13:13:08Z",
+        "cross_partition_contamination_clean": true,
+        "outcome_balance": {
+          "BLOCKED": 40,
+          "FEASIBLE": 40
+        },
+        "overlap_with_v1_and_v2": 0,
+        "partition_counts": {
+          "CONFIRMATION": 20,
+          "DEV": 20,
+          "DISCOVERY": 20,
+          "EVAL_LOCKED": 20
+        },
+        "private_records_sha256": "164a213ba0d5605c2ef7e5037a9683da4c74d40e3fe53d6de8377ee048fbecdb",
+        "public_tasks_sha256": "a91b98df4ed4d21d0f2f70b3b2ca700adf5388a94e633d2d7697c4f1fb6ac008",
+        "skipped_overlap_with_historical": 0
       },
       "status": "PASS"
     },

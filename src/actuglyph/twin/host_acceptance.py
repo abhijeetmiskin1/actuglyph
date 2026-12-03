@@ -31,6 +31,8 @@ SCOPE_REQUIREMENTS: Dict[str, Tuple[str, ...]] = {
         "multiview_benchmark",
         "compositional_physics_v1",
         "compositional_physics_v2",
+        "compositional_physics_v3_clean",
+        "blindshield_8_channels",
         "evidence_graph_v3",
     ),
     "host_browser": (
@@ -39,6 +41,8 @@ SCOPE_REQUIREMENTS: Dict[str, Tuple[str, ...]] = {
         "multiview_benchmark",
         "compositional_physics_v1",
         "compositional_physics_v2",
+        "compositional_physics_v3_clean",
+        "blindshield_8_channels",
         "evidence_graph_v3",
         "browser_acceptance",
     ),
@@ -163,7 +167,11 @@ def run_acceptance_evaluation(
     mv_audit = audit_multiview_cohort_zero_leakage(repo_root / "runs" / "multiview-spatial-v1")
     summary["gates"]["multiview_benchmark"] = {"status": "PASS" if mv_audit.get("valid") else "FAIL", **mv_audit}
 
-    for key, dirname in (("compositional_physics_v1", "compositional-physics-v1"), ("compositional_physics_v2", "compositional-physics-v2")):
+    for key, dirname in (
+        ("compositional_physics_v1", "compositional-physics-v1"),
+        ("compositional_physics_v2", "compositional-physics-v2"),
+        ("compositional_physics_v3_clean", "compositional-physics-v3-clean"),
+    ):
         cdir = repo_root / "runs" / dirname
         if (cdir / "manifest.json").exists():
             cver = verify_compositional_physics_benchmark(cdir)
@@ -177,6 +185,14 @@ def run_acceptance_evaluation(
             }
         else:
             summary["gates"][key] = {"status": "MISSING"}
+
+    from actuglyph.twin.pacer_v21 import audit_blindshield_all_channels
+
+    bs8 = audit_blindshield_all_channels()
+    summary["gates"]["blindshield_8_channels"] = {
+        "status": "PASS" if bs8.get("all_channels_clean") else "FAIL",
+        **bs8,
+    }
 
     eg = build_evidence_graph(repo_root)
     eg_ok = bool(eg.get("all_links_resolved")) and bool(eg.get("all_semantically_valid"))

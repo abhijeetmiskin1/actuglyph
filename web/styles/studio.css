@@ -31,7 +31,10 @@ body {
   gap: var(--sp-3);
   padding: 0 var(--sp-4);
   background: var(--surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
   z-index: 20;
 }
 
@@ -94,16 +97,33 @@ body {
   border-left-color: var(--accent); font-weight: 600;
 }
 
+@keyframes agFadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .main-scroll {
   overflow-y: auto;
   padding: var(--sp-6);
   min-width: 0;
+  scroll-behavior: smooth;
 }
+.main-scroll > * {
+  animation: agFadeSlide var(--motion-normal) var(--ease-out);
+}
+
+/* Sleek Theme-Aware Scrollbars & Range Inputs */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+
 .page-header {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
   gap: var(--sp-4); margin-bottom: var(--sp-5);
 }
-.page-title { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.015em; }
+.page-title { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
 .page-subtitle { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
 .header-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 
@@ -115,23 +135,27 @@ body {
   padding: var(--sp-5);
   box-shadow: var(--shadow-sm);
   margin-bottom: var(--sp-4);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-normal) var(--ease-standard);
 }
+.panel:hover { box-shadow: var(--shadow-md); }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
-.panel-title { margin: 0; font-size: 14px; font-weight: 600; }
+.panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
-.world-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr) 290px; gap: var(--sp-4); align-items: start; }
+.world-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; gap: var(--sp-4); align-items: start; }
 
 /* Metric Cards */
 .metric-card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: var(--sp-4); box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), border-color var(--motion-fast);
 }
+.metric-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--accent); }
 .metric-label { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
 .metric-val { font-size: 28px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .metric-note { font-size: 11px; color: var(--text-secondary); }
@@ -267,11 +291,11 @@ pre.code-box {
 /* Toast */
 .toast {
   position: fixed; right: 20px; bottom: 44px; z-index: 80;
-  padding: 10px 14px; border-radius: var(--radius-md);
-  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md);
-  font-size: 12.5px; display: none;
+  padding: 10px 16px; border-radius: var(--radius-md);
+  background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow-md);
+  font-size: 12.5px; font-weight: 500; display: none;
 }
-.toast.show { display: block; }
+.toast.show { display: block; animation: agFadeSlide var(--motion-fast) var(--ease-out); }
 
 /* Theme Swatch Cards */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-3); }
