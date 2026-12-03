@@ -262,7 +262,11 @@ def refine_2d_boundary_adaptive(
 
 
 def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
-    """Build a verified, zero-broken-link Evidence Graph over actual on-disk ActuGlyph artifacts (Directive 21 Sec 38)."""
+    """Evidence Graph 2.0 — Semantic Provenance, SHA-256 & Proof Verification over On-Disk Artifacts (Directive 22 Sec 25)."""
+    import hashlib
+    import json
+    from actuglyph.twin.boundary_and_capsule import verify_research_capsule
+
     artifact_specs = [
         ("fixed_320_manifest", "dataset", "runs/fixed-320/manifest.json"),
         ("spatial_3d_manifest", "dataset", "runs/spatial-benchmark/manifest.json"),
@@ -275,15 +279,47 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
     ]
     nodes: List[Dict[str, Any]] = []
     missing: List[str] = []
+    semantic_errors: List[str] = []
     present_ids = set()
+
     for nid, kind, rel in artifact_specs:
         p = repo_root / rel
-        exists = p.exists()
-        if exists:
-            present_ids.add(nid)
-            nodes.append({"id": nid, "kind": kind, "relpath": rel, "exists": True, "size_bytes": p.stat().st_size})
-        else:
+        if not p.exists():
             missing.append(rel)
+            continue
+        raw = p.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        sem_ok = True
+        sem_detail = "sha256_verified"
+        try:
+            if nid == "sample_capsule":
+                cap_ver = verify_research_capsule(json.loads(raw.decode("utf-8")))
+                sem_ok = bool(cap_ver["verified"])
+                sem_detail = f"capsule_dual_verified={sem_ok}"
+            elif nid == "browser_acceptance":
+                br = json.loads(raw.decode("utf-8"))
+                sem_ok = br.get("status") == "PASS" and not br.get("console_errors")
+                sem_detail = f"browser_status={br.get('status')},screenshots={br.get('captured_count')}"
+            elif nid == "fixed_320_manifest":
+                mf = json.loads(raw.decode("utf-8"))
+                sem_ok = int(mf.get("accepted_tasks", mf.get("task_count", 0))) == 320
+                sem_detail = f"accepted_tasks={mf.get('accepted_tasks', mf.get('task_count'))}"
+        except Exception as exc:
+            sem_ok = False
+            sem_detail = f"parse_error:{exc}"
+        if not sem_ok:
+            semantic_errors.append(f"{nid}:{sem_detail}")
+        present_ids.add(nid)
+        nodes.append({
+            "id": nid,
+            "kind": kind,
+            "relpath": rel,
+            "exists": True,
+            "size_bytes": len(raw),
+            "sha256": sha[:16],
+            "semantic_valid": sem_ok,
+            "semantic_detail": sem_detail,
+        })
 
     raw_edges = [
         ("fixed_320_manifest", "archived_gemini_pilot", "evaluated_subset"),
@@ -296,11 +332,13 @@ def build_evidence_graph(repo_root: Path) -> Dict[str, Any]:
 
     return {
         "actuglyph_version": __version__,
+        "evidence_graph_version": "2.0.0",
         "node_count": len(nodes),
         "edge_count": len(edges),
         "broken_references": broken_edges,
         "missing_artifacts": missing,
-        "all_links_resolved": len(broken_edges) == 0 and len(missing) == 0,
+        "semantic_errors": semantic_errors,
+        "all_links_resolved": len(broken_edges) == 0 and len(missing) == 0 and len(semantic_errors) == 0,
         "nodes": nodes,
         "edges": edges,
     }

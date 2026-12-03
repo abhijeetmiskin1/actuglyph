@@ -324,7 +324,8 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-ghost btn-sm" id="dcResumeBtn" disabled>Resume</button>
             <button class="btn btn-ghost btn-sm" id="dcCancelBtn" disabled>Cancel</button>
           </div>
-          <pre class="code-box" id="dcOut" style="max-height:210px;">Run Discovery Autopilot, compose verified mutation chains, explore 2D boundaries, or load archived pilot fingerprints.</pre>`;
+          <div id="dcVisual" style="margin-bottom:6px;"></div>
+          <pre class="code-box" id="dcOut" style="max-height:170px;">Run Discovery Autopilot, compose verified mutation chains, explore 2D boundaries, or load archived pilot fingerprints.</pre>`;
         let activeCampId = null;
         const enableLifecycle = cid => {
           activeCampId = cid;
@@ -382,11 +383,27 @@ window.AGTwinLabUI = (() => {
         };
         document.getElementById("dcIntGraphBtn").onclick = async () => {
           const ig = await api("/v1/twin/interventions/graph", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, target_margin_mm: -6.0 }) });
-          document.getElementById("dcOut").textContent = JSON.stringify({ sufficient_singles: ig.sufficient_single_interventions, pair_sufficient: ig.interacting_pair_sufficient, nodes: ig.nodes.map(n => ({ id: n.node_id, cls: n.classification, dec: n.decision })) }, null, 2);
+          const viz = document.getElementById("dcVisual");
+          const nRows = ig.nodes.map((n, idx) => {
+            const y = 18 + idx * 24;
+            const col = n.decision === "FEASIBLE" ? "#16a34a" : "#dc2626";
+            return `<line x1="46" y1="60" x2="120" y2="${y}" stroke="${col}" stroke-width="1.5"/><circle cx="124" cy="${y}" r="5" fill="${col}"/><text x="134" y="${y + 4}" font-size="10" fill="currentColor">${esc(n.node_id)} (${esc(n.decision)})</text>`;
+          }).join("");
+          viz.innerHTML = `<svg viewBox="0 0 360 ${Math.max(90, ig.nodes.length * 24 + 20)}" style="width:100%;height:auto;border:1px solid var(--border);border-radius:6px;background:var(--surface-secondary);" role="img" aria-label="Constraint Intervention Graph"><circle cx="36" cy="60" r="10" fill="#dc2626"/><text x="12" y="82" font-size="9" fill="currentColor">Root</text>${nRows}</svg>`;
+          document.getElementById("dcOut").textContent = JSON.stringify({ sufficient_singles: ig.sufficient_single_interventions, pair_sufficient: ig.interacting_pair_sufficient, scope: ig.minimality_scope_note }, null, 2);
           toast(`Intervention Graph: ${ig.sufficient_single_interventions.length} single / pair=${ig.interacting_pair_sufficient}`);
         };
         document.getElementById("dcRefine2dBtn").onclick = async () => {
           const rf = await api("/v1/twin/boundary/refine-2d", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: twin.template === "service_assembly" ? "battery_bay" : twin.template, seed: 42, max_samples: 25 }) });
+          const viz = document.getElementById("dcVisual");
+          const dots = (rf.samples || []).map(pt => {
+            const cx = 24 + ((Number(pt.margin_mm) + 8) / 16) * 260;
+            const cy = 96 - ((Number(pt.shift_dx_mm) + 4) / 8) * 76;
+            if (!Number.isFinite(cx) || !Number.isFinite(cy)) return "";
+            const fill = pt.decision === "FEASIBLE" ? "#16a34a" : (pt.decision === "UNRESOLVED" ? "#d97706" : "#dc2626");
+            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${fill}" stroke="#fff" stroke-width="1"><title>margin=${pt.margin_mm}mm, shift=${pt.shift_dx_mm}mm -> ${esc(pt.decision)}</title></circle>`;
+          }).join("");
+          viz.innerHTML = `<svg viewBox="0 0 310 116" style="width:100%;height:auto;border:1px solid var(--border);border-radius:6px;background:var(--surface-secondary);" role="img" aria-label="Adaptive 2D Boundary Map"><rect x="24" y="16" width="260" height="80" fill="none" stroke="var(--border)"/>${dots}<text x="24" y="110" font-size="9" fill="currentColor">margin -8..+8mm (green=feasible, red=blocked)</text></svg>`;
           document.getElementById("dcOut").textContent = JSON.stringify({ total_samples: rf.total_samples_evaluated, refined_cells: rf.refined_transition_cells, feasible: rf.feasible_samples, blocked: rf.blocked_samples, scope_note: rf.scope_note }, null, 2);
           toast(`Adaptive 2D refined ${rf.refined_transition_cells} transition cells (${rf.total_samples_evaluated} samples)`);
         };

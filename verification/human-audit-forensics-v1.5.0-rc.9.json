@@ -1,0 +1,15 @@
+{
+  "answer_distribution": {
+    "A": 20
+  },
+  "available": true,
+  "confidence_distribution": {
+    "medium": 20
+  },
+  "current_ui_defect_repaired": true,
+  "evidence_summary": "All 20/20 historical submissions recorded identical answer {'A': 20} and identical confidence {'medium': 20}, matching legacy pre-selected form defaults rather than independent judgment.",
+  "historical_records_preserved_untouched": true,
+  "historical_submitted_count": 20,
+  "primary_root_cause_classification": "INTERFACE_DEFAULT_SELECTION_DEFECT",
+  "s09_status": "DEFERRED_BY_OWNER \u2014 HUMAN_VALIDATION_PENDING"
+}

@@ -82,6 +82,12 @@ from actuglyph.twin.autonomous_research import (
     run_adaptive_vs_random_fixture_comparison,
     run_discovery_autopilot,
 )
+from actuglyph.twin.blindshield_and_compositional import (
+    audit_historical_human_disagreements,
+    audit_serialized_outbound_payload,
+    build_compositional_physics_benchmark,
+    project_public_blind_task,
+)
 from actuglyph.twin.boundary_and_capsule import (
     build_intelligence_atlas,
     discover_decision_boundary,
@@ -226,7 +232,11 @@ __all__ = [
     "verify_path_optimality_independent",
     "verify_robust_path_certificate",
     "AdaptiveFrontierBandit",
+    "audit_historical_human_disagreements",
+    "audit_serialized_outbound_payload",
+    "build_compositional_physics_benchmark",
     "build_evidence_graph",
+    "project_public_blind_task",
     "build_intelligence_atlas",
     "compute_constraint_intervention_graph",
     "compute_proof_delta",
