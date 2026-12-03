@@ -86,7 +86,9 @@ from actuglyph.twin.boundary_and_capsule import (
 from actuglyph.twin.discovery_campaign import (
     compile_experiment_spec,
     compute_discovery_comparison_metrics,
+    create_hypothesis,
     create_research_campaign,
+    evaluate_hypothesis,
     extract_failure_fingerprints,
     list_research_campaigns,
     reserve_campaign_budget,
@@ -98,6 +100,7 @@ from actuglyph.twin.discovery_campaign import (
 from actuglyph.twin.scene_dna import (
     check_cross_partition_contamination,
     compute_3d_scene_dna,
+    compute_scene_distance,
     compute_scene_dna,
 )
 from actuglyph.twin.scenario_studio import (
@@ -207,8 +210,11 @@ __all__ = [
     "compile_experiment_spec",
     "compute_3d_scene_dna",
     "compute_discovery_comparison_metrics",
+    "compute_scene_distance",
     "compute_scene_dna",
+    "create_hypothesis",
     "create_research_campaign",
+    "evaluate_hypothesis",
     "discover_decision_boundary",
     "export_research_capsule",
     "extract_failure_fingerprints",

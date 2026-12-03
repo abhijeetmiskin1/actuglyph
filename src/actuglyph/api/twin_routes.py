@@ -37,7 +37,9 @@ from actuglyph.twin.boundary_and_capsule import (
 from actuglyph.twin.discovery_campaign import (
     compile_experiment_spec,
     compute_discovery_comparison_metrics,
+    create_hypothesis,
     create_research_campaign,
+    evaluate_hypothesis,
     extract_failure_fingerprints,
     list_research_campaigns,
     reserve_campaign_budget,
@@ -990,10 +992,23 @@ def synthesize_campaign_tasks_route(campaign_id: str, req: CampaignSynthesizeReq
 class CampaignReserveRequest(BaseModel):
     count: int = 1
     idempotency_key: Optional[str] = None
+    payload_signature: Optional[str] = None
 
 
 class CampaignLifecycleRequest(BaseModel):
     action: str
+
+
+class HypothesisCreateRequest(BaseModel):
+    pattern_description: str
+    physical_variable: str
+    expected_relationship: str
+    success_threshold: float = 0.7
+    min_samples: int = 4
+
+
+class HypothesisEvaluateRequest(BaseModel):
+    confirmation_trials: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class BoundaryDiscoverRequest(BaseModel):
@@ -1015,9 +1030,42 @@ class CapsuleExportRequest(BaseModel):
 def reserve_campaign_budget_route(campaign_id: str, req: CampaignReserveRequest) -> Dict[str, Any]:
     cid = _safe_id(campaign_id)
     try:
-        return reserve_campaign_budget(CAMPAIGN_DIR, cid, count=req.count, idempotency_key=req.idempotency_key)
+        return reserve_campaign_budget(
+            CAMPAIGN_DIR, cid, count=req.count, idempotency_key=req.idempotency_key, payload_signature=req.payload_signature
+        )
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/campaigns/{campaign_id}/hypotheses")
+def create_hypothesis_route(campaign_id: str, req: HypothesisCreateRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    try:
+        return create_hypothesis(
+            CAMPAIGN_DIR,
+            cid,
+            pattern_description=req.pattern_description,
+            physical_variable=req.physical_variable,
+            expected_relationship=req.expected_relationship,
+            success_threshold=req.success_threshold,
+            min_samples=req.min_samples,
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/campaigns/{campaign_id}/hypotheses/{hypothesis_id}/evaluate")
+def evaluate_hypothesis_route(campaign_id: str, hypothesis_id: str, req: HypothesisEvaluateRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    hid = _safe_id(hypothesis_id)
+    try:
+        return evaluate_hypothesis(CAMPAIGN_DIR, cid, hid, req.confirmation_trials)
+    except (FileNotFoundError, KeyError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

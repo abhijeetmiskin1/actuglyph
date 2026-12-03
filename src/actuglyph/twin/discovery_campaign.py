@@ -201,22 +201,28 @@ def reserve_campaign_budget(
     campaign_id: str,
     count: int = 1,
     idempotency_key: Optional[str] = None,
+    payload_signature: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Atomically reserve request budget under exclusive file lock (N01, N11).
+    """Atomically reserve request budget under exclusive file lock (N01, N11, Directive 17 Sec 8).
 
-    Guarantees concurrent callers can NEVER exceed `requests_authorized`, supports duplicate-request
-    idempotency keys, and rejects reservations on PAUSED or CANCELLED campaigns.
+    Guarantees concurrent threads AND processes can NEVER exceed `requests_authorized`,
+    rejects conflicting payloads on reused idempotency keys, and rejects PAUSED/CANCELLED campaigns.
     """
     if count < 1:
         raise ValueError("Reservation count must be >= 1")
     cid = _validate_campaign_id(campaign_id)
+    req_sig = f"{int(count)}|{payload_signature or ''}"
     with _campaign_lock(campaigns_dir, cid):
         cpath, camp = _load_validated_campaign(campaigns_dir, cid)
         if camp["campaign_status"] in ("PAUSED", "CANCELLED"):
             raise ValueError(f"Cannot reserve budget while campaign is {camp['campaign_status']}")
         usage = camp["usage"]
         seen_keys: List[str] = usage.setdefault("seen_idempotency_keys", [])
+        seen_payloads: Dict[str, str] = usage.setdefault("seen_idempotency_payloads", {})
         if idempotency_key and idempotency_key in seen_keys:
+            prev_sig = seen_payloads.get(idempotency_key)
+            if prev_sig is not None and prev_sig != req_sig:
+                raise ValueError(f"Idempotency key '{idempotency_key}' reused with conflicting payload")
             return {"reserved": False, "idempotent_duplicate": True, "remaining_budget": usage["remaining_budget"]}
         if usage["remaining_budget"] < count:
             raise ValueError(f"Budget exhausted: requested {count}, remaining {usage['remaining_budget']}")
@@ -224,6 +230,7 @@ def reserve_campaign_budget(
         usage["remaining_budget"] -= count
         if idempotency_key:
             seen_keys.append(idempotency_key)
+            seen_payloads[idempotency_key] = req_sig
         camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         _atomic_write_json(cpath, camp)
         return {
@@ -251,13 +258,41 @@ def transition_campaign_status(campaigns_dir: Path, campaign_id: str, action: st
         return {"campaign_id": cid, "previous_status": cur, "campaign_status": new_status}
 
 
-def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
-    """Declarative Experiment Compiler (Directive 16 Sec 19, Gate N10).
+ALLOWED_EXPERIMENT_SPEC_KEYS = {
+    "name",
+    "weakness_type",
+    "partition",
+    "request_budget",
+    "generation_count",
+    "margin_mm",
+    "notes",
+    "random_seed",
+}
 
-    Validates a declarative experiment spec without executing any arbitrary code.
-    Rejects unsupported operations, NaN/Inf, oversized budgets, and unsafe paths.
+
+def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """Strict Declarative Experiment Compiler (Directive 16 & 17 Sec 11, Gate N10).
+
+    Enforces a strict top-level key allowlist, rejects unknown fields, nested containers,
+    executable keys, NaN/Inf, oversized budgets, and unsafe path tokens.
     """
+    if not isinstance(spec, dict):
+        return {"compiled": False, "errors": ["Specification must be a JSON object"]}
+
     errors: List[str] = []
+    forbidden_keys = {"code", "script", "python", "shell", "command", "eval", "exec"}
+    bad_keys = sorted(forbidden_keys & set(spec.keys()))
+    if bad_keys:
+        errors.append(f"Forbidden executable keys rejected: {bad_keys}")
+
+    unknown_keys = sorted(set(spec.keys()) - ALLOWED_EXPERIMENT_SPEC_KEYS - forbidden_keys)
+    if unknown_keys:
+        errors.append(f"Unknown fields rejected by strict schema: {unknown_keys}")
+
+    for k, v in spec.items():
+        if isinstance(v, (dict, list)):
+            errors.append(f"Nested container not permitted for field '{k}'")
+
     name = str(spec.get("name", "")).strip()
     if not name or len(name) > 120:
         errors.append("name must be 1..120 characters")
@@ -284,11 +319,10 @@ def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(margin, (int, float)) or isinstance(margin, bool) or not math.isfinite(float(margin)) or abs(float(margin)) > 100.0:
         errors.append("margin_mm must be finite and within [-100, 100]")
 
-    # Reject any code-execution keys
-    forbidden_keys = {"code", "script", "python", "shell", "command", "eval", "exec"}
-    bad_keys = sorted(forbidden_keys & set(spec.keys()))
-    if bad_keys:
-        errors.append(f"Forbidden executable keys rejected: {bad_keys}")
+    notes = str(spec.get("notes", ""))[:300]
+    random_seed = spec.get("random_seed", 100100)
+    if not isinstance(random_seed, int) or isinstance(random_seed, bool):
+        errors.append("random_seed must be an integer")
 
     if errors:
         return {"compiled": False, "errors": errors}
@@ -301,6 +335,8 @@ def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
         "request_budget": budget,
         "generation_count": gen_count,
         "margin_mm": float(margin),
+        "notes": notes,
+        "random_seed": random_seed,
         "verification_policy": "dual_independent_exact_verification",
         "live_inference_opt_in_required": True,
     }
@@ -310,6 +346,89 @@ def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
         "spec_hash": _compute_config_hash(compiled_plan),
         "plan": compiled_plan,
     }
+
+
+def create_hypothesis(
+    campaigns_dir: Path,
+    campaign_id: str,
+    pattern_description: str,
+    physical_variable: str,
+    expected_relationship: str,
+    success_threshold: float = 0.7,
+    min_samples: int = 4,
+) -> Dict[str, Any]:
+    """Freeze a pre-registered behavioral research hypothesis inside a campaign before confirmation (Directive 17 Sec 20)."""
+    if not (0.0 < success_threshold <= 1.0) or not math.isfinite(success_threshold):
+        raise ValueError("success_threshold must be in (0, 1]")
+    if min_samples < 1:
+        raise ValueError("min_samples must be >= 1")
+    cid = _validate_campaign_id(campaign_id)
+    hid = f"hyp-{uuid.uuid4().hex[:8]}"
+    frozen_spec = {
+        "pattern_description": pattern_description[:300],
+        "physical_variable": physical_variable[:80],
+        "expected_relationship": expected_relationship[:300],
+        "success_threshold": float(success_threshold),
+        "min_samples": int(min_samples),
+        "scope_note": "Behavioral hypothesis only; does not claim access to internal model cognition.",
+    }
+    record = {
+        "hypothesis_id": hid,
+        "frozen": True,
+        "frozen_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "frozen_spec": frozen_spec,
+        "frozen_spec_hash": _compute_config_hash(frozen_spec),
+        "status": "FROZEN_AWAITING_CONFIRMATION",
+        "evaluation": None,
+    }
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        camp.setdefault("hypotheses", []).append(record)
+        camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _atomic_write_json(cpath, camp)
+    return record
+
+
+def evaluate_hypothesis(
+    campaigns_dir: Path,
+    campaign_id: str,
+    hypothesis_id: str,
+    confirmation_trials: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Evaluate a frozen hypothesis on held-out confirmation trials without mutating frozen_spec (Directive 17 Sec 20)."""
+    cid = _validate_campaign_id(campaign_id)
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        hyps = camp.get("hypotheses", [])
+        target = next((h for h in hyps if h.get("hypothesis_id") == hypothesis_id), None)
+        if target is None:
+            raise KeyError(f"Hypothesis '{hypothesis_id}' not found")
+        if _compute_config_hash(target["frozen_spec"]) != target.get("frozen_spec_hash"):
+            raise ValueError("Frozen hypothesis integrity check failed")
+        valid_trials = [t for t in confirmation_trials if not t.get("transport_error")]
+        matched = sum(1 for t in valid_trials if t.get("supports_hypothesis"))
+        min_n = int(target["frozen_spec"]["min_samples"])
+        thresh = float(target["frozen_spec"]["success_threshold"])
+        rate = round(matched / len(valid_trials), 4) if valid_trials else None
+        if len(valid_trials) < min_n:
+            outcome = "INCONCLUSIVE"
+        elif rate is not None and rate >= thresh:
+            outcome = "SUPPORTED"
+        else:
+            outcome = "UNSUPPORTED"
+        target["status"] = outcome
+        target["evaluation"] = {
+            "evaluated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "total_trials": len(confirmation_trials),
+            "valid_trials": len(valid_trials),
+            "supporting_trials": matched,
+            "support_rate": rate,
+            "outcome": outcome,
+            "behavioral_disclaimer": "Observed behavioral outcome on confirmation trials; not a claim about internal model cognition.",
+        }
+        camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _atomic_write_json(cpath, camp)
+        return target
 
 
 def list_research_campaigns(campaigns_dir: Path) -> List[Dict[str, Any]]:
@@ -486,7 +605,8 @@ def synthesize_targeted_tasks(
                 })
             else:
                 tpl_name = "battery_bay" if i % 2 == 0 else "tool_station"
-                margin = (2.5 + i * 0.5) if i % 2 == 0 else (-2.5 - i * 0.5)
+                part_offset = 0.0 if partition == "DISCOVERY" else 1.25
+                margin = (2.5 + part_offset + i * 0.5) if i % 2 == 0 else (-2.5 - part_offset - i * 0.5)
                 world, _ = TEMPLATE_REGISTRY[tpl_name](seed, target_margin_mm=margin)
                 if weakness_type == "appearance_sensitivity":
                     world, _, _ = apply_mutation(world, MutationOperator.RECOLOR, {"palette": "high_contrast"})

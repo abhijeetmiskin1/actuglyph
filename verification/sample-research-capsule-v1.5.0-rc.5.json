@@ -1,0 +1,222 @@
+{
+  "actuglyph_version": "1.5.0-rc.5",
+  "capsule_version": "2.0.0",
+  "checksums": {
+    "private_sha256": "6edfb90f38df0db4c85cb94130cad5a3ed59616f37570f1f40c502edffc6837c",
+    "public_sha256": "71e4dea81d6c9df627ffcafc546d1a63bfa996afe41ee85bf10bc68c6ff2d89d"
+  },
+  "created_at_utc": "2026-12-03T03:47:47Z",
+  "private_proof": {
+    "action_id": "extract_up",
+    "agreed": true,
+    "agreement_note": "Agreed: FEASIBLE",
+    "canonical_world": {
+      "allowed_actions": [
+        {
+          "component_id": "target",
+          "cost": 1.0,
+          "dx_mm": 0.0,
+          "dy_mm": 140.0,
+          "fastener_id": null,
+          "id": "extract_up",
+          "label": "Extract Up",
+          "pivot_x_mm": null,
+          "pivot_y_mm": null,
+          "precondition": {
+            "required_released_fasteners": [],
+            "required_removed_components": []
+          },
+          "start_angle_deg": 0.0,
+          "sweep_angle_deg": 0.0,
+          "type": "translate"
+        }
+      ],
+      "attachments": [],
+      "camera": {
+        "background_hex": "#F0F9FF",
+        "grid_visible": true,
+        "height_px": 720,
+        "origin_x_mm": 0.0,
+        "origin_y_mm": 0.0,
+        "pixels_per_mm": 3.0,
+        "projection": "orthographic",
+        "scale_bar_mm": 50.0,
+        "width_px": 960
+      },
+      "components": [
+        {
+          "id": "target",
+          "is_distractor": false,
+          "label": "Battery",
+          "layer_z_max_mm": 10.0,
+          "layer_z_min_mm": 0.0,
+          "movable": true,
+          "pose": {
+            "angle_deg": 0.0,
+            "x": 160.0,
+            "y": 62.0
+          },
+          "removable": true,
+          "role": "target",
+          "shape": {
+            "height_mm": 58.0,
+            "kind": "rect",
+            "width_mm": 84.0
+          },
+          "style": {
+            "fill_hex": "#4F46E5",
+            "opacity": 1.0,
+            "pattern": "solid",
+            "stroke_hex": "#0F172A"
+          }
+        },
+        {
+          "id": "left_wall",
+          "is_distractor": false,
+          "label": "Wall L",
+          "layer_z_max_mm": 10.0,
+          "layer_z_min_mm": 0.0,
+          "movable": false,
+          "pose": {
+            "angle_deg": 0.0,
+            "x": 88.0,
+            "y": 148.0
+          },
+          "removable": false,
+          "role": "housing",
+          "shape": {
+            "height_mm": 26.0,
+            "kind": "rect",
+            "width_mm": 44.0
+          },
+          "style": {
+            "fill_hex": "#1E293B",
+            "opacity": 1.0,
+            "pattern": "solid",
+            "stroke_hex": "#0F172A"
+          }
+        },
+        {
+          "id": "right_wall",
+          "is_distractor": false,
+          "label": "Wall R",
+          "layer_z_max_mm": 10.0,
+          "layer_z_min_mm": 0.0,
+          "movable": false,
+          "pose": {
+            "angle_deg": 0.0,
+            "x": 232.0,
+            "y": 148.0
+          },
+          "removable": false,
+          "role": "housing",
+          "shape": {
+            "height_mm": 26.0,
+            "kind": "rect",
+            "width_mm": 44.0
+          },
+          "style": {
+            "fill_hex": "#1E293B",
+            "opacity": 1.0,
+            "pattern": "solid",
+            "stroke_hex": "#0F172A"
+          }
+        },
+        {
+          "id": "bay_floor",
+          "is_distractor": false,
+          "label": "Floor",
+          "layer_z_max_mm": 10.0,
+          "layer_z_min_mm": 0.0,
+          "movable": false,
+          "pose": {
+            "angle_deg": 0.0,
+            "x": 160.0,
+            "y": 22.0
+          },
+          "removable": false,
+          "role": "housing",
+          "shape": {
+            "height_mm": 14.0,
+            "kind": "rect",
+            "width_mm": 210.0
+          },
+          "style": {
+            "fill_hex": "#4B5563",
+            "opacity": 1.0,
+            "pattern": "solid",
+            "stroke_hex": "#0F172A"
+          }
+        },
+        {
+          "id": "side_baffle",
+          "is_distractor": false,
+          "label": "Baffle",
+          "layer_z_max_mm": 10.0,
+          "layer_z_min_mm": 0.0,
+          "movable": false,
+          "pose": {
+            "angle_deg": 0.0,
+            "x": 84.0,
+            "y": 88.0
+          },
+          "removable": false,
+          "role": "rail",
+          "shape": {
+            "height_mm": 56.0,
+            "kind": "rect",
+            "width_mm": 14.0
+          },
+          "style": {
+            "fill_hex": "#4B5563",
+            "opacity": 1.0,
+            "pattern": "solid",
+            "stroke_hex": "#0F172A"
+          }
+        }
+      ],
+      "constraints": {
+        "allowed_contacts": [],
+        "clearance_mm": 2.0,
+        "contact_policy": "strict_except_declared",
+        "rotation_allowed": false,
+        "tolerance_mm": 0.05
+      },
+      "fasteners": [],
+      "goal_action_id": "extract_up",
+      "goal_component_id": "target",
+      "mechanism": "translational_feasibility",
+      "metadata": {
+        "opening_w_mm": 100.0,
+        "structural_variant": 1,
+        "target_margin_mm": 6.0
+      },
+      "schema_version": "1.1.0",
+      "seed": 42,
+      "template": "battery_bay",
+      "units": "mm",
+      "world_id": "ag-world-bb-42"
+    },
+    "independent_decision": "FEASIBLE",
+    "primary_decision": "FEASIBLE",
+    "scene_dna": "dna-0f3d7298339c8bf7ef94"
+  },
+  "public_evidence": {
+    "options": [
+      {
+        "id": "A",
+        "text": "Yes"
+      },
+      {
+        "id": "B",
+        "text": "No"
+      }
+    ],
+    "question_id": "ag-q-bb-42",
+    "seed": 42,
+    "target_margin_mm": 6.0,
+    "template": "battery_bay"
+  },
+  "source_revision": "v1.5.0-rc.5",
+  "trust_model_note": "Checksums verify accidental corruption only; physical validity is independently re-proved by dual exact solvers during verify_research_capsule()."
+}

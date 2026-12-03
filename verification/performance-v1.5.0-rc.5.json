@@ -1,0 +1,57 @@
+{
+  "actuglyph_version": "1.5.0-rc.5",
+  "measured_at_utc": "2026-12-03T03:47:47Z",
+  "peak_rss_mb": 49.58,
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python_version": "3.11.18",
+  "workloads": {
+    "atomic_campaign_creation": {
+      "max_ms": 0.703,
+      "median_ms": 0.312,
+      "n": 20,
+      "p95_ms": 0.416
+    },
+    "decision_boundary_2_0_grid_bisect": {
+      "max_ms": 8.495,
+      "median_ms": 6.504,
+      "n": 20,
+      "p95_ms": 6.827
+    },
+    "dual_independent_verification": {
+      "max_ms": 4.462,
+      "median_ms": 0.377,
+      "n": 20,
+      "p95_ms": 0.462
+    },
+    "intelligence_atlas_build": {
+      "max_ms": 1.639,
+      "median_ms": 0.879,
+      "n": 20,
+      "p95_ms": 1.018
+    },
+    "pathforge_3d_plan_and_audit": {
+      "max_ms": 12.05,
+      "median_ms": 6.705,
+      "n": 20,
+      "p95_ms": 8.79
+    },
+    "research_capsule_2_0_export_verify": {
+      "max_ms": 1.367,
+      "median_ms": 1.124,
+      "n": 20,
+      "p95_ms": 1.152
+    },
+    "scenedna_2_0_fingerprint": {
+      "max_ms": 0.146,
+      "median_ms": 0.051,
+      "n": 20,
+      "p95_ms": 0.065
+    },
+    "world_generation_battery_bay": {
+      "max_ms": 0.222,
+      "median_ms": 0.038,
+      "n": 20,
+      "p95_ms": 0.051
+    }
+  }
+}

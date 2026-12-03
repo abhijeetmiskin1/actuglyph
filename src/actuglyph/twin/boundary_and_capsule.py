@@ -1,12 +1,13 @@
-"""Physics Eclipse (Boundary Intelligence), Evidence-Backed Intelligence Atlas & Standalone Research Capsules (Directive 16, N05, N12, N15).
+"""Physics Eclipse 2.0 (Nonmonotonic-Safe Boundary Intelligence), Evidence-Backed Intelligence Atlas & Research Capsule 2.0 (Directive 16 & 17, N05, N12, N15).
 
-- `discover_decision_boundary` (N05): Bracketing + monotonic binary search finding exact clearance thresholds
-  and generating independently verified examples on BOTH sides (`feasible_side` & `blocked_side`) with explicit
-  visual distinguishability margin.
-- `build_intelligence_atlas` (N12): Aggregates real archived pilot & benchmark artifacts with Wilson 95% CIs
+- `wilson_ci_95`: Asymptotic 95% Wilson score confidence interval (explicitly NOT an exact Clopper-Pearson binomial CI).
+- `discover_decision_boundary` (N05): Coarse uniform grid scan (`grid_samples=9`) detecting all feasible/blocked
+  transition intervals and nonmonotonicity before bisecting the primary transition, explicitly noting finite-grid scope.
+- `build_intelligence_atlas` (N12): Aggregates real archived pilot & benchmark artifacts with Wilson score 95% CIs
   and explicit `NOT_EVALUATED` markers (never fabricates model scores).
-- `export_research_capsule` & `verify_research_capsule` (N15): Standalone reproducible package separating
-  `public_evidence` from `private_proof`, with independent checksum and dual-solver verification.
+- `export_research_capsule` & `verify_research_capsule` (N15): Research Capsule 2.0 explicitly distinguishing
+  `format_valid`, `hashes_match`, `physical_proof_valid`, and `reproducible_generation` so tampered geometry or
+  verdicts fail even when an attacker recomputes SHA-256 checksums.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from actuglyph import __version__
-from actuglyph.domain import SolverDecision, to_jsonable
+from actuglyph.domain import to_jsonable
 from actuglyph.geometry import solve_action
 from actuglyph.twin.scene_dna import compute_scene_dna
 from actuglyph.verifier import check_agreement, verify_action
@@ -27,7 +28,7 @@ from actuglyph.worlds import TEMPLATE_REGISTRY
 
 
 def wilson_ci_95(successes: int, total: int) -> Optional[Tuple[float, float]]:
-    """Exact 95% Wilson score confidence interval for binomial proportion (z=1.96)."""
+    """Asymptotic 95% Wilson score confidence interval (z=1.96; NOT an exact Clopper-Pearson binomial interval; assumes independent trials)."""
     if total <= 0:
         return None
     z = 1.96
@@ -46,17 +47,15 @@ def discover_decision_boundary(
     tolerance_mm: float = 0.25,
     visual_sep_mm: float = 2.0,
     max_iters: int = 16,
+    grid_samples: int = 9,
 ) -> Dict[str, Any]:
-    """Bracketing + monotonic binary search to locate the physical decision boundary (Directive 16 Sec 12, N05).
-
-    Verifies endpoint monotonicity (lo=BLOCKED, hi=FEASIBLE), narrows the threshold to `tolerance_mm`,
-    and synthesizes a matched visually distinguishable pair (`threshold - visual_sep_mm` vs `threshold + visual_sep_mm`)
-    verified by both primary and independent solvers.
-    """
+    """Coarse grid scan + bisection to locate physical decision boundaries without blindly assuming global monotonicity (Directive 17 Sec 14, N05)."""
     if template not in TEMPLATE_REGISTRY or template == "service_assembly":
         raise ValueError(f"Template '{template}' does not support continuous margin bracketing")
     if not (math.isfinite(lo_margin_mm) and math.isfinite(hi_margin_mm)) or lo_margin_mm >= hi_margin_mm:
         raise ValueError("Require finite lo_margin_mm < hi_margin_mm")
+    if grid_samples < 2 or grid_samples > 65:
+        raise ValueError("grid_samples must be in [2, 65]")
 
     gen = TEMPLATE_REGISTRY[template]
 
@@ -68,16 +67,43 @@ def discover_decision_boundary(
         agreed, _, _ = check_agreement(p, i, world=w, action_id=aid)
         return (p.decision.value if agreed else "UNKNOWN"), agreed, (w, q)
 
-    dec_lo, ok_lo, _ = _eval_margin(lo_margin_mm)
-    dec_hi, ok_hi, _ = _eval_margin(hi_margin_mm)
-    if not (ok_lo and ok_hi) or dec_lo == dec_hi:
+    # Phase 1: Coarse uniform grid scan to detect multiple transitions / nonmonotonicity
+    step = (hi_margin_mm - lo_margin_mm) / float(grid_samples - 1)
+    grid_points: List[Dict[str, Any]] = []
+    probes = 0
+    for idx in range(grid_samples):
+        m = round(lo_margin_mm + idx * step, 4)
+        dec, ok, _ = _eval_margin(m)
+        probes += 1
+        grid_points.append({"margin_mm": m, "decision": dec, "agreed": ok})
+
+    valid_pts = [g for g in grid_points if g["agreed"] and g["decision"] != "UNKNOWN"]
+    transitions: List[Dict[str, Any]] = []
+    for a, b in zip(valid_pts, valid_pts[1:]):
+        if a["decision"] != b["decision"]:
+            transitions.append({
+                "lo_mm": a["margin_mm"],
+                "hi_mm": b["margin_mm"],
+                "lo_decision": a["decision"],
+                "hi_decision": b["decision"],
+            })
+
+    if not transitions:
         return {
             "bracketed": False,
-            "reason": f"Endpoints do not bracket a decision flip (lo={dec_lo}, hi={dec_hi})",
+            "grid_samples": grid_samples,
+            "transition_intervals": [],
+            "monotonic_on_grid": True,
+            "scope_note": "Finite grid scan only; not an exhaustive continuous-space proof.",
+            "reason": "No decision transition detected across sampled grid",
         }
 
-    lo, hi = lo_margin_mm, hi_margin_mm
-    probes = 2
+    monotonic_on_grid = len(transitions) == 1
+    primary = transitions[0]
+    lo, hi = float(primary["lo_mm"]), float(primary["hi_mm"])
+    dec_lo = primary["lo_decision"]
+
+    # Phase 2: Bisection within the primary bracketed transition interval
     for _ in range(max_iters):
         if hi - lo <= tolerance_mm:
             break
@@ -101,7 +127,10 @@ def discover_decision_boundary(
         "bracketed": True,
         "template": template,
         "seed": seed,
-        "monotonicity_assumed": "verified_endpoint_bracket",
+        "grid_samples": grid_samples,
+        "monotonic_on_grid": monotonic_on_grid,
+        "transition_intervals": transitions,
+        "scope_note": "Verified on finite grid + bisection bracket; not an exhaustive continuous-space proof.",
         "estimated_threshold_mm": threshold,
         "bracket_interval_mm": [round(lo, 4), round(hi, 4)],
         "probes_executed": probes,
@@ -122,7 +151,7 @@ def discover_decision_boundary(
 
 
 def build_intelligence_atlas(repo_root: Path) -> Dict[str, Any]:
-    """Build real evidence-backed Intelligence Atlas with Wilson 95% CIs (Directive 16 Sec 28, N12)."""
+    """Build real evidence-backed Intelligence Atlas with asymptotic Wilson score 95% CIs (Directive 16 & 17, N12)."""
     pilot_eval = repo_root / "runs" / "pilot" / "evaluation_gemini.jsonl"
     pilot_priv = repo_root / "runs" / "pilot" / "private" / "tasks.jsonl"
     task_meta: Dict[str, Dict[str, Any]] = {}
@@ -172,7 +201,6 @@ def build_intelligence_atlas(repo_root: Path) -> Dict[str, Any]:
             "valid_wilson_95_ci": wilson_ci_95(d["correct"], d["valid"]),
         })
 
-    # Explicitly mark unevaluated newer cohorts as NOT_EVALUATED (never fabricate scores!)
     for label, path_str in (
         ("spatial_planning_3d_28_tasks", "runs/spatial-benchmark/manifest.json"),
         ("multiview_active_perception_24_tasks", "runs/multiview-spatial-v1/manifest.json"),
@@ -194,6 +222,8 @@ def build_intelligence_atlas(repo_root: Path) -> Dict[str, Any]:
     return {
         "atlas_version": __version__,
         "evidence_basis": "GENUINE_ARCHIVED_ARTIFACTS_ONLY",
+        "ci_method": "wilson_score_asymptotic_95",
+        "ci_note": "Asymptotic Wilson score intervals assuming independent trials; family-clustered CIs require larger multi-family cohorts.",
         "historical_pilot_summary": {
             "model": "gemini:gemini-3.5-flash-lite",
             "requested": total_req,
@@ -214,7 +244,7 @@ def export_research_capsule(
     target_margin_mm: float = 6.0,
     source_revision: str = "unknown",
 ) -> Dict[str, Any]:
-    """Export a standalone reproducible Research Capsule separating public evidence from private proof (N15)."""
+    """Export a standalone reproducible Research Capsule 2.0 separating public evidence from private proof (N15)."""
     if template not in TEMPLATE_REGISTRY:
         raise ValueError(f"Unknown template '{template}'")
     gen = TEMPLATE_REGISTRY[template]
@@ -245,50 +275,110 @@ def export_research_capsule(
     priv_sha = hashlib.sha256(json.dumps(private_proof, sort_keys=True).encode("utf-8")).hexdigest()
 
     return {
-        "capsule_version": "1.0.0",
+        "capsule_version": "2.0.0",
         "actuglyph_version": __version__,
         "source_revision": source_revision,
         "created_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "public_evidence": public_evidence,
         "private_proof": private_proof,
         "checksums": {"public_sha256": pub_sha, "private_sha256": priv_sha},
-        "independent_replay_note": "Verify via verify_research_capsule(capsule) without trusting any running server.",
+        "trust_model_note": "Checksums verify accidental corruption only; physical validity is independently re-proved by dual exact solvers during verify_research_capsule().",
     }
 
 
 def verify_research_capsule(capsule: Dict[str, Any]) -> Dict[str, Any]:
-    """Independently re-verify a standalone Research Capsule (checksums + deterministic re-generation + dual solver)."""
-    errors: List[str] = []
-    pub = capsule.get("public_evidence", {})
-    priv = capsule.get("private_proof", {})
-    cks = capsule.get("checksums", {})
+    """Independently re-verify a Research Capsule 2.0 (format, checksums, reproducible generation, and physical proof).
 
-    if hashlib.sha256(json.dumps(pub, sort_keys=True).encode("utf-8")).hexdigest() != cks.get("public_sha256"):
+    Even if an attacker tampers with `private_proof.primary_decision` OR geometry AND recomputes SHA-256
+    checksums so `hashes_match=True`, `physical_proof_valid` and `verified` still return False because the
+    checker independently regenerates the scene and re-runs both exact solvers.
+    """
+    errors: List[str] = []
+    if not isinstance(capsule, dict):
+        return {
+            "verified": False,
+            "format_valid": False,
+            "hashes_match": False,
+            "reproducible_generation": False,
+            "physical_proof_valid": False,
+            "errors": ["Capsule must be a JSON object"],
+        }
+
+    pub = capsule.get("public_evidence")
+    priv = capsule.get("private_proof")
+    cks = capsule.get("checksums")
+    format_valid = isinstance(pub, dict) and isinstance(priv, dict) and isinstance(cks, dict)
+    if not format_valid:
+        return {
+            "verified": False,
+            "format_valid": False,
+            "hashes_match": False,
+            "reproducible_generation": False,
+            "physical_proof_valid": False,
+            "errors": ["Missing required capsule sections (public_evidence, private_proof, checksums)"],
+        }
+
+    pub_ok = hashlib.sha256(json.dumps(pub, sort_keys=True).encode("utf-8")).hexdigest() == cks.get("public_sha256")
+    priv_ok = hashlib.sha256(json.dumps(priv, sort_keys=True).encode("utf-8")).hexdigest() == cks.get("private_sha256")
+    hashes_match = pub_ok and priv_ok
+    if not pub_ok:
         errors.append("public_evidence SHA-256 mismatch")
-    if hashlib.sha256(json.dumps(priv, sort_keys=True).encode("utf-8")).hexdigest() != cks.get("private_sha256"):
+    if not priv_ok:
         errors.append("private_proof SHA-256 mismatch")
 
     tpl = pub.get("template")
     if tpl not in TEMPLATE_REGISTRY:
-        return {"verified": False, "errors": errors + [f"Unknown template '{tpl}'"]}
+        errors.append(f"Unknown template '{tpl}'")
+        return {
+            "verified": False,
+            "format_valid": True,
+            "hashes_match": hashes_match,
+            "reproducible_generation": False,
+            "physical_proof_valid": False,
+            "errors": errors,
+        }
 
-    gen = TEMPLATE_REGISTRY[tpl]
-    w, _ = gen(pub["seed"]) if tpl == "service_assembly" else gen(pub["seed"], target_margin_mm=pub["target_margin_mm"])
-    aid = w.goal_action_id or w.allowed_actions[0].id
-    p = solve_action(w, aid)
-    i = verify_action(w, aid)
-    agreed, _, _ = check_agreement(p, i, world=w, action_id=aid)
+    try:
+        gen = TEMPLATE_REGISTRY[tpl]
+        w, _ = gen(pub["seed"]) if tpl == "service_assembly" else gen(pub["seed"], target_margin_mm=pub["target_margin_mm"])
+        aid = w.goal_action_id or w.allowed_actions[0].id
+        p = solve_action(w, aid)
+        i = verify_action(w, aid)
+        agreed, _, _ = check_agreement(p, i, world=w, action_id=aid)
+        replayed_dna = compute_scene_dna(w)["scene_dna"]
+    except Exception as exc:
+        errors.append(f"Deterministic regeneration failed: {exc}")
+        return {
+            "verified": False,
+            "format_valid": True,
+            "hashes_match": hashes_match,
+            "reproducible_generation": False,
+            "physical_proof_valid": False,
+            "errors": errors,
+        }
 
+    reproducible_generation = replayed_dna == priv.get("scene_dna")
+    if not reproducible_generation:
+        errors.append("Replayed SceneDNA does not match capsule private_proof")
+
+    physical_proof_valid = (
+        bool(agreed)
+        and p.decision.value == priv.get("primary_decision")
+        and i.decision.value == priv.get("independent_decision")
+        and reproducible_generation
+    )
     if not agreed:
         errors.append("Replayed dual verifiers disagreed")
     if p.decision.value != priv.get("primary_decision") or i.decision.value != priv.get("independent_decision"):
         errors.append("Replayed physical verdict does not match capsule private_proof")
-    if compute_scene_dna(w)["scene_dna"] != priv.get("scene_dna"):
-        errors.append("Replayed SceneDNA does not match capsule private_proof")
 
     return {
-        "verified": len(errors) == 0,
+        "verified": format_valid and hashes_match and reproducible_generation and physical_proof_valid,
+        "format_valid": format_valid,
+        "hashes_match": hashes_match,
+        "reproducible_generation": reproducible_generation,
+        "physical_proof_valid": physical_proof_valid,
         "errors": errors,
         "replayed_decision": p.decision.value,
-        "replayed_scene_dna": compute_scene_dna(w)["scene_dna"],
+        "replayed_scene_dna": replayed_dna,
     }

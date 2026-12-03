@@ -1,6 +1,6 @@
 {
-  "actuglyph_version": "1.5.0-rc.4",
-  "checked_at_utc": "2026-12-03T02:46:55Z",
+  "actuglyph_version": "1.5.0-rc.5",
+  "checked_at_utc": "2026-12-03T03:47:47Z",
   "gates": {
     "browser_acceptance": {
       "next_step": "Install playwright on host and run `.venv/bin/python scripts/verify_browser_ui.py` against a running `.venv/bin/python -m actuglyph serve` instance.",

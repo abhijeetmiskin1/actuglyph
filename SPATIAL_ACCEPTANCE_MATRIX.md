@@ -87,22 +87,22 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc
 | **D09** | Honest comparison metrics | **PASS** | `compute_discovery_comparison_metrics` reports separate rates & documents adaptive discovery bias |
 | **D10** | Reproducible evidence export | **PASS** | `GET /v1/twin/campaigns/{id}/export` exports campaign, partition-isolation proof & fingerprints |
 
-## Directive 16 Hardening & Scientific Discovery Gates (`N01–N15`)
+## Directive 16 & 17 Hardening & Scientific Discovery Gates (`N01–N15`)
 
-| Gate | Requirement | Status | Evidence (`v1.5.0-rc.4`) |
+| Gate | Requirement | Status | Evidence (`v1.5.0-rc.5`) |
 | :--- | :--- | :--- | :--- |
-| **N01** | Campaign atomicity & immutable configuration | **PASS** | `fcntl.flock` + atomic `os.replace`, `validate_campaign_integrity`, `reserve_campaign_budget` (16-thread race test, idempotency keys, tamper & corrupt-JSON rejection in `test_directive16_hardening.py`) |
-| **N02** | Structural partition isolation (`SceneDNA`) | **PASS** | `compute_scene_dna`, `compute_3d_scene_dna`, `check_cross_partition_contamination`; appearance-invariance & deliberate cross-partition contamination fixture proven |
+| **N01** | Campaign atomicity & immutable configuration | **PASS** | `fcntl.flock` + atomic `os.replace`, `validate_campaign_integrity`, `reserve_campaign_budget` (16-thread AND 10-OS-process race tests, conflicting idempotency payload rejection, tamper & corrupt-JSON rejection in `test_directive16_hardening.py` & `test_directive17_deep_verification.py`) |
+| **N02** | Structural partition isolation (`SceneDNA 2.0`) | **PASS** | Order-invariant & ID-rename-invariant `compute_scene_dna`, `compute_3d_scene_dna`, `compute_scene_distance`, `check_cross_partition_contamination`; deliberate cross-partition contamination rejected |
 | **N03** | Visual answerability & leakage validation | **PASS** | `public_blind` HTTP 403 isolation, blind Arena truth isolation, zero-leakage multiview cohort audit (`runs/multiview-spatial-v1/`) |
 | **N04** | Independently verified motion certificates | **PASS** | PathForge 3D C-space certificates + independent Dijkstra optimality oracle + `follow_verified_path` stale-cert invalidation |
-| **N05** | Physical decision-boundary discovery | **PASS** | `discover_decision_boundary` & `POST /v1/twin/boundary/discover` bracketing + monotonic binary search + dual-sided independently verified examples |
+| **N05** | Physical decision-boundary discovery | **PASS** | `discover_decision_boundary` coarse grid scan (`grid_samples=9`) across non-UNKNOWN points + bisection + dual-sided verified synthesis; finite-grid scope disclosed |
 | **N06** | Reproducible counterexample reduction | **PASS (Archived)** | Genuine CounterForge reduction (`verification/live-failure-investigation-v1.0.0.json`) + Failure Genome categories (`extract_failure_fingerprints`) |
-| **N07** | Controlled ambiguity & active perception | **PASS (Level 1) / BLOCKED (Live VLM)** | ViewForge pixel-verified 24-task multiview cohort + blind Active Perception Arena; live VLM evaluation blocked on fresh API credential |
+| **N07** | Controlled ambiguity & active perception | **PARTIAL** | ViewForge pixel-verified 24-task multiview cohort + blind Active Perception Arena verified (Level 1); live VLM evaluation blocked on fresh API credential |
 | **N08** | Robust uncertainty classification | **PASS** | Exact `Fraction` conservative enclosures (`ROBUST_PATH_VERIFIED`, `COUNTEREXAMPLE_REALIZATION_FOUND`, `ROBUST_CERTIFICATION_INCONCLUSIVE`) |
-| **N09** | Matched-budget adaptive discovery evaluation | **PASS (Engine) / BLOCKED (Live VLM)** | `compute_discovery_comparison_metrics` & targeted vs random synthesis verified; live VLM execution blocked on fresh credential |
-| **N10** | Declarative experiment compilation | **PASS** | `compile_experiment_spec` & `POST /v1/twin/experiments/compile` rejecting code/exec keys, NaN/Inf, path traversal, and oversized budgets |
+| **N09** | Matched-budget adaptive discovery & Hypothesis Lab | **PARTIAL** | `compute_discovery_comparison_metrics`, targeted vs random synthesis, and frozen Hypothesis Lab (`create_hypothesis`/`evaluate_hypothesis`) verified offline; live VLM evaluation blocked on fresh credential |
+| **N10** | Declarative experiment compilation | **PASS** | Strict allowlist `compile_experiment_spec` & `POST /v1/twin/experiments/compile` rejecting unknown fields, nested containers, code/exec keys, NaN/Inf, path traversal, and oversized budgets |
 | **N11** | Resumable research campaign execution | **PASS** | `transition_campaign_status` (`pause`/`resume`/`cancel`), `POST /v1/twin/campaigns/{id}/lifecycle`, cancelled campaigns reject reservations |
-| **N12** | Evidence-backed Intelligence Atlas | **PASS** | `build_intelligence_atlas` & `GET /v1/twin/atlas` with exact Wilson 95% CIs on archived pilot and explicit `NOT_EVALUATED` for unrun cohorts |
-| **N13** | Real 3D interaction & renderer consistency | **PARTIAL / BLOCKED (Browser)** | Deterministic projection & Canvas2D/glTF/GLB consistency verified at Level 1; real host Chromium acceptance blocked inside sandbox (`MachPortRendezvousServer: Permission denied (1100)`) |
-| **N14** | Current candidate reproducibility | **PASS (Wheel/ZIP) / BLOCKED (Docker)** | Non-editable wheel (`actuglyph-1.5.0rc4-py3-none-any.whl`) verified in clean `/tmp` venv; clean archive verified (0 secrets, 0 `.mission/`); Docker CLI unavailable in sandbox |
-| **N15** | Standalone research capsule verification | **PASS** | `export_research_capsule`, `verify_research_capsule`, `POST /v1/twin/capsules/{export,verify}` + sample verified capsule (`verification/sample-research-capsule-v1.5.0-rc.4.json`) |
+| **N12** | Evidence-backed Intelligence Atlas | **PASS** | `build_intelligence_atlas` & `GET /v1/twin/atlas` with asymptotic Wilson score 95% CIs (`wilson_score_asymptotic_95`) on archived pilot and explicit `NOT_EVALUATED` for unrun cohorts |
+| **N13** | Real 3D interaction, mobile UX & renderer consistency | **PARTIAL** | 13 real desktop/theme/Jury host Chromium screenshots captured at `01d5a5c`; mobile `<= 820px` sidebar defect fixed in `web/styles/studio.css` + reduced-motion CSS added; fresh host rerun on `v1.5.0-rc.5` required to close mobile (`14-mobile.png`) |
+| **N14** | Current candidate reproducibility | **PARTIAL** | Non-editable wheel (`actuglyph-1.5.0rc5-py3-none-any.whl`) verified in clean `/tmp` venv; clean archive verified (0 secrets, 0 `.mission/`); Docker CLI unavailable in sandbox |
+| **N15** | Standalone research capsule 2.0 verification | **PASS** | `export_research_capsule` & `verify_research_capsule` separating `format_valid`, `hashes_match`, `reproducible_generation`, `physical_proof_valid` (catches tampered decisions even with recomputed SHA-256) |

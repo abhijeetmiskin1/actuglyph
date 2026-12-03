@@ -1,17 +1,18 @@
-"""SceneDNA — Canonical Structural Scene Fingerprinting & Contamination Guard (Directive 16 Sec 9, Gate N02).
+"""SceneDNA 2.0 — Canonical Structural Scene Fingerprinting, Distance & Contamination Guard (Directive 16 & 17, Gate N02).
 
-Computes appearance-invariant, camera-invariant structural fingerprints from canonical geometry,
-component roles, attachments, and action constraints so that:
+Computes appearance-invariant, camera-invariant, component-order-invariant, and ID-rename-invariant
+structural fingerprints from canonical geometry, roles, attachments, and action constraints:
 - Recolored / appearance-only copies produce the EXACT SAME SceneDNA
-- Exact duplicates and near-duplicate geometries are detected deterministically
-- Cross-partition structural contamination (FIXED vs DISCOVERY vs CONFIRMATION) is caught
-  even when tasks come from disjoint numeric random seeds
+- Shuffled component order or renamed component/action IDs produce the EXACT SAME SceneDNA
+- Exact canonical hash equivalence is kept strictly separate from geometric near-duplicate distance (`compute_scene_distance`)
+- Cross-partition structural contamination (FIXED vs DISCOVERY vs CONFIRMATION) is caught even across disjoint seed ranges
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 from typing import Any, Dict, List, Set, Tuple
 
 from actuglyph.domain import World
@@ -20,52 +21,63 @@ from actuglyph.twin.pathforge import MovingBodyExtents
 
 
 def _q(v: float, quant_mm: float = 0.5) -> float:
-    """Quantize geometric coordinate/dimension to `quant_mm` grid for near-duplicate detection."""
+    """Quantize geometric coordinate/dimension to `quant_mm` grid."""
     return round(round(float(v) / quant_mm) * quant_mm, 4)
 
 
-def compute_scene_dna(world: World, quant_mm: float = 0.5) -> Dict[str, Any]:
-    """Compute canonical appearance-invariant structural SceneDNA for a 2D/layered World.
+def _component_structural_sig(c: Any, quant_mm: float = 0.5) -> Dict[str, Any]:
+    kind = getattr(c.shape.kind, "value", str(c.shape.kind))
+    shape_sig: Dict[str, Any] = {"kind": kind}
+    if hasattr(c.shape, "width_mm") and c.shape.width_mm is not None:
+        shape_sig["w"] = _q(c.shape.width_mm, quant_mm)
+    if hasattr(c.shape, "height_mm") and c.shape.height_mm is not None:
+        shape_sig["h"] = _q(c.shape.height_mm, quant_mm)
+    if hasattr(c.shape, "radius_mm") and c.shape.radius_mm is not None:
+        shape_sig["r"] = _q(c.shape.radius_mm, quant_mm)
+    if hasattr(c.shape, "length_mm") and c.shape.length_mm is not None:
+        shape_sig["l"] = _q(c.shape.length_mm, quant_mm)
+    return {
+        "role": str(c.role),
+        "movable": bool(c.movable),
+        "x": _q(c.pose.x, quant_mm),
+        "y": _q(c.pose.y, quant_mm),
+        "ang": _q(c.pose.angle_deg % 360.0, 1.0),
+        "z": [_q(c.layer_z_min_mm, quant_mm), _q(c.layer_z_max_mm, quant_mm)],
+        "shape": shape_sig,
+    }
 
-    Deliberately excludes:
-    - Component colors / material hints / palette styling
-    - Random world_id / seed strings
-    - Camera view metadata
+
+def compute_scene_dna(world: World, quant_mm: float = 0.5) -> Dict[str, Any]:
+    """Compute canonical appearance-, order-, and ID-rename-invariant SceneDNA 2.0 for a World.
+
+    Deliberately excludes component colors/material hints, arbitrary component/action ID strings,
+    random world_id/seed strings, and camera view metadata. Preserves question-relevant mechanism,
+    geometry, poses, actions, and attachment topology.
     """
-    comp_sigs = []
-    for c in sorted(world.components, key=lambda x: (str(x.role), x.id)):
-        kind = getattr(c.shape.kind, "value", str(c.shape.kind))
-        shape_sig: Dict[str, Any] = {"kind": kind}
-        if hasattr(c.shape, "width_mm") and c.shape.width_mm is not None:
-            shape_sig["w"] = _q(c.shape.width_mm, quant_mm)
-        if hasattr(c.shape, "height_mm") and c.shape.height_mm is not None:
-            shape_sig["h"] = _q(c.shape.height_mm, quant_mm)
-        if hasattr(c.shape, "radius_mm") and c.shape.radius_mm is not None:
-            shape_sig["r"] = _q(c.shape.radius_mm, quant_mm)
-        if hasattr(c.shape, "length_mm") and c.shape.length_mm is not None:
-            shape_sig["l"] = _q(c.shape.length_mm, quant_mm)
-        comp_sigs.append({
-            "role": str(c.role),
-            "movable": bool(c.movable),
-            "x": _q(c.pose.x, quant_mm),
-            "y": _q(c.pose.y, quant_mm),
-            "ang": _q(c.pose.angle_deg % 360.0, 1.0),
-            "z": [_q(c.layer_z_min_mm, quant_mm), _q(c.layer_z_max_mm, quant_mm)],
-            "shape": shape_sig,
-        })
+    comp_map_hash: Dict[str, str] = {}
+    comp_sigs: List[Dict[str, Any]] = []
+    for c in world.components:
+        sig = _component_structural_sig(c, quant_mm)
+        comp_sigs.append(sig)
+        comp_map_hash[c.id] = hashlib.sha256(json.dumps(sig, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+    # Sort canonically by structural signature JSON — strictly invariant to component ordering & ID renaming
+    comp_sigs.sort(key=lambda s: json.dumps(s, sort_keys=True))
 
     act_sigs = [
         {
             "type": getattr(a.type, "value", str(a.type)),
+            "target_sig": comp_map_hash.get(getattr(a, "component_id", ""), "none"),
             "dx": _q(a.dx_mm, quant_mm),
             "dy": _q(a.dy_mm, quant_mm),
             "sweep": _q(a.sweep_angle_deg, 1.0),
         }
-        for a in sorted(world.allowed_actions, key=lambda x: x.id)
+        for a in world.allowed_actions
     ]
+    act_sigs.sort(key=lambda s: json.dumps(s, sort_keys=True))
 
     att_sigs = sorted(
-        (a.parent_id, a.child_id, bool(a.active))
+        (comp_map_hash.get(a.parent_id, "none"), comp_map_hash.get(a.child_id, "none"), bool(a.active))
         for a in world.attachments
     )
 
@@ -78,7 +90,6 @@ def compute_scene_dna(world: World, quant_mm: float = 0.5) -> Dict[str, Any]:
     }
     dna_hash = hashlib.sha256(json.dumps(canonical_payload, sort_keys=True).encode("utf-8")).hexdigest()[:20]
 
-    # Coarse structural topology signature (ignores absolute translation offset, keeps counts & mechanism)
     topo_payload = {
         "mechanism": mech_str,
         "role_counts": {r: sum(1 for c in comp_sigs if c["role"] == r) for r in sorted({c["role"] for c in comp_sigs})},
@@ -93,6 +104,48 @@ def compute_scene_dna(world: World, quant_mm: float = 0.5) -> Dict[str, Any]:
         "quant_mm": quant_mm,
         "component_count": len(comp_sigs),
         "appearance_invariant": True,
+        "order_invariant": True,
+        "id_rename_invariant": True,
+    }
+
+
+def compute_scene_distance(world_a: World, world_b: World, near_dup_threshold_mm: float = 5.0) -> Dict[str, Any]:
+    """Compute geometric near-duplicate distance separately from exact canonical SceneDNA hash (Directive 17 Sec 10)."""
+    dna_a = compute_scene_dna(world_a)
+    dna_b = compute_scene_dna(world_b)
+    exact_match = dna_a["scene_dna"] == dna_b["scene_dna"]
+    same_topo = dna_a["topology_signature"] == dna_b["topology_signature"]
+    count_diff = abs(len(world_a.components) - len(world_b.components))
+
+    if not same_topo or count_diff != 0:
+        return {
+            "exact_dna_match": exact_match,
+            "same_topology": same_topo,
+            "component_count_diff": count_diff,
+            "max_pose_delta_mm": None,
+            "mean_pose_delta_mm": None,
+            "near_duplicate": False,
+        }
+
+    # Align components by (role, shape kind, canonical pose order) for deterministic geometric distance
+    def _sort_key(c: Any) -> Tuple[str, str, float, float]:
+        return (str(c.role), getattr(c.shape.kind, "value", str(c.shape.kind)), float(c.pose.x), float(c.pose.y))
+
+    ca_sorted = sorted(world_a.components, key=_sort_key)
+    cb_sorted = sorted(world_b.components, key=_sort_key)
+    deltas = [
+        math.hypot(float(a.pose.x) - float(b.pose.x), float(a.pose.y) - float(b.pose.y))
+        for a, b in zip(ca_sorted, cb_sorted)
+    ]
+    max_d = round(max(deltas), 4) if deltas else 0.0
+    mean_d = round(sum(deltas) / len(deltas), 4) if deltas else 0.0
+    return {
+        "exact_dna_match": exact_match,
+        "same_topology": True,
+        "component_count_diff": 0,
+        "max_pose_delta_mm": max_d,
+        "mean_pose_delta_mm": mean_d,
+        "near_duplicate": bool(max_d <= near_dup_threshold_mm),
     }
 
 
@@ -103,7 +156,7 @@ def compute_3d_scene_dna(
     goal: Tuple[float, float, float],
     quant_mm: float = 0.5,
 ) -> Dict[str, Any]:
-    """Compute canonical structural SceneDNA for a 3D cuboid spatial planning scene."""
+    """Compute canonical structural SceneDNA for a 3D cuboid spatial planning scene (order & ID invariant)."""
     obs_sigs = sorted(
         (
             _q(o.cx, quant_mm), _q(o.cy, quant_mm), _q(o.cz, quant_mm),
@@ -125,17 +178,15 @@ def compute_3d_scene_dna(
         "obstacle_count": len(obs_sigs),
         "quant_mm": quant_mm,
         "appearance_invariant": True,
+        "order_invariant": True,
+        "id_rename_invariant": True,
     }
 
 
 def check_cross_partition_contamination(
     partition_records: Dict[str, List[Dict[str, Any]]],
 ) -> Dict[str, Any]:
-    """Detect exact SceneDNA or family_id contamination across evaluation partitions (N02).
-
-    `partition_records` maps partition name (e.g. FIXED, DISCOVERY, CONFIRMATION) to lists
-    of task dicts containing `scene_dna` and/or `family_id`.
-    """
+    """Detect exact SceneDNA or family_id contamination across evaluation partitions (N02)."""
     dna_by_part: Dict[str, Set[str]] = {}
     fam_by_part: Dict[str, Set[str]] = {}
     duplicates_within: Dict[str, List[str]] = {}
