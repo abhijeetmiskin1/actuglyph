@@ -31,6 +31,7 @@
       items: [
         { id: "pacer-studio", label: "PACER Studio", icon: "radar", guided: true },
         { id: "beat-ai", label: "Beat the AI Challenge", icon: "play", guided: true },
+        { id: "future-lab", label: "Future Tech Lab (VLA)", icon: "shield", guided: true },
         { id: "model-arena", label: "Model Arena", icon: "brain", guided: true },
         { id: "failure-lab", label: "Failure Microscope", icon: "focus", guided: true },
         { id: "causal-matrix", label: "CausalMatrix", icon: "compare", guided: false },
@@ -259,6 +260,7 @@
       "proof-lab": renderProofLab,
       "pacer-studio": renderPacerStudio,
       "beat-ai": renderBeatTheAI,
+      "future-lab": renderFutureTechLab,
       "causal-matrix": renderCausalMatrix,
       "boundary-atlas": renderBoundaryAtlas,
       "intervention-iq": renderInterventionIQ,
@@ -1445,6 +1447,158 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     } catch (e) {
       el.innerHTML = formatActionableError(e, "loading Beat the AI Challenge");
     }
+  }
+
+  /* 11C. FUTURE TECH LAB — VLA ROBOT SAFETY SHIELD, RLHF/DPO PREFERENCE ENGINE & PROOF CACHE BENCHMARK */
+  async function renderFutureTechLab(el) {
+    el.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Future Tech Lab — Embodied VLA Safety Shield &amp; Self-Improving AI Engine</h1>
+          <p class="page-subtitle">Deterministic hardware safety firewall for Vision-Language-Action (VLA) robots, verifiable RLHF/DPO preference generation, and geometry-hash proof caching</p>
+        </div>
+        <div class="header-actions">
+          <span class="sci-badge sci-feasible">✓ Zero-Hallucination Math Firewall</span>
+        </div>
+      </div>
+
+      <section class="panel" style="border-top:3px solid #8B5CF6;">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">1. Embodied VLA Safety Shield (Pre-Actuation Hardware Firewall)</h2>
+            <p class="muted" style="margin:2px 0 0;font-size:12px;">Intercepts collision-prone robot actions proposed by a VLA policy before motor execution using dual-engine geometric proof + automated recovery.</p>
+          </div>
+          <button class="btn btn-gradient btn-sm" id="ftRunShieldBtn">Simulate VLA Action Proposal</button>
+        </div>
+        <div class="grid-3" style="gap:10px;margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="ftTpl">Mechanical Assembly</label>
+            <select id="ftTpl" class="select">
+              <option value="battery_bay">battery_bay (Battery Extraction)</option>
+              <option value="motor_cradle">motor_cradle (Axial Slide)</option>
+              <option value="tool_station">tool_station (Wrench Rotation)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="ftMargin">Physical Clearance Margin (mm): <span class="mono" id="ftMarginVal">-4.0</span></label>
+            <input id="ftMargin" type="range" min="-10" max="12" step="1" value="-4" style="width:100%;margin-top:6px;"/>
+          </div>
+          <div>
+            <label class="field-label" for="ftBuf">Robot Safety Buffer (mm): <span class="mono" id="ftBufVal">2.0</span></label>
+            <input id="ftBuf" type="range" min="0" max="6" step="0.5" value="2" style="width:100%;margin-top:6px;"/>
+          </div>
+        </div>
+        <div id="ftShieldOut" class="muted" style="font-size:12.5px;">Running initial VLA safety simulation…</div>
+      </section>
+
+      <div class="grid-2">
+        <section class="panel" style="border-top:3px solid #10B981;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">2. Verifiable RLHF / DPO / GRPO Training Pack</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:12px;">Turn ActuGlyph's dual-engine proofs into `(prompt, chosen, rejected)` preference pairs to post-train VLMs &amp; VLAs.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <select id="ftDpoDs" class="select" style="flex:1;min-width:200px;">
+              <option value="compositional-physics-v3.1-debiased">compositional-physics-v3.1-debiased (80 · VNAS 1.0)</option>
+              <option value="structural-generalization">structural-generalization (92)</option>
+              <option value="fixed-320">fixed-320 (320)</option>
+            </select>
+            <button class="btn btn-emerald btn-sm" id="ftDpoPreviewBtn">Preview Pairs</button>
+            <button class="btn btn-amber btn-sm" id="ftDpoDownloadBtn">Download DPO JSONL</button>
+          </div>
+          <pre class="code-box" id="ftDpoOut" style="max-height:220px;">Click Preview Pairs or Download DPO JSONL to inspect mathematically verified (chosen, rejected) physical reasoning pairs.</pre>
+        </section>
+
+        <section class="panel" style="border-top:3px solid #2563EB;">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">3. Content-Addressed Proof Cache Efficiency Benchmark</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:12px;">Measures real local cold-solver vs. geometry-hash-cached dual-engine throughput on your Mac.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="ftPerfBtn">Run Live Benchmark</button>
+          </div>
+          <div id="ftPerfOut" class="muted" style="font-size:12.5px;">Click <strong>Run Live Benchmark</strong> to measure real local speedup and tasks/sec throughput.</div>
+        </section>
+      </div>`;
+
+    const mRange = document.getElementById("ftMargin"), bRange = document.getElementById("ftBuf");
+    mRange.oninput = () => { document.getElementById("ftMarginVal").textContent = Number(mRange.value).toFixed(1); };
+    bRange.oninput = () => { document.getElementById("ftBufVal").textContent = Number(bRange.value).toFixed(1); };
+
+    const runShield = async () => {
+      const out = document.getElementById("ftShieldOut");
+      const tpl = document.getElementById("ftTpl").value;
+      const mg = parseFloat(mRange.value);
+      const buf = parseFloat(bRange.value);
+      try {
+        const res = await api(`/v1/twin/future/vla-shield?template=${encodeURIComponent(tpl)}&seed=42&target_margin_mm=${mg}&min_safety_buffer_mm=${buf}`, { method: "POST" });
+        const ok = res.actuation_allowed;
+        const col = ok ? "#10B981" : "#F43F5E";
+        out.innerHTML = `
+          <svg viewBox="0 0 760 96" style="width:100%;height:auto;display:block;margin-bottom:10px;" role="img" aria-label="VLA Safety Shield Flow">
+            <rect x="10" y="16" width="180" height="62" rx="10" fill="var(--surface)" stroke="#8B5CF6" stroke-width="2"/>
+            <text x="100" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-primary)">VLA Policy Proposal</text>
+            <text x="100" y="60" text-anchor="middle" font-size="10" fill="var(--text-secondary)" class="mono">${esc(res.proposed_vla_action)}</text>
+            <line x1="190" y1="47" x2="265" y2="47" stroke="#8B5CF6" stroke-width="2.5" class="ag-flow-line"/>
+            <rect x="268" y="12" width="224" height="70" rx="12" fill="var(--surface)" stroke="${col}" stroke-width="2.5"/>
+            <text x="380" y="37" text-anchor="middle" font-size="11.5" font-weight="700" fill="${col}">ActuGlyph Dual-Engine Shield</text>
+            <text x="380" y="54" text-anchor="middle" font-size="10" fill="var(--text-secondary)" class="mono">${esc(res.dual_engine.independent_decision)} · ${res.target_margin_mm} mm (${res.shield_latency_ms} ms)</text>
+            <text x="380" y="70" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">cert ${esc(res.safety_certificate_sha256.slice(0, 14))}…</text>
+            <line x1="492" y1="47" x2="565" y2="47" stroke="${col}" stroke-width="2.5" class="ag-flow-line"/>
+            <rect x="568" y="16" width="182" height="62" rx="10" fill="${ok ? "rgba(16,185,129,0.12)" : "rgba(244,63,94,0.12)"}" stroke="${col}" stroke-width="2"/>
+            <text x="659" y="42" text-anchor="middle" font-size="11.5" font-weight="700" fill="${col}">${ok ? "✓ ALLOW ACTUATION" : "× INTERCEPTED"}</text>
+            <text x="659" y="60" text-anchor="middle" font-size="10" fill="var(--text-primary)" class="mono">${esc(res.shield_verdict)}</text>
+          </svg>
+          <div style="padding:10px 12px;border-radius:var(--radius-md);background:var(--surface-secondary);border-left:4px solid ${col};font-size:12.5px;">
+            <div><strong>Verdict:</strong> ${esc(res.reason)}</div>
+            ${res.safe_recovery_plan ? `<div style="margin-top:6px;"><strong>Automated Safe Recovery Plan:</strong> <span class="mono">${esc(res.safe_recovery_plan.instruction || JSON.stringify(res.safe_recovery_plan))}</span></div>` : ""}
+          </div>`;
+      } catch (e) {
+        out.innerHTML = formatActionableError(e, "VLA Safety Shield simulation");
+      }
+    };
+
+    document.getElementById("ftRunShieldBtn").onclick = runShield;
+    mRange.onchange = runShield;
+    bRange.onchange = runShield;
+
+    document.getElementById("ftDpoPreviewBtn").onclick = async () => {
+      const ds = document.getElementById("ftDpoDs").value;
+      const out = document.getElementById("ftDpoOut");
+      out.textContent = "Generating verifiable RLHF/DPO pairs…";
+      try {
+        const res = await api(`/v1/twin/future/rlhf-pairs/${encodeURIComponent(ds)}?limit=20`);
+        out.textContent = JSON.stringify({ format: res.export_format, dataset: res.dataset, pair_count: res.pair_count, sha256: res.jsonl_sha256.slice(0, 16) + "…", sample: res.sample_pairs[0] }, null, 2);
+        toast(`Previewed ${res.pair_count} verified DPO preference pairs`);
+      } catch (e) { out.textContent = e.message; }
+    };
+    document.getElementById("ftDpoDownloadBtn").onclick = async () => {
+      const ds = document.getElementById("ftDpoDs").value;
+      try {
+        const res = await api(`/v1/twin/future/rlhf-pairs/${encodeURIComponent(ds)}?limit=80`);
+        const blob = new Blob([res.jsonl_content], { type: "application/x-ndjson" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `actuglyph-${ds}-rlhf-dpo.jsonl`; a.click();
+        toast(`Downloaded ${res.pair_count} verified RLHF/DPO training pairs`);
+      } catch (e) { toast(`Export error: ${e.message}`); }
+    };
+    document.getElementById("ftPerfBtn").onclick = async () => {
+      const out = document.getElementById("ftPerfOut");
+      out.textContent = "Measuring local cold vs. cached dual-engine verification…";
+      try {
+        const b = await api("/v1/twin/future/perf-benchmark?iterations=12", { method: "POST" });
+        out.innerHTML = `
+          <div class="ag-gauge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;">
+            ${window.AGCharts.renderGaugeRingSVG(100, "Measured Speedup", `${b.cold_ms_per_task} ms → ${b.warm_ms_per_task} ms/task`, "#10B981", `${b.measured_speedup_x}x`)}
+            ${window.AGCharts.renderGaugeRingSVG(b.cache_hit_rate * 100, "Cache Hit Rate", `${b.unique_topologies_cached} canonical hashes`, "#8B5CF6", `${Math.round(b.cache_hit_rate * 100)}%`)}
+            ${window.AGCharts.renderGaugeRingSVG(100, "Warm Throughput", `vs ${b.cold_tasks_per_sec} tasks/s cold`, "#2563EB", `${b.warm_tasks_per_sec}/s`)}
+          </div>`;
+        toast(`Efficiency benchmark: ${b.measured_speedup_x}x speedup with geometry-hash proof cache!`);
+      } catch (e) { out.innerHTML = formatActionableError(e, "efficiency benchmark"); }
+    };
+
+    runShield();
   }
 
   /* 12. HUMAN REVIEW QUALITY LAB */

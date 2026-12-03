@@ -1607,3 +1607,43 @@ def phase_transition_sweep_route(
         return run_phase_transition_sweep(template=template, seed=seed, min_mm=min_mm, max_mm=max_mm, steps=steps)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/future/vla-shield")
+def future_vla_shield_route(
+    template: str = Query(default="battery_bay"),
+    seed: int = Query(default=42),
+    target_margin_mm: float = Query(default=-4.0),
+    proposed_vla_action: str = Query(default="EXECUTE_EXTRACTION"),
+    min_safety_buffer_mm: float = Query(default=2.0),
+) -> Dict[str, Any]:
+    from actuglyph.twin.future_tech import evaluate_vla_safety_shield
+
+    try:
+        return evaluate_vla_safety_shield(
+            template=template,
+            seed=seed,
+            target_margin_mm=target_margin_mm,
+            proposed_vla_action=proposed_vla_action,
+            min_safety_buffer_mm=min_safety_buffer_mm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/future/rlhf-pairs/{dataset_name}")
+def future_rlhf_pairs_route(dataset_name: str, limit: int = Query(default=80, ge=1, le=320)) -> Dict[str, Any]:
+    from actuglyph.twin.future_tech import build_rlhf_dpo_preference_pairs
+
+    dname = _safe_id(dataset_name)
+    try:
+        return build_rlhf_dpo_preference_pairs(REPO_ROOT, dname, limit=limit)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/future/perf-benchmark")
+def future_perf_benchmark_route(iterations: int = Query(default=12, ge=4, le=24)) -> Dict[str, Any]:
+    from actuglyph.twin.future_tech import run_verification_efficiency_benchmark
+
+    return run_verification_efficiency_benchmark(iterations=iterations)
