@@ -217,3 +217,67 @@ def build_hf_eval_export(repo_root: Path, dataset_name: str) -> Dict[str, Any]:
         "sample_records": sanitized_rows[:3],
         "jsonl_content": jsonl_body,
     }
+
+
+def run_phase_transition_sweep(
+    template: str = "battery_bay",
+    seed: int = 42,
+    min_mm: float = -10.0,
+    max_mm: float = 10.0,
+    steps: int = 11,
+) -> Dict[str, Any]:
+    """Sweep signed margin across [min_mm, max_mm] with dual-engine verification to map the exact phase transition."""
+    from actuglyph.geometry import solve_action
+    from actuglyph.verifier import check_agreement, verify_action
+    from actuglyph.worlds import TEMPLATE_REGISTRY
+
+    if template not in TEMPLATE_REGISTRY or template == "service_assembly":
+        raise ValueError(f"Unsupported sweep template '{template}'")
+    gen = TEMPLATE_REGISTRY[template]
+    n = max(4, min(20, int(steps)))
+    # Symmetric non-degenerate margin grid bracketing the 0.0 mm phase boundary
+    raw_step = (max_mm - min_mm) / max(1, n - 1)
+    margins = []
+    for i in range(n):
+        m = round(min_mm + i * raw_step, 2)
+        if abs(m) < 0.25:
+            m = -0.5 if i < n // 2 else 0.5
+        margins.append(m)
+    points: List[Dict[str, Any]] = []
+    agreed_count = 0
+    last_blocked = None
+    first_feasible = None
+
+    for i, margin in enumerate(margins):
+        world, _ = gen(seed, target_margin_mm=margin)
+        aid = world.goal_action_id or world.allowed_actions[0].id
+        p_res = solve_action(world, aid)
+        i_res = verify_action(world, aid)
+        agreed, _, _ = check_agreement(p_res, i_res, world=world, action_id=aid)
+        if agreed:
+            agreed_count += 1
+        dec = i_res.decision.value
+        if dec == "BLOCKED":
+            last_blocked = margin
+        elif dec == "FEASIBLE" and first_feasible is None:
+            first_feasible = margin
+        points.append({
+            "index": i,
+            "target_margin_mm": margin,
+            "primary_decision": p_res.decision.value,
+            "independent_decision": dec,
+            "dual_engine_agreed": bool(agreed),
+            "geometry_hash": world.geometry_hash()[:14],
+        })
+
+    return {
+        "template": template,
+        "seed": seed,
+        "steps": n,
+        "dual_engine_agreement_rate": round(agreed_count / n, 4),
+        "all_dual_engine_agreed": agreed_count == n,
+        "phase_transition_bracket_mm": [last_blocked, first_feasible],
+        "feasible_count": sum(1 for p in points if p["independent_decision"] == "FEASIBLE"),
+        "blocked_count": sum(1 for p in points if p["independent_decision"] == "BLOCKED"),
+        "points": points,
+    }

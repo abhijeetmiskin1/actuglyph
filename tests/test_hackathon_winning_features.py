@@ -56,3 +56,16 @@ def test_hf_eval_jsonl_export_is_blindshield_clean() -> None:
     r = client.get("/v1/twin/export/hf-eval-pack/structural-generalization")
     assert r.status_code == 200
     assert r.json()["record_count"] == 92
+
+
+def test_phase_transition_sweep_locates_boundary_with_dual_engine_agreement() -> None:
+    r = client.post("/v1/twin/stress-sweep?template=battery_bay&seed=42&steps=10")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["steps"] == 10
+    assert body["all_dual_engine_agreed"] is True
+    assert body["dual_engine_agreement_rate"] == 1.0
+    assert body["blocked_count"] >= 4
+    assert body["feasible_count"] >= 4
+    lo, hi = body["phase_transition_bracket_mm"]
+    assert lo is not None and hi is not None and lo < hi

@@ -1591,3 +1591,19 @@ def export_hf_eval_pack_route(dataset_name: str) -> Dict[str, Any]:
         return build_hf_eval_export(REPO_ROOT, dname)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/stress-sweep")
+def phase_transition_sweep_route(
+    template: str = Query(default="battery_bay"),
+    seed: int = Query(default=42),
+    min_mm: float = Query(default=-10.0),
+    max_mm: float = Query(default=10.0),
+    steps: int = Query(default=10, ge=4, le=20),
+) -> Dict[str, Any]:
+    from actuglyph.twin.hackathon_showcase import run_phase_transition_sweep
+
+    try:
+        return run_phase_transition_sweep(template=template, seed=seed, min_mm=min_mm, max_mm=max_mm, steps=steps)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

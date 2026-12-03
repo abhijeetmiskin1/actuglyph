@@ -61,7 +61,7 @@ window.AGCharts = (() => {
   function renderSystemArchitectureSVG() {
     const stages = [
       { id: "twinlab", x: 14, label: "1. WorldForge 3D", sub: "Parametric CAD", c1: "#2563EB", c2: "#06B6D4" },
-      { id: "proof-lab", x: 162, label: "2. Dual Solver", sub: "Shapely ∥ Exact SAT", c1: "#059669", c2: "#10B981" },
+      { id: "proof-lab", x: 162, label: "2. Dual Solver", sub: "Shapely + Exact", c1: "#059669", c2: "#10B981" },
       { id: "dataset-hub", x: 310, label: "3. BlindShield", sub: "8-Ch Zero Leak", c1: "#7C3AED", c2: "#A855F7" },
       { id: "beat-ai", x: 458, label: "4. Beat the AI", sub: "Human vs VLM", c1: "#D97706", c2: "#F59E0B" },
       { id: "pacer-studio", x: 606, label: "5. PACER + IR", sub: "Shortcut Audit", c1: "#E11D48", c2: "#F43F5E" },
@@ -213,6 +213,85 @@ window.AGCharts = (() => {
       </svg>`;
   }
 
+  /** Interactive Dual-Engine Phase-Transition Curve SVG (-10mm .. +10mm) */
+  function renderPhaseTransitionSVG(sweep) {
+    if (!sweep || !sweep.points || !sweep.points.length) return '<p class="muted">Run a phase-transition sweep to inspect the curve.</p>';
+    const pts = sweep.points;
+    const minX = Number(pts[0].target_margin_mm);
+    const maxX = Number(pts[pts.length - 1].target_margin_mm);
+    const span = Math.max(1e-6, maxX - minX);
+    const xOf = m => 52 + ((m - minX) / span) * 616;
+    const yOf = dec => (dec === "FEASIBLE" ? 42 : 128);
+    const zeroX = xOf(0);
+    const polyPts = pts.map(p => `${xOf(p.target_margin_mm).toFixed(1)},${yOf(p.independent_decision)}`).join(" ");
+    const nodes = pts.map((p, idx) => {
+      const cx = xOf(p.target_margin_mm).toFixed(1);
+      const cy = yOf(p.independent_decision);
+      const col = p.independent_decision === "FEASIBLE" ? "#10B981" : "#F43F5E";
+      return `
+        <g class="ag-pipe-node" data-sweep-idx="${idx}" tabindex="0" role="button" aria-label="Margin ${p.target_margin_mm} mm: ${esc(p.independent_decision)}">
+          <circle cx="${cx}" cy="${cy}" r="7.5" fill="${col}" stroke="var(--surface)" stroke-width="2.5">
+            <title>${p.target_margin_mm} mm → ${esc(p.independent_decision)} (Dual-Engine Agreed: ${p.dual_engine_agreed}, hash ${esc(p.geometry_hash)})</title>
+          </circle>
+          <text x="${cx}" y="158" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">${p.target_margin_mm > 0 ? "+" : ""}${p.target_margin_mm}</text>
+        </g>`;
+    }).join("");
+    return `
+      <svg viewBox="0 0 720 176" style="width:100%;height:auto;display:block;" role="img" aria-label="Dual-engine physical phase-transition curve">
+        <rect x="52" y="20" width="${Math.max(10, zeroX - 52).toFixed(1)}" height="124" rx="6" fill="rgba(244,63,94,0.08)"/>
+        <rect x="${zeroX.toFixed(1)}" y="20" width="${Math.max(10, 668 - zeroX).toFixed(1)}" height="124" rx="6" fill="rgba(16,185,129,0.09)"/>
+        <line x1="52" y1="42" x2="668" y2="42" stroke="var(--border)" stroke-dasharray="3 3"/>
+        <line x1="52" y1="128" x2="668" y2="128" stroke="var(--border)" stroke-dasharray="3 3"/>
+        <line x1="${zeroX.toFixed(1)}" y1="14" x2="${zeroX.toFixed(1)}" y2="146" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="6 4"/>
+        <text x="${zeroX.toFixed(1)}" y="11" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D97706" class="mono">Phase Boundary (0.0 mm)</text>
+        <text x="10" y="46" font-size="10" font-weight="700" fill="#059669" class="mono">FEAS</text>
+        <text x="10" y="132" font-size="10" font-weight="700" fill="#E11D48" class="mono">BLKD</text>
+        <polyline points="${polyPts}" fill="none" stroke="#2563EB" stroke-width="3" stroke-linejoin="round" class="ag-flow-line"/>
+        ${nodes}
+        <text x="360" y="173" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Signed Clearance Margin (mm) — Click any verified node to inspect</text>
+      </svg>`;
+  }
+
+  /** Interactive Evidence Graph 3.0 DAG Topology Map SVG */
+  function renderEvidenceGraphSVG(graph) {
+    const nodes = (graph && graph.nodes) || [];
+    if (!nodes.length) return '<p class="muted">No evidence graph nodes available.</p>';
+    const cols = 5;
+    const cellW = 166, cellH = 84, padX = 18, padY = 18;
+    const rows = Math.ceil(nodes.length / cols);
+    const totalW = padX * 2 + cols * cellW;
+    const totalH = padY * 2 + rows * cellH;
+    const pos = {};
+    const palette = ["#2563EB", "#10B981", "#8B5CF6", "#F59E0B", "#06B6D4", "#EC4899"];
+    const nodeEls = nodes.map((n, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = padX + c * cellW;
+      const y = padY + r * cellH;
+      const nid = n.id || n.node_id || `node-${i}`;
+      pos[nid] = { cx: x + 74, cy: y + 32 };
+      const col = n.semantic_valid ? palette[i % palette.length] : "#E11D48";
+      return `
+        <g class="ag-pipe-node" data-eg-idx="${i}" tabindex="0" role="button" aria-label="Inspect ${esc(nid)}">
+          <rect x="${x}" y="${y}" width="148" height="64" rx="10" fill="var(--surface)" stroke="${col}" stroke-width="2"/>
+          <rect x="${x}" y="${y}" width="148" height="6" rx="3" fill="${col}"/>
+          <circle cx="${x + 14}" cy="${y + 24}" r="4.5" fill="${n.semantic_valid ? "#10B981" : "#E11D48"}"/>
+          <text x="${x + 24}" y="${y + 28}" font-size="10.5" font-weight="700" fill="var(--text-primary)" class="mono">${esc(nid.slice(0, 17))}</text>
+          <text x="${x + 12}" y="${y + 44}" font-size="9.5" fill="var(--text-secondary)" class="mono">${esc((n.sha256 || "").slice(0, 14))}…</text>
+          <text x="${x + 12}" y="${y + 57}" font-size="9" font-weight="600" fill="${n.semantic_valid ? "#059669" : "#E11D48"}">${n.semantic_valid ? "✓ Semantic Valid" : "× Invalid"}</text>
+        </g>`;
+    }).join("");
+    const edgeEls = (graph.edges || []).map(e => {
+      const a = pos[e.source || e.from], b = pos[e.target || e.to];
+      if (!a || !b) return "";
+      return `<line x1="${a.cx}" y1="${a.cy}" x2="${b.cx}" y2="${b.cy}" stroke="var(--accent)" stroke-width="1.8" opacity="0.55" class="ag-flow-line"/>`;
+    }).join("");
+    return `
+      <svg viewBox="0 0 ${totalW} ${totalH}" style="width:100%;height:auto;display:block;" role="img" aria-label="Evidence Graph 3.0 DAG topology">
+        ${edgeEls}
+        ${nodeEls}
+      </svg>`;
+  }
+
   return {
     esc,
     renderMetricBars,
@@ -221,5 +300,7 @@ window.AGCharts = (() => {
     renderCohortComparisonSVG,
     renderRadarFingerprintSVG,
     renderBoundaryIntervals,
+    renderPhaseTransitionSVG,
+    renderEvidenceGraphSVG,
   };
 })();
