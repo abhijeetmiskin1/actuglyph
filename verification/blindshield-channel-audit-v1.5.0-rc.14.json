@@ -1,0 +1,29 @@
+{
+  "all_channels_clean": true,
+  "audit_version": "BLINDSHIELD_7_CHANNEL_v2.1",
+  "channels": {
+    "1_url_query_params": {
+      "clean": true
+    },
+    "2_http_headers_isolation": {
+      "clean": true,
+      "note": "API keys sent only via dedicated auth headers, never embedded in prompt/task payload"
+    },
+    "3_serialized_json_body": {
+      "clean": true
+    },
+    "4_exception_redaction": {
+      "clean": true
+    },
+    "5_log_output_hygiene": {
+      "clean": true
+    },
+    "6_retry_payload_invariance": {
+      "clean": true,
+      "note": "Retries reuse identical BlindShield-audited payload"
+    },
+    "7_cached_prompt_isolation": {
+      "clean": true
+    }
+  }
+}

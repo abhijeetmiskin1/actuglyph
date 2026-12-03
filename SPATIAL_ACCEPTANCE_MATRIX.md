@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.13 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.14 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
 Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row): **70 PASS, 4 PARTIAL (`C06`, `N07`, `N09`, `N14`), 4 BLOCKED (`S05`, `S06`, `D08`, `S09` deferred), 0 FAILED**.
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P09`/`P10`/`P12`/`P17–P19` **PASSED 15/15 with 0 console errors** on `v1.5.0-rc.12` at `2026-12-03T12:49:07Z`, bound to exact full frontend SHA-256 digests; `rc.13` adds **PACER 2.0**, global scientific audits, canonical graph diversity verification, same-space WorldForge replication, 11-layer Physical Failure Certificate 2.0, and BlindShield transport-capture tests).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P09`/`P10`/`P12`/`P17–P19` **PASSED 15/15 with 0 console errors** on `v1.5.0-rc.12` and `v1.5.0-rc.13` at `2026-12-03T13:07:32Z` with `host_browser` scope exit `0`; `rc.14` adds **PACER 2.1**: zero-overlap `compositional-physics-v3-clean` with `>= 12` canonical label-invariant action/dependency structures, 5-strategy WorldForge benchmark with 95% CIs, strict PACER 2.1 schema verifier, 7-channel BlindShield audit, sim-to-real discrepancy protocol, and competition evidence package).
 
 ## Engineering Gates (`E01–E15`)
 

@@ -139,6 +139,14 @@ from actuglyph.twin.pacer import (
     run_proof_constrained_reduction,
     verify_pacer_failure_certificate,
 )
+from actuglyph.twin.pacer_v21 import (
+    audit_blindshield_all_channels,
+    build_leakage_controlled_v3_benchmark,
+    compute_sim_to_real_discrepancy,
+    generate_multi_interlock_composed_world,
+    run_five_strategy_worldforge_benchmark,
+    verify_pacer_21_certificate_strict,
+)
 from actuglyph.twin.scientific_audit import (
     audit_canonical_structural_diversity,
     audit_dataset_lineage,
@@ -280,8 +288,14 @@ __all__ = [
     "compute_frontend_asset_hashes",
     "compute_scope_aggregates",
     "OBSERVABLE_BEHAVIORAL_HYPOTHESES",
+    "audit_blindshield_all_channels",
     "audit_canonical_structural_diversity",
     "audit_dataset_lineage",
+    "build_leakage_controlled_v3_benchmark",
+    "compute_sim_to_real_discrepancy",
+    "generate_multi_interlock_composed_world",
+    "run_five_strategy_worldforge_benchmark",
+    "verify_pacer_21_certificate_strict",
     "audit_global_cohort_contamination",
     "discover_physical_visual_double_boundary",
     "evaluate_observation_sufficiency",

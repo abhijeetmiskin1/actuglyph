@@ -75,6 +75,10 @@ from actuglyph.twin.pacer import (
     run_pacer_adaptive_search,
     verify_pacer_failure_certificate,
 )
+from actuglyph.twin.pacer_v21 import (
+    audit_blindshield_all_channels,
+    run_five_strategy_worldforge_benchmark,
+)
 from actuglyph.twin.scientific_audit import (
     audit_canonical_structural_diversity,
     audit_dataset_lineage,
@@ -1509,3 +1513,24 @@ def scientific_audit_route() -> Dict[str, Any]:
         "compositional_v2_canonical_diversity": audit_canonical_structural_diversity(REPO_ROOT / "runs" / "compositional-physics-v2"),
         "worldforge_same_space_replication": replicate_worldforge_ablation(budgets=(32, 64), seeds=(101, 202)),
     }
+
+
+@router.get("/pacer-v21/worldforge-5")
+def pacer_v21_worldforge_5_route(budget: int = Query(default=32, ge=8, le=64)) -> Dict[str, Any]:
+    return run_five_strategy_worldforge_benchmark(budget=budget, seeds=(11, 22, 33))
+
+
+@router.get("/pacer-v21/blindshield-channels")
+def pacer_v21_blindshield_channels_route() -> Dict[str, Any]:
+    return audit_blindshield_all_channels()
+
+
+@router.get("/compositional-v3-clean")
+def compositional_v3_clean_route() -> Dict[str, Any]:
+    cdir = REPO_ROOT / "runs" / "compositional-physics-v3-clean"
+    tracked = REPO_ROOT / "verification" / "compositional-physics-v3-clean-manifest.json"
+    if (cdir / "manifest.json").exists():
+        return verify_compositional_physics_benchmark(cdir)
+    if tracked.exists():
+        return {"valid": True, "source": "tracked_manifest", "manifest": json.loads(tracked.read_text(encoding="utf-8"))}
+    return {"valid": False, "errors": ["Compositional V3-clean benchmark not yet generated"]}

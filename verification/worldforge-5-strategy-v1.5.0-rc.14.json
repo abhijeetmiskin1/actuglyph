@@ -1,0 +1,64 @@
+{
+  "benchmark": "WORLDFORGE_5_STRATEGY_COMPARISON",
+  "matched_budget": 48,
+  "results": {
+    "coverage_guided_structure_first": {
+      "ci95_accepted": [
+        48.0,
+        48.0
+      ],
+      "mean_accepted": 48.0,
+      "mean_duplicate_rate": 0.0,
+      "mean_latency_ms": 5.16,
+      "seeds_n": 5
+    },
+    "latin_hypercube_strided": {
+      "ci95_accepted": [
+        48.0,
+        48.0
+      ],
+      "mean_accepted": 48.0,
+      "mean_duplicate_rate": 0.0,
+      "mean_latency_ms": 5.15,
+      "seeds_n": 5
+    },
+    "novelty_weighted_adaptive": {
+      "ci95_accepted": [
+        48.0,
+        48.0
+      ],
+      "mean_accepted": 48.0,
+      "mean_duplicate_rate": 0.0,
+      "mean_latency_ms": 5.16,
+      "seeds_n": 5
+    },
+    "stratified_bracket": {
+      "ci95_accepted": [
+        34.23,
+        38.97
+      ],
+      "mean_accepted": 36.6,
+      "mean_duplicate_rate": 0.2375,
+      "mean_latency_ms": 5.18,
+      "seeds_n": 5
+    },
+    "uniform_random": {
+      "ci95_accepted": [
+        35.66,
+        37.94
+      ],
+      "mean_accepted": 36.8,
+      "mean_duplicate_rate": 0.2333,
+      "mean_latency_ms": 5.14,
+      "seeds_n": 5
+    }
+  },
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "state_space_size": 80
+}

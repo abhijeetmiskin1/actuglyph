@@ -353,6 +353,27 @@ def cmd_scientific_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pacer_v21_suite(args: argparse.Namespace) -> int:
+    from actuglyph.twin import (
+        audit_blindshield_all_channels,
+        build_leakage_controlled_v3_benchmark,
+        run_five_strategy_worldforge_benchmark,
+        verify_compositional_physics_benchmark,
+    )
+
+    root = Path(args.repo_root)
+    v3_dir = root / "runs" / "compositional-physics-v3-clean"
+    v3_mf = build_leakage_controlled_v3_benchmark(root, v3_dir)
+    v3_ver = verify_compositional_physics_benchmark(v3_dir)
+    wf5 = run_five_strategy_worldforge_benchmark(budget=args.budget)
+    bs7 = audit_blindshield_all_channels()
+    (root / "verification" / "compositional-physics-v3-clean-manifest.json").write_text(json.dumps(v3_mf, indent=2, sort_keys=True), encoding="utf-8")
+    (root / "verification" / "worldforge-5-strategy-v1.5.0-rc.14.json").write_text(json.dumps(wf5, indent=2, sort_keys=True), encoding="utf-8")
+    (root / "verification" / "blindshield-channel-audit-v1.5.0-rc.14.json").write_text(json.dumps(bs7, indent=2, sort_keys=True), encoding="utf-8")
+    print(json.dumps({"v3_clean_valid": v3_ver["valid"], "v3_manifest": v3_mf, "worldforge_5": wf5, "blindshield_7": bs7}, indent=2, sort_keys=True))
+    return 0 if (v3_ver["valid"] and bs7["all_channels_clean"]) else 1
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -440,6 +461,11 @@ def build_parser() -> argparse.ArgumentParser:
     psa.add_argument("--repo-root", type=str, default=".")
     psa.add_argument("--out", type=str, default="")
     psa.set_defaults(func=cmd_scientific_audit)
+
+    pv21 = sub.add_parser("pacer-v21-suite", help="Build leakage-controlled v3-clean benchmark, run 5-strategy WorldForge, and audit 7 BlindShield channels")
+    pv21.add_argument("--repo-root", type=str, default=".")
+    pv21.add_argument("--budget", type=int, default=48)
+    pv21.set_defaults(func=cmd_pacer_v21_suite)
 
     pba = sub.add_parser("boundary-atlas", help="Run certified BoundaryAtlas physical decision boundary sweep")
     pba.add_argument("--seed", type=int, default=42)

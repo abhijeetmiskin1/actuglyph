@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "actuglyph"
-version = "1.5.0rc13"
+version = "1.5.0rc14"
 description = "ActuGlyph: Certified Physical Intelligence Lab — Physical Decision Boundary Intelligence, InterventionIQ, ToleranceTwin, ViewQuest, and Multimodal Evaluation"
 readme = "README.md"
 requires-python = ">=3.11"
