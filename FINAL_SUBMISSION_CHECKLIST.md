@@ -36,4 +36,16 @@
 
 ## 5. Minimum Unavoidable Owner Actions
 1. **Revoke & rotate** the exposed Gemini API key in Google AI Studio (`aistudio.google.com/apikey`).
-2. **Log in** to `hack2skill.com/event/innodata/dashboard/submissions`, confirm your solo/team registration status, check any portal-specific form fields, and upload `actuglyph-v1.0.0.zip` + `submission_pack/` + report/deck before **6 December 2026, 11:59 PM IST**.
+2. **Log in** to `hack2skill.com/event/innodata/dashboard/submissions`, confirm your solo/team registration status, check any portal-specific form fields, and upload your chosen release archive (`actuglyph-v1.0.0.zip` frozen fallback OR `actuglyph-v1.5.0-rc.6.zip` Physical Intelligence Discovery Studio) + `submission_pack/` + report/deck before **6 December 2026, 11:59 PM IST**.
+
+## 6. Frozen `v1.0.0` Fallback vs. `v1.5.0-rc.6` Candidate Comparison
+
+| Dimension | Frozen `v1.0.0` (`81d7987`) | Candidate `v1.5.0-rc.6` (Development Branch) |
+| :--- | :--- | :--- |
+| **Role** | Frozen official fallback baseline (untouched) | Full Physical Intelligence Discovery Studio candidate |
+| **Automated Tests** | `34 / 34` passing | `77 / 77` passing (incl. 10-OS-process flock race, SceneDNA 2.0, Capsule 2.0 forged-hash tamper, Autopilot) |
+| **Host Browser Acceptance** | Historical basic UI check | **PASS (`14/14` screenshots, `0` console errors)** on macOS host Chromium (`1440×900` + `390×844` mobile) |
+| **3D & Spatial Planning** | 2D / layered assemblies | TwinLab 3D, PathForge 3D + independent Dijkstra oracle, Robust Twin (`Fraction` enclosures), ViewForge 24-task multiview |
+| **Autonomous Discovery** | Manual pilot scripts | Atomic Campaigns (`fcntl.flock`), Strict Experiment Compiler, Hypothesis Lab, Boundary 2.0, Discovery Autopilot, UCB1 Frontier Bandit, Structural Difficulty, Research Capsule 2.0 |
+| **Wheel & Archive Integrity** | `actuglyph-v1.0.0.zip` (`622e0c72...`) | Non-editable `actuglyph-1.5.0rc6-py3-none-any.whl` verified in clean `/tmp` venv; 0 secrets, 0 `.mission/` |
+| **External Blockers** | Historical Gemini pilot (`N=24`) | Fresh rotated VLM credential (`S05`/`S06`/`D08`), real human review (`S09`), host Docker build (`N14` Docker leg) |
