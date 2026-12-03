@@ -1,0 +1,84 @@
+{
+  "available": true,
+  "overlap_by_mechanism": {
+    "dependency_planning": 6,
+    "dependency_planning+rotational_clearance+translational_feasibility": 32,
+    "rotational_clearance": 5,
+    "translational_feasibility": 5
+  },
+  "overlap_by_partition_transition": {
+    "CONFIRMATION->CONFIRMATION": 8,
+    "CONFIRMATION->DEV": 4,
+    "DEV->DEV": 12,
+    "DISCOVERY->DEV": 4,
+    "DISCOVERY->DISCOVERY": 8,
+    "EVAL_LOCKED->DEV": 4,
+    "EVAL_LOCKED->EVAL_LOCKED": 8
+  },
+  "overlap_count": 48,
+  "root_cause": "compositional-physics-v2 extended the same 32-state composed-wrench + structural-catalog family space as v1; compositional-physics-v3-clean enforces strict SceneDNA exclusion (overlap=0).",
+  "sample_overlaps": [
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-07963a5df137ab2726c6",
+      "v1_family": "comp-wrench-extract-50070",
+      "v2_family": "sf-comp-v5-81085"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-0bee96fd90afaa44119e",
+      "v1_family": "comp-wrench-extract-50189",
+      "v2_family": "sf-comp-v13-81222"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-128c6dde28ee45f901c3",
+      "v1_family": "comp-wrench-extract-50000",
+      "v2_family": "sf-comp-v0-81000"
+    },
+    {
+      "mechanisms": "rotational_clearance",
+      "scene_dna": "dna-1734713d07be79fb51af",
+      "v1_family": "cat-rot_cw_reverse_sweep-70600",
+      "v2_family": "sf-cat-rot_cw_reverse_sweep-v0-91582"
+    },
+    {
+      "mechanisms": "rotational_clearance",
+      "scene_dna": "dna-20cf17d77f66f7bf1cb8",
+      "v1_family": "cat-rot_mid_collision-71000",
+      "v2_family": "sf-cat-rot_mid_collision-v0-91970"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-258559d8edd6e908274a",
+      "v1_family": "comp-wrench-extract-50154",
+      "v2_family": "sf-comp-v11-81187"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-2c0ce062722e1420118c",
+      "v1_family": "comp-wrench-extract-50168",
+      "v2_family": "sf-comp-v12-81204"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-2f06a6249fc902a3f644",
+      "v1_family": "comp-wrench-extract-50035",
+      "v2_family": "sf-comp-v2-81035"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-34c4aa58dc0e3861f2d2",
+      "v1_family": "comp-wrench-extract-50147",
+      "v2_family": "sf-comp-v10-81171"
+    },
+    {
+      "mechanisms": "dependency_planning+rotational_clearance+translational_feasibility",
+      "scene_dna": "dna-38263abfb1e1cbd59488",
+      "v1_family": "comp-wrench-extract-50182",
+      "v2_family": "sf-comp-v13-81221"
+    }
+  ],
+  "v1_total": 49,
+  "v2_total": 96
+}

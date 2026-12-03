@@ -1,0 +1,29 @@
+{
+  "cohorts": {
+    "compositional-physics-v1": {
+      "canonical_action_structures": null,
+      "canonical_core_topologies": 28,
+      "canonical_dependency_graphs": null,
+      "composed_multi_mechanism_tasks": 38,
+      "total_tasks": 49,
+      "unique_scene_dna": 49
+    },
+    "compositional-physics-v2": {
+      "canonical_action_structures": null,
+      "canonical_core_topologies": 60,
+      "canonical_dependency_graphs": null,
+      "composed_multi_mechanism_tasks": 56,
+      "total_tasks": 96,
+      "unique_scene_dna": 96
+    },
+    "compositional-physics-v3-clean": {
+      "canonical_action_structures": 32,
+      "canonical_core_topologies": 60,
+      "canonical_dependency_graphs": 20,
+      "composed_multi_mechanism_tasks": 80,
+      "total_tasks": 80,
+      "unique_scene_dna": 80
+    }
+  },
+  "improvement_note": "compositional-physics-v3-clean increases canonical action structures to 32 and canonical dependency graphs to 20 with 0 overlap against v1/v2."
+}

@@ -1,0 +1,28 @@
+{
+  "calibration_type": "CONTROLLED_FIXTURE_FAILURE_DETECTION_CALIBRATION",
+  "cases_evaluated": 4,
+  "details": [
+    {
+      "case": "valid_certificate",
+      "expected_valid": true,
+      "verifier_accepted": true
+    },
+    {
+      "case": "rehashed_forged_physical_label",
+      "expected_valid": false,
+      "verifier_accepted": false
+    },
+    {
+      "case": "rehashed_swapped_model_id",
+      "expected_valid": false,
+      "verifier_accepted": false
+    },
+    {
+      "case": "incomplete_missing_confirmation",
+      "expected_valid": false,
+      "verifier_accepted": false
+    }
+  ],
+  "tamper_detection_precision": 1.0,
+  "tamper_detection_recall": 1.0
+}

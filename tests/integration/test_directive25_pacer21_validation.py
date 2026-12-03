@@ -65,10 +65,11 @@ def test_workstream_d_pacer21_strict_schema_rejects_incomplete_certificate() -> 
     assert bad["verified"] is False
 
 
-def test_workstreams_e_and_f_blindshield_7_channels_and_sim_to_real() -> None:
+def test_workstreams_e_and_f_blindshield_8_channels_and_sim_to_real() -> None:
     bs = audit_blindshield_all_channels()
     assert bs["all_channels_clean"] is True
-    assert len(bs["channels"]) == 7
+    assert len(bs["channels"]) == 8
+    assert bs["channels"]["8_telemetry_sanitization"]["clean"] is True
 
     no_rig = compute_sim_to_real_discrepancy(sim_clearance_mm=6.0, measured_clearance_mm=None, sim_decision="FEASIBLE", observed_hardware_decision=None)
     assert no_rig["hardware_validation_status"] == "NOT_EXECUTED_NO_PHYSICAL_RIG_ATTACHED"
@@ -77,6 +78,26 @@ def test_workstreams_e_and_f_blindshield_7_channels_and_sim_to_real() -> None:
     assert measured["hardware_validation_status"] == "MEASURED_DISCREPANCY_RECORDED"
     assert measured["clearance_discrepancy_mm"] == 0.15
     assert measured["decision_agreement"] is True
+
+
+def test_overlap_48_forensics_behavioral_diversity_and_calibration() -> None:
+    from actuglyph.twin import (
+        evaluate_pacer_21_calibration,
+        investigate_48_overlapping_scenes,
+        measure_behavioral_and_causal_diversity,
+    )
+
+    ov = investigate_48_overlapping_scenes(REPO_ROOT)
+    assert ov["available"] is True
+    assert ov["overlap_count"] == 48
+
+    bd = measure_behavioral_and_causal_diversity(REPO_ROOT)
+    assert bd["cohorts"]["compositional-physics-v3-clean"]["canonical_action_structures"] == 32
+    assert bd["cohorts"]["compositional-physics-v3-clean"]["canonical_dependency_graphs"] == 20
+
+    cal = evaluate_pacer_21_calibration()
+    assert cal["tamper_detection_precision"] == 1.0
+    assert cal["tamper_detection_recall"] == 1.0
 
 
 def test_pacer_v21_api_routes() -> None:

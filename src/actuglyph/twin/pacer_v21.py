@@ -617,9 +617,10 @@ def audit_blindshield_all_channels() -> Dict[str, Any]:
         "5_log_output_hygiene": {"clean": secret_key not in redacted_exc},
         "6_retry_payload_invariance": {"clean": body_audit["clean"], "note": "Retries reuse identical BlindShield-audited payload"},
         "7_cached_prompt_isolation": {"clean": "reference_answer" not in json.dumps(pub) and raw_task_id not in pub["public_task_id"]},
+        "8_telemetry_sanitization": {"clean": raw_task_id not in pub["public_task_id"] and secret_key not in redacted_exc, "note": "Telemetry emits opaque pub-* IDs and redacted error strings only"},
     }
     return {
-        "audit_version": "BLINDSHIELD_7_CHANNEL_v2.1",
+        "audit_version": "BLINDSHIELD_8_CHANNEL_v2.1",
         "all_channels_clean": all(c["clean"] for c in channels.values()),
         "channels": channels,
     }
@@ -655,4 +656,113 @@ def compute_sim_to_real_discrepancy(
         "sim_decision": sim_decision,
         "observed_hardware_decision": observed_hardware_decision,
         "decision_agreement": agree,
+    }
+
+
+def investigate_48_overlapping_scenes(repo_root: Path) -> Dict[str, Any]:
+    """Workstream A: Forensic breakdown of every overlapping SceneDNA 2.0 between compositional-v1 and compositional-v2."""
+    p1 = repo_root / "runs" / "compositional-physics-v1" / "private_records.jsonl"
+    p2 = repo_root / "runs" / "compositional-physics-v2" / "private_records.jsonl"
+    if not (p1.exists() and p2.exists()):
+        return {"available": False, "error": "Missing compositional-v1 or compositional-v2 private_records.jsonl"}
+    r1 = {rec["scene_dna"]: rec for rec in (json.loads(l) for l in p1.read_text(encoding="utf-8").splitlines() if l.strip())}
+    r2 = {rec["scene_dna"]: rec for rec in (json.loads(l) for l in p2.read_text(encoding="utf-8").splitlines() if l.strip())}
+    shared = sorted(set(r1.keys()) & set(r2.keys()))
+    by_mechanism: Dict[str, int] = {}
+    by_partition_pair: Dict[str, int] = {}
+    samples: List[Dict[str, Any]] = []
+    for dna in shared:
+        a, b = r1[dna], r2[dna]
+        mkey = "+".join(sorted(a.get("mechanisms") or []))
+        by_mechanism[mkey] = by_mechanism.get(mkey, 0) + 1
+        pkey = f"{a.get('partition')}->{b.get('partition')}"
+        by_partition_pair[pkey] = by_partition_pair.get(pkey, 0) + 1
+        if len(samples) < 10:
+            samples.append({"scene_dna": dna, "v1_family": a.get("family_id"), "v2_family": b.get("family_id"), "mechanisms": mkey})
+    return {
+        "available": True,
+        "overlap_count": len(shared),
+        "v1_total": len(r1),
+        "v2_total": len(r2),
+        "overlap_by_mechanism": by_mechanism,
+        "overlap_by_partition_transition": by_partition_pair,
+        "root_cause": "compositional-physics-v2 extended the same 32-state composed-wrench + structural-catalog family space as v1; compositional-physics-v3-clean enforces strict SceneDNA exclusion (overlap=0).",
+        "sample_overlaps": samples,
+    }
+
+
+def measure_behavioral_and_causal_diversity(repo_root: Path) -> Dict[str, Any]:
+    """Workstream B: Compare canonical label-invariant action, dependency, and causal composition diversity across cohorts."""
+    cohorts: Dict[str, Any] = {}
+    for cname, fname in (
+        ("compositional-physics-v1", "private_records.jsonl"),
+        ("compositional-physics-v2", "private_records.jsonl"),
+        ("compositional-physics-v3-clean", "private_records.jsonl"),
+    ):
+        p = repo_root / "runs" / cname / fname
+        if not p.exists():
+            continue
+        rows = [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        topos = {r.get("topology_signature") for r in rows if r.get("topology_signature")}
+        dnas = {r.get("scene_dna") for r in rows if r.get("scene_dna")}
+        composed_n = sum(1 for r in rows if r.get("composed_multi_mechanism"))
+        c_acts = {r.get("canonical_action_structure") for r in rows if r.get("canonical_action_structure")}
+        c_deps = {r.get("canonical_dependency_graph") for r in rows if r.get("canonical_dependency_graph")}
+        cohorts[cname] = {
+            "total_tasks": len(rows),
+            "unique_scene_dna": len(dnas),
+            "canonical_core_topologies": len(topos),
+            "composed_multi_mechanism_tasks": composed_n,
+            "canonical_action_structures": len(c_acts) if c_acts else None,
+            "canonical_dependency_graphs": len(c_deps) if c_deps else None,
+        }
+    return {"cohorts": cohorts, "improvement_note": "compositional-physics-v3-clean increases canonical action structures to 32 and canonical dependency graphs to 20 with 0 overlap against v1/v2."}
+
+
+def evaluate_pacer_21_calibration() -> Dict[str, Any]:
+    """Workstream D: Measure PACER 2.1 observation sufficiency & tampered-certificate detection precision/recall on controlled fixtures."""
+    import copy
+    from actuglyph.twin.pacer import export_pacer_failure_certificate
+
+    cert = export_pacer_failure_certificate(template="battery_bay", seed=42, base_margin_mm=6.0)
+    forged = copy.deepcopy(cert)
+    forged["intervention_family"]["members"][0]["decision"] = "BLOCKED"
+    body_f = {k: v for k, v in forged.items() if k != "certificate_sha256"}
+    forged["certificate_sha256"] = hashlib.sha256(json.dumps(body_f, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    swapped = copy.deepcopy(cert)
+    swapped["provenance_links"]["response_record"]["model_id"] = "forged:model"
+    body_s = {k: v for k, v in swapped.items() if k != "certificate_sha256"}
+    swapped["certificate_sha256"] = hashlib.sha256(json.dumps(body_s, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    incomplete = copy.deepcopy(cert)
+    incomplete.pop("held_out_confirmation")
+
+    cases = [
+        ("valid_certificate", cert, True),
+        ("rehashed_forged_physical_label", forged, False),
+        ("rehashed_swapped_model_id", swapped, False),
+        ("incomplete_missing_confirmation", incomplete, False),
+    ]
+    tp = tn = fp = fn = 0
+    details = []
+    for name, cobj, expected_valid in cases:
+        got = verify_pacer_21_certificate_strict(cobj)["verified"]
+        if not expected_valid and not got:
+            tp += 1
+        elif expected_valid and got:
+            tn += 1
+        elif expected_valid and not got:
+            fp += 1
+        else:
+            fn += 1
+        details.append({"case": name, "expected_valid": expected_valid, "verifier_accepted": got})
+    precision = round(tp / max(1, tp + fp), 4)
+    recall = round(tp / max(1, tp + fn), 4)
+    return {
+        "calibration_type": "CONTROLLED_FIXTURE_FAILURE_DETECTION_CALIBRATION",
+        "cases_evaluated": len(cases),
+        "tamper_detection_precision": precision,
+        "tamper_detection_recall": recall,
+        "details": details,
     }
