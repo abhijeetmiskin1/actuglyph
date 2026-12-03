@@ -467,9 +467,12 @@
         const inspect = () => {
           const pt = pts[parseInt(node.dataset.baIdx, 10)];
           if (!pt) return;
+          const pVal = pt.parameter_value_mm ?? pt.parameter_value;
+          const dec = pt.reference_decision || pt.decision || "BLOCKED";
+          const margin = pt.verified_margin_mm ?? pt.signed_margin_mm ?? "—";
           document.getElementById("baPointDetail").innerHTML =
-            `<span class="sci-badge ${pt.decision === "FEASIBLE" ? "sci-feasible" : "sci-blocked"}">${pt.decision === "FEASIBLE" ? "✓ " : "× "}${esc(pt.decision)}</span> ` +
-            `<strong class="mono">${pt.parameter_value} mm</strong> · signed_margin: <span class="mono">${pt.signed_margin_mm} mm</span> · perceptual_margin: <span class="mono">${pt.perceptual_margin_px ?? "—"} px</span>`;
+            `<span class="sci-badge ${dec === "FEASIBLE" ? "sci-feasible" : "sci-blocked"}">${dec === "FEASIBLE" ? "✓ " : "× "}${esc(dec)}</span> ` +
+            `<strong class="mono">${pVal} mm</strong> · verified_margin: <span class="mono">${margin} mm</span> · perceptual_margin: <span class="mono">${pt.perceptual_margin_px ?? "—"} px</span>`;
         };
         node.addEventListener("click", inspect);
         node.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inspect(); } });

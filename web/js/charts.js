@@ -42,9 +42,14 @@ window.AGCharts = (() => {
       return `<rect x="${x1.toFixed(1)}" y="22" width="${Math.max(6, x2 - x1).toFixed(1)}" height="32" rx="3" fill="var(--sci-uncertain)" opacity="0.92"><title>Unresolved exclusion band: [${u[0]}, ${u[1]}]</title></rect>`;
     }).join("");
     const points = (sweepTasks || []).map((pt, idx) => {
-      const x = xOf(Number(pt.parameter_value));
-      const fill = pt.decision === "FEASIBLE" ? "var(--sci-feasible)" : "var(--sci-blocked)";
-      return `<circle cx="${x.toFixed(1)}" cy="38" r="6" fill="${fill}" stroke="var(--surface)" stroke-width="2" style="cursor:pointer;" data-ba-idx="${idx}" tabindex="0" role="button" aria-label="Inspect ${pt.parameter_value} mm (${esc(pt.decision)})"><title>${pt.parameter_value} mm: ${esc(pt.decision)} (margin ${pt.signed_margin_mm} mm)</title></circle>`;
+      const pVal = Number(pt.parameter_value_mm ?? pt.parameter_value);
+      if (!Number.isFinite(pVal)) return "";
+      const x = xOf(pVal);
+      if (!Number.isFinite(x)) return "";
+      const dec = pt.reference_decision || pt.decision || "BLOCKED";
+      const margin = pt.verified_margin_mm ?? pt.signed_margin_mm ?? "—";
+      const fill = dec === "FEASIBLE" ? "var(--sci-feasible)" : "var(--sci-blocked)";
+      return `<circle cx="${x.toFixed(1)}" cy="38" r="6" fill="${fill}" stroke="var(--surface)" stroke-width="2" style="cursor:pointer;" data-ba-idx="${idx}" tabindex="0" role="button" aria-label="Inspect ${pVal} mm (${esc(dec)})"><title>${pVal} mm: ${esc(dec)} (margin ${margin} mm)</title></circle>`;
     }).join("");
     const thresh = cert.analytic_threshold != null ? `<line x1="${xOf(cert.analytic_threshold).toFixed(1)}" y1="14" x2="${xOf(cert.analytic_threshold).toFixed(1)}" y2="62" stroke="var(--text-primary)" stroke-dasharray="4 3" stroke-width="1.5"/>` : "";
     return `
