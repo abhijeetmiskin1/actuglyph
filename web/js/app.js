@@ -1,4 +1,4 @@
-/* ActuGlyph Research Studio Pro — Main Application Controller */
+/* ActuGlyph Physical Intelligence Research Studio — Main Application Controller (v1.5.0-rc.15) */
 (() => {
   const VALID_THEMES = ["white", "gold", "silver", "classic", "rgb"];
   const THEME_META = [
@@ -9,75 +9,151 @@
     { id: "rgb", name: "Spectrum RGB", desc: "Selective laboratory accents", swatches: ["#100F1C", "#B49AFF", "#53D8E8"] },
   ];
 
+  // Five-group conceptual navigation (Home, Workbench, Research, Datasets, Evidence) preserving every module
   const NAV_GROUPS = [
     {
-      title: "Workspace",
+      title: "Home",
       items: [
-        { id: "overview", label: "Mission Control", icon: "dashboard" },
-        { id: "twinlab", label: "TwinLab 3D", icon: "box" },
-        { id: "twin-compare", label: "TwinCompare 3D", icon: "compare" },
-        { id: "world-lab", label: "World Lab 2D", icon: "box" },
-        { id: "proof-lab", label: "Physical Proof Lab", icon: "shield" },
+        { id: "overview", label: "Home & Overview", icon: "dashboard", guided: true },
       ],
     },
     {
-      title: "Physical Intelligence",
+      title: "Workbench",
       items: [
-        { id: "causal-matrix", label: "CausalMatrix", icon: "compare" },
-        { id: "boundary-atlas", label: "BoundaryAtlas", icon: "chart" },
-        { id: "intervention-iq", label: "InterventionIQ", icon: "wrench" },
-        { id: "advanced", label: "Advanced Suite", icon: "layers" },
+        { id: "twinlab", label: "TwinLab 3D", icon: "box", guided: true },
+        { id: "twin-compare", label: "TwinCompare 3D", icon: "compare", guided: true },
+        { id: "world-lab", label: "World Lab 2D", icon: "box", guided: false },
+        { id: "proof-lab", label: "Physical Proof Lab", icon: "shield", guided: false },
       ],
     },
     {
-      title: "Model Research",
+      title: "Research",
       items: [
-        { id: "model-arena", label: "Model Arena Pro", icon: "brain" },
-        { id: "failure-lab", label: "Failure Microscope", icon: "focus" },
-        { id: "frontier-map", label: "FrontierMap", icon: "radar" },
+        { id: "pacer-studio", label: "PACER Studio", icon: "radar", guided: true },
+        { id: "model-arena", label: "Model Arena", icon: "brain", guided: true },
+        { id: "failure-lab", label: "Failure Microscope", icon: "focus", guided: true },
+        { id: "causal-matrix", label: "CausalMatrix", icon: "compare", guided: false },
+        { id: "boundary-atlas", label: "BoundaryAtlas", icon: "chart", guided: false },
+        { id: "intervention-iq", label: "InterventionIQ", icon: "wrench", guided: false },
+        { id: "frontier-map", label: "FrontierMap", icon: "radar", guided: false },
+        { id: "advanced", label: "Advanced Suite", icon: "layers", guided: false },
       ],
     },
     {
-      title: "Data & Evidence",
+      title: "Datasets",
       items: [
-        { id: "dataset-hub", label: "Dataset Hub", icon: "database" },
-        { id: "human-review", label: "Human Review Lab", icon: "clipboard" },
-        { id: "evidence", label: "Research Evidence", icon: "file" },
+        { id: "dataset-hub", label: "Dataset Workbench", icon: "database", guided: true },
       ],
     },
     {
-      title: "System",
-      items: [{ id: "settings", label: "Settings", icon: "settings" }],
+      title: "Evidence",
+      items: [
+        { id: "evidence", label: "Evidence Explorer", icon: "file", guided: true },
+        { id: "human-review", label: "Human Review Lab", icon: "clipboard", guided: true },
+        { id: "settings", label: "Settings & Diagnostics", icon: "settings", guided: true },
+      ],
     },
   ];
 
-  const VALID_VIEWS = NAV_GROUPS.flatMap(g => g.items.map(i => i.id));
   const state = {
     view: "overview",
     theme: "white",
-    density: "comfortable",
-    rgbMotion: true,
+    uiMode: "guided", // guided | advanced
     reducedMotion: false,
     showGrid: true,
     sidebarCollapsed: false,
     health: null,
     overview: null,
     scene: null,
-    sceneReqSeq: 0,
-    sceneAbort: null,
     witness: null,
-    worldDraft: { template: "battery_bay", seed: 42, margin: 6.0, zoom: 1.0, panX: 0, panY: 0, dirty: false },
+    worldDraft: { template: "battery_bay", seed: 42, margin: 6.0, zoom: 1.0 },
     playback: { playing: false, t: 0, speed: 1, rafId: null, lastTs: 0 },
     review: { reviewerId: "abhijeet-01", current: null, selectedAnswer: null, tab: "session" },
     advancedTab: "action-replay",
     datasetBrowser: { selected: "structural-generalization", page: 1, mechanism: "", query: "" },
-    jury: { open: false, step: 0, showTech: false, data: {} },
+    pacer: {
+      mode: "OFFLINE_FIXTURE_VALIDATION", // OFFLINE_FIXTURE_VALIDATION | ARCHIVED_MODEL_EVIDENCE | LIVE_MODEL_EVALUATION
+      template: "battery_bay",
+      seed: 42,
+      inFlight: false,
+      stage: "configure",
+      lastResult: null,
+      lastVerification: null,
+      activeCampaignId: null,
+      campaignStatus: null,
+    },
+    wizard: {
+      open: false,
+      template: "battery_bay",
+      seed: 42,
+      margin: 6.0,
+      mode: "OFFLINE_FIXTURE_VALIDATION",
+      policy: "dual_engine_strict",
+      budget: 8,
+    },
+    jury: { open: false, step: 0, data: {} },
     cmdFocusReturn: null,
     cmdActiveIdx: 0,
   };
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function redactSecrets(text) {
+    return String(text ?? "")
+      .replace(/(sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._-]{8,})/gi, "[REDACTED_CREDENTIAL]")
+      .replace(/(api[_-]?key|token|secret)\s*[:=]\s*\S+/gi, "$1=[REDACTED]");
+  }
+
+  function formatActionableError(err, context = "operation") {
+    const raw = redactSecrets(err?.message || String(err));
+    const lower = raw.toLowerCase();
+    let title = `Action failed during ${context}`;
+    let saved = "No state changes were committed.";
+    let budget = "No external model budget consumed.";
+    let retry = "Safe to retry after addressing the cause below.";
+    let next = "Review the input parameters and try again.";
+
+    if (lower.includes("429") || lower.includes("budget") || lower.includes("quota")) {
+      title = "Request budget or rate limit reached";
+      budget = "Previous completed requests may have consumed quota; this attempt was rejected.";
+      retry = "Wait before retrying or switch to Offline Fixture / Archived Evidence mode.";
+      next = "Inspect Model Arena or Settings & Diagnostics for current quota status.";
+    } else if (lower.includes("timeout") || lower.includes("failed to fetch") || lower.includes("network")) {
+      title = "Network timeout or backend unreachable";
+      saved = "Unknown — refresh or inspect recent experiments before repeating.";
+      budget = "If a live model call was in flight, external budget status may be ambiguous.";
+      retry = "Verify backend health in Settings & Diagnostics before retrying.";
+      next = "Check that the local ActuGlyph server is running on 127.0.0.1:8000.";
+    } else if (lower.includes("403") || lower.includes("blind")) {
+      title = "Blind-mode isolation policy enforced";
+      next = "Private ground-truth witnesses are intentionally blocked in public blind mode.";
+    } else if (lower.includes("409") || lower.includes("stale")) {
+      title = "Stale scene revision conflict";
+      saved = "Your earlier verified scene revision is preserved untouched.";
+      next = "Reload the latest revision before applying another edit.";
+    } else if (lower.includes("422") || lower.includes("verifier") || lower.includes("integrity")) {
+      title = "Independent physical verification or integrity check failed";
+      saved = "Unverified change rejected; last certified state preserved.";
+      next = "Inspect the physical constraints or verify the certificate offline.";
+    }
+
+    return `
+      <div class="error-card" role="alert">
+        <h3>× ${esc(title)}</h3>
+        <dl>
+          <dt>What happened</dt><dd>${esc(raw)}</dd>
+          <dt>Saved state</dt><dd>${esc(saved)}</dd>
+          <dt>Budget impact</dt><dd>${esc(budget)}</dd>
+          <dt>Retry safety</dt><dd>${esc(retry)}</dd>
+          <dt>Next step</dt><dd>${esc(next)}</dd>
+        </dl>
+        <details style="margin-top:8px;font-size:11.5px;">
+          <summary class="muted" style="cursor:pointer;">Technical details (credentials redacted)</summary>
+          <pre class="code-box" style="margin-top:6px;">${esc(raw)}</pre>
+        </details>
+      </div>`;
   }
 
   function toast(msg) {
@@ -107,10 +183,22 @@
     if (sel) sel.value = safe;
   }
 
+  function applyUiMode(mode) {
+    state.uiMode = mode === "advanced" ? "advanced" : "guided";
+    try { localStorage.setItem("actuglyph_ui_mode", state.uiMode); } catch (_) {}
+    const btn = document.getElementById("modeToggleBtn");
+    if (btn) {
+      btn.textContent = state.uiMode === "guided" ? "Mode: Guided" : "Mode: Advanced";
+      btn.setAttribute("aria-pressed", state.uiMode === "advanced" ? "true" : "false");
+    }
+    renderSidebar();
+  }
+
   function loadPrefs() {
     try {
       const savedTheme = localStorage.getItem("actuglyph_theme");
       applyTheme(VALID_THEMES.includes(savedTheme) ? savedTheme : "white");
+      state.uiMode = localStorage.getItem("actuglyph_ui_mode") === "advanced" ? "advanced" : "guided";
       state.reducedMotion = localStorage.getItem("actuglyph_reduced_motion") === "true";
       state.showGrid = localStorage.getItem("actuglyph_grid") !== "false";
       state.sidebarCollapsed = localStorage.getItem("actuglyph_sidebar_collapsed") === "true";
@@ -119,18 +207,26 @@
     }
     document.documentElement.setAttribute("data-reduced-motion", String(state.reducedMotion));
     document.getElementById("workspaceBody").classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
+    const btn = document.getElementById("modeToggleBtn");
+    if (btn) {
+      btn.textContent = state.uiMode === "guided" ? "Mode: Guided" : "Mode: Advanced";
+      btn.setAttribute("aria-pressed", state.uiMode === "advanced" ? "true" : "false");
+    }
   }
 
   function renderSidebar() {
     const nav = document.getElementById("sidebarNav");
     nav.innerHTML = NAV_GROUPS.map(g => `
-      <div>
+      <div class="nav-group">
         <div class="nav-group-title">${esc(g.title)}</div>
-        ${g.items.map(it => `
-          <button class="nav-item ${state.view === it.id ? "active" : ""}" data-nav="${it.id}" aria-current="${state.view === it.id ? "page" : "false"}">
-            ${window.AGIcons.svg(it.icon, 17)}
-            <span class="nav-label">${esc(it.label)}</span>
-          </button>`).join("")}
+        ${g.items.map(it => {
+          const isSecondary = state.uiMode === "guided" && !it.guided;
+          return `
+            <button class="nav-item ${state.view === it.id ? "active" : ""}" data-nav="${it.id}" aria-current="${state.view === it.id ? "page" : "false"}" style="${isSecondary ? "opacity:0.78;font-size:12px;" : ""}">
+              ${window.AGIcons.svg(it.icon, 17)}
+              <span class="nav-label">${esc(it.label)}</span>
+            </button>`;
+        }).join("")}
       </div>`).join("");
     nav.querySelectorAll("[data-nav]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -150,6 +246,7 @@
     stopPlayback();
     if (window.AGTwinLabUI) window.AGTwinLabUI.cleanup();
     state.view = viewId;
+    try { localStorage.setItem("actuglyph_last_view", viewId); } catch (_) {}
     renderSidebar();
     const container = document.getElementById("mainContent");
     container.innerHTML = '<div class="panel"><p class="muted">Loading workspace...</p></div>';
@@ -159,6 +256,7 @@
       "twin-compare": el => window.AGTwinLabUI.renderTwinCompare(el, { api, toast }),
       "world-lab": renderWorldLab,
       "proof-lab": renderProofLab,
+      "pacer-studio": renderPacerStudio,
       "causal-matrix": renderCausalMatrix,
       "boundary-atlas": renderBoundaryAtlas,
       "intervention-iq": renderInterventionIQ,
@@ -174,55 +272,430 @@
     (renderers[viewId] || renderOverview)(container);
   }
 
-  /* 1. MISSION CONTROL */
+  /* FIRST-RUN ONBOARDING MODAL */
+  function openOnboarding() {
+    const m = document.getElementById("onboardingModal");
+    if (m) m.classList.add("open");
+  }
+  function closeOnboarding() {
+    const m = document.getElementById("onboardingModal");
+    const chk = document.getElementById("obDontShow");
+    if (chk && chk.checked) {
+      try { localStorage.setItem("actuglyph_onboarding_seen", "true"); } catch (_) {}
+    }
+    if (m) m.classList.remove("open");
+  }
+
+  /* 1. HOME & OVERVIEW DASHBOARD (with 3 Ready-to-Run Research Experiences & Quick-Start Wizard) */
   async function renderOverview(el) {
     try {
-      const ov = await api("/v1/studio/overview");
+      const [ov, exps, camps] = await Promise.all([
+        api("/v1/studio/overview"),
+        api("/v1/twin/experiments").catch(() => ({ experiments: [] })),
+        api("/v1/twin/campaigns").catch(() => ({ campaigns: [] })),
+      ]);
       state.overview = ov;
       const ev = ov.real_evaluation_summary;
       const tiers = ov.fingerprint_reporting_tiers || {};
+      const h = state.health || { status: "unknown", providers: {} };
+      const provList = Object.entries(h.providers || {}).filter(([, v]) => v).map(([k]) => k);
+      const provText = provList.length ? `Configured: ${provList.join(", ")}` : "Offline-ready (no live provider key configured)";
+      const wz = state.wizard;
+
       el.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Mission Control</h1>
-            <p class="page-subtitle">ActuGlyph Research Studio Pro — Certified Physical Intelligence Evaluation Workspace</p>
+            <h1 class="page-title">Physical Intelligence Research Studio</h1>
+            <p class="page-subtitle">Independently verified 3D mechanical worlds, PACER failure discovery, and reproducible proof artifacts</p>
           </div>
           <div class="header-actions">
-            <button class="btn btn-primary" id="ovGenBtn">${window.AGIcons.svg("box", 15)} Open World Lab</button>
-            <button class="btn btn-secondary" id="ovArenaBtn">${window.AGIcons.svg("brain", 15)} Model Arena</button>
-            <button class="btn btn-outline" id="ovJuryBtn">${window.AGIcons.svg("play", 15)} Start Jury Demo</button>
+            <button class="btn btn-primary" id="ovWizardToggle">${window.AGIcons.svg("play", 15)} New Experiment</button>
+            <button class="btn btn-secondary" id="ovTwinBtn">${window.AGIcons.svg("box", 15)} Open TwinLab 3D</button>
+            <button class="btn btn-secondary" id="ovPacerBtn">${window.AGIcons.svg("radar", 15)} Run PACER</button>
+            <button class="btn btn-outline" id="ovJuryBtn">Start Jury Demo</button>
           </div>
         </div>
+
+        ${wz.open ? `
+        <section class="panel" id="quickWizardPanel" style="border-color:var(--accent);">
+          <div class="panel-head">
+            <h2 class="panel-title">Quick-Start Experiment Wizard</h2>
+            <button class="btn btn-ghost btn-sm" id="wzCloseBtn">Close</button>
+          </div>
+          <div class="grid-3" style="gap:12px;">
+            <div>
+              <label class="field-label" for="wzTpl">1. Physical Problem Family</label>
+              <select id="wzTpl" class="select">
+                <option value="battery_bay" ${wz.template === "battery_bay" ? "selected" : ""}>Battery Bay — Translational Clearance</option>
+                <option value="motor_cradle" ${wz.template === "motor_cradle" ? "selected" : ""}>Motor Cradle — Axial Slide</option>
+                <option value="tool_station" ${wz.template === "tool_station" ? "selected" : ""}>Tool Station — Rotational Clearance</option>
+                <option value="service_assembly" ${wz.template === "service_assembly" ? "selected" : ""}>Service Assembly — Dependency Planning</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="wzMode">2. Evaluation Mode</label>
+              <select id="wzMode" class="select">
+                <option value="OFFLINE_FIXTURE_VALIDATION" ${wz.mode === "OFFLINE_FIXTURE_VALIDATION" ? "selected" : ""}>Offline Reproducible Demo (No API key)</option>
+                <option value="ARCHIVED_MODEL_EVIDENCE" ${wz.mode === "ARCHIVED_MODEL_EVIDENCE" ? "selected" : ""}>Archived Model Evidence Replay (Gemini pilot)</option>
+                <option value="LIVE_MODEL_EVALUATION" ${wz.mode === "LIVE_MODEL_EVALUATION" ? "selected" : ""}>Live Multimodal Evaluation (Requires provider)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="wzPolicy">3. Verification &amp; Observation Policy</label>
+              <select id="wzPolicy" class="select">
+                <option value="dual_engine_strict" ${wz.policy === "dual_engine_strict" ? "selected" : ""}>Dual-Engine Strict + BlindShield</option>
+                <option value="multiview_active" ${wz.policy === "multiview_active" ? "selected" : ""}>Multiview Active Perception Check</option>
+              </select>
+            </div>
+          </div>
+          <details style="margin-top:10px;">
+            <summary class="muted" style="cursor:pointer;font-size:12px;">Advanced Settings (Seed, Margin, Budget)</summary>
+            <div class="grid-3" style="gap:10px;margin-top:8px;">
+              <div><label class="field-label" for="wzSeed">Deterministic Seed</label><input id="wzSeed" class="input mono" type="number" value="${wz.seed}"/></div>
+              <div><label class="field-label" for="wzMargin">Signed Margin (mm)</label><input id="wzMargin" class="input mono" type="number" step="0.5" value="${wz.margin}"/></div>
+              <div><label class="field-label" for="wzBudget">Request Budget (Live Only)</label><input id="wzBudget" class="input mono" type="number" min="1" max="24" value="${wz.budget}"/></div>
+            </div>
+          </details>
+          <div style="margin-top:12px;padding:10px 12px;border-radius:var(--radius-md);background:var(--surface-secondary);border:1px solid var(--border);font-size:12.5px;" id="wzPreview">
+            <strong>Plain-Language Preview:</strong>
+            Generates a certified <span class="mono">${esc(wz.template)}</span> world (seed ${wz.seed}), checks dual-engine Shapely vs. exact Fraction/SAT agreement, runs
+            <strong>${wz.mode === "OFFLINE_FIXTURE_VALIDATION" ? "offline fixture validation (0 paid requests, no provider required)" : wz.mode === "ARCHIVED_MODEL_EVIDENCE" ? "archived Gemini 3.5 Flash-Lite evidence replay (0 paid requests)" : `live multimodal evaluation (requires configured provider, max ${wz.budget} requests)`}</strong>,
+            and produces a verifiable PACER certificate.
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+            <button class="btn btn-primary" id="wzLaunchBtn">Validate &amp; Launch in PACER Studio</button>
+          </div>
+        </section>` : ""}
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Three Ready-to-Run Research Experiences</h2>
+            <span class="sci-badge sci-info">Real Backend · Zero Fake Screens</span>
+          </div>
+          <div class="grid-3">
+            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
+              <span class="sci-badge sci-feasible">Experience 1 · Clearance</span>
+              <strong>Physical Clearance Test</strong>
+              <span class="muted" style="font-size:12px;">Load a verified 3D battery bay, inspect clearance, apply a physical mutation, and verify the answer flip.</span>
+              <button class="btn btn-primary btn-sm" id="exp1Btn" style="margin-top:4px;">Launch in TwinLab 3D</button>
+            </div>
+            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
+              <span class="sci-badge sci-info">Experience 2 · Interaction</span>
+              <strong>Mechanical Interaction Test</strong>
+              <span class="muted" style="font-size:12px;">Inspect a compositional task, run InteractionProof &amp; MotionSpace 2.0, and replay verified motion.</span>
+              <button class="btn btn-secondary btn-sm" id="exp2Btn" style="margin-top:4px;">Open Compositional Test</button>
+            </div>
+            <div class="choice-card" style="flex-direction:column;align-items:flex-start;gap:6px;cursor:default;">
+              <span class="sci-badge sci-blocked">Experience 3 · PACER</span>
+              <strong>PACER Failure Investigation</strong>
+              <span class="muted" style="font-size:12px;">Inspect archived real model failures or run offline PACER reduction and 9-layer certificate verification.</span>
+              <button class="btn btn-secondary btn-sm" id="exp3Btn" style="margin-top:4px;">Open PACER Studio</button>
+            </div>
+          </div>
+        </section>
+
         <div class="grid-4" style="margin-bottom:16px;">
           <div class="metric-card"><div class="metric-label">Independently Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div><div class="metric-note">Across ${ov.datasets.length} certified cohorts</div></div>
           <div class="metric-card"><div class="metric-label">Genuine Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div><div class="metric-note">${ov.structural_generalization_dependency_graphs} dependency graphs, 0 aux inflation</div></div>
-          <div class="metric-card"><div class="metric-label">Recorded Frontier Model</div><div class="metric-val">${ev ? (ev.overall_accuracy * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${ev ? `${esc(ev.model_ids.join(", "))} (${ev.valid_responses_n}/${ev.standard_n} valid)` : "Not evaluated"}</div></div>
-          <div class="metric-card"><div class="metric-label">Blind Human Audit</div><div class="metric-val">${ov.human_review_summary.total_submitted}</div><div class="metric-note">${esc(ov.human_review_summary.statuses.human_certificate_agreement || "0/0")} · ${ov.human_review_summary.unique_reviewers} reviewer</div></div>
+          <div class="metric-card"><div class="metric-label">Archived Pilot Model</div><div class="metric-val">${ev ? (ev.overall_accuracy * 100).toFixed(1) + "%" : "—"}</div><div class="metric-note">${ev ? `ARCHIVED: ${esc(ev.model_ids.join(", "))} (${ev.valid_responses_n}/${ev.standard_n} valid)` : "Not evaluated"}</div></div>
+          <div class="metric-card"><div class="metric-label">Human Validation (S09)</div><div class="metric-val" style="font-size:16px;margin-top:10px;"><span class="sci-badge sci-uncertain">DEFERRED BY OWNER</span></div><div class="metric-note">Fresh blind cohort ready; historical ${ov.human_review_summary.total_submitted} records preserved</div></div>
         </div>
+
         <div class="grid-2">
           <section class="panel">
-            <div class="panel-head"><h2 class="panel-title">Three-Tier Scientific Reporting Separation</h2><span class="sci-badge sci-info">No Conflation</span></div>
-            <p class="muted" style="font-size:12.5px;margin-top:0;">Benchmark coverage is never reported as demonstrated AI model intelligence.</p>
-            <div style="display:grid;gap:8px;font-size:13px;">
+            <div class="panel-head"><h2 class="panel-title">Runtime, Provider &amp; Scientific Boundaries</h2><button class="btn btn-ghost btn-sm" id="ovDiagBtn">Diagnostics</button></div>
+            <div style="display:grid;gap:8px;font-size:12.5px;">
+              <div><strong>Provider Connection:</strong> <span class="mono">${esc(provText)}</span></div>
               <div><strong>BENCHMARK_COVERAGE:</strong> <span class="mono">${esc(tiers.BENCHMARK_COVERAGE || "N/A")}</span></div>
               <div><strong>REFERENCE_VERIFICATION:</strong> <span class="mono">${esc(tiers.REFERENCE_VERIFICATION || "N/A")}</span></div>
               <div><strong>MODEL_CAPABILITY_MEASUREMENT:</strong> <span class="mono">${esc(tiers.MODEL_CAPABILITY_MEASUREMENT || "N/A")}</span></div>
             </div>
           </section>
           <section class="panel">
-            <div class="panel-head"><h2 class="panel-title">Certified Datasets on Disk</h2><button class="btn btn-ghost btn-sm" id="ovDsBtn">Open Dataset Hub</button></div>
+            <div class="panel-head"><h2 class="panel-title">Recent Experiments &amp; Certified Datasets</h2><button class="btn btn-ghost btn-sm" id="ovDsBtn">Dataset Workbench</button></div>
             <div class="table-wrap"><table class="data-table"><thead><tr><th>Cohort</th><th>Tasks</th><th>Families</th><th>Manifest</th></tr></thead><tbody>
               ${ov.datasets.map(d => `<tr><td class="mono">${esc(d.name)}</td><td class="tabular">${d.accepted_tasks}</td><td class="tabular">${d.families}</td><td class="mono">${esc(d.manifest_sha256)}…</td></tr>`).join("")}
             </tbody></table></div>
+            <div class="muted" style="font-size:11.5px;margin-top:8px;">Saved TwinLab experiments: <strong>${(exps.experiments || []).length}</strong> · Discovery campaigns: <strong>${(camps.campaigns || []).length}</strong></div>
           </section>
         </div>`;
-      document.getElementById("ovGenBtn").onclick = () => navigate("world-lab");
-      document.getElementById("ovArenaBtn").onclick = () => navigate("model-arena");
+
+      document.getElementById("ovWizardToggle").onclick = () => { state.wizard.open = !state.wizard.open; renderOverview(el); };
+      document.getElementById("ovTwinBtn").onclick = () => navigate("twinlab");
+      document.getElementById("ovPacerBtn").onclick = () => navigate("pacer-studio");
       document.getElementById("ovDsBtn").onclick = () => navigate("dataset-hub");
+      document.getElementById("ovDiagBtn").onclick = () => navigate("settings");
       document.getElementById("ovJuryBtn").onclick = () => openJuryMode();
+      document.getElementById("exp1Btn").onclick = () => navigate("twinlab");
+      document.getElementById("exp2Btn").onclick = () => { state.advancedTab = "composed"; navigate("advanced"); };
+      document.getElementById("exp3Btn").onclick = () => navigate("pacer-studio");
+
+      if (wz.open) {
+        document.getElementById("wzCloseBtn").onclick = () => { state.wizard.open = false; renderOverview(el); };
+        const syncWz = () => {
+          wz.template = document.getElementById("wzTpl").value;
+          wz.mode = document.getElementById("wzMode").value;
+          wz.policy = document.getElementById("wzPolicy").value;
+          wz.seed = parseInt(document.getElementById("wzSeed").value, 10) || 42;
+          wz.margin = parseFloat(document.getElementById("wzMargin").value) || 6.0;
+          wz.budget = Math.max(1, Math.min(24, parseInt(document.getElementById("wzBudget").value, 10) || 8));
+          const pv = document.getElementById("wzPreview");
+          if (pv) {
+            pv.innerHTML = `<strong>Plain-Language Preview:</strong> Generates a certified <span class="mono">${esc(wz.template)}</span> world (seed ${wz.seed}), checks dual-engine Shapely vs. exact Fraction/SAT agreement, runs <strong>${wz.mode === "OFFLINE_FIXTURE_VALIDATION" ? "offline fixture validation (0 paid requests, no provider required)" : wz.mode === "ARCHIVED_MODEL_EVIDENCE" ? "archived Gemini 3.5 Flash-Lite evidence replay (0 paid requests)" : `live multimodal evaluation (requires configured provider, max ${wz.budget} requests)`}</strong>, and produces a verifiable PACER certificate.`;
+          }
+        };
+        ["wzTpl", "wzMode", "wzPolicy", "wzSeed", "wzMargin", "wzBudget"].forEach(id => {
+          const n = document.getElementById(id);
+          if (n) n.onchange = syncWz;
+        });
+        document.getElementById("wzLaunchBtn").onclick = () => {
+          syncWz();
+          state.pacer.template = wz.template === "service_assembly" ? "battery_bay" : wz.template;
+          state.pacer.seed = wz.seed;
+          state.pacer.mode = wz.mode;
+          state.wizard.open = false;
+          navigate("pacer-studio");
+        };
+      }
     } catch (e) {
-      el.innerHTML = `<div class="panel"><span class="sci-badge sci-blocked">× Error</span><p>${esc(e.message)}</p></div>`;
+      el.innerHTML = formatActionableError(e, "loading Home dashboard");
     }
+  }
+
+  /* 1B. UNIFIED PACER STUDIO (Phase D — Configure -> Generate -> Verify -> Evaluate -> Diagnose -> Reduce -> Confirm -> Export) */
+  async function renderPacerStudio(el) {
+    const p = state.pacer;
+    const stages = ["Configure", "Generate", "Verify", "Evaluate", "Diagnose", "Reduce", "Confirm", "Export"];
+    const stageIdxMap = { configure: 0, running: 3, done: 7, blocked: 3 };
+    const curIdx = stageIdxMap[p.stage] ?? 0;
+    const h = state.health || { providers: {} };
+    const hasLiveProvider = Boolean(h.real_model_evaluation_configured);
+
+    el.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">PACER Studio — Proof-Constrained Physical AI Testing</h1>
+          <p class="page-subtitle">Unified end-to-end PACER workflow with explicit provenance isolation, 9-layer certificate verification, and reduction audit</p>
+        </div>
+        <div class="header-actions">
+          <span class="sci-badge ${p.mode === "OFFLINE_FIXTURE_VALIDATION" ? "sci-info" : p.mode === "ARCHIVED_MODEL_EVIDENCE" ? "sci-uncertain" : "sci-feasible"}" id="pacerModeBadge">${esc(p.mode)}</span>
+          <button class="btn btn-primary" id="pacerRunBtn" ${p.inFlight ? "disabled" : ""}>${p.inFlight ? "Running…" : "Run PACER Workflow"}</button>
+        </div>
+      </div>
+
+      <div class="pipeline-bar" aria-label="PACER execution stages">
+        ${stages.map((s, idx) => {
+          const cls = p.stage === "done" ? "done" : (p.stage === "blocked" && idx === 3 ? "blocked" : (idx < curIdx ? "done" : (idx === curIdx ? "active" : "")));
+          return `<span class="pipe-step ${cls}">${idx + 1}. ${s}</span>`;
+        }).join("")}
+      </div>
+
+      <div class="mode-pill-row" role="radiogroup" aria-label="PACER Execution Mode">
+        <button class="mode-pill ${p.mode === "OFFLINE_FIXTURE_VALIDATION" ? "active" : ""}" data-pmode="OFFLINE_FIXTURE_VALIDATION" role="radio" aria-checked="${p.mode === "OFFLINE_FIXTURE_VALIDATION"}">
+          <span class="sci-badge sci-info">Mode A · No Provider Required</span>
+          <div style="font-weight:600;margin-top:6px;">OFFLINE_FIXTURE_VALIDATION</div>
+          <div class="muted" style="font-size:11.5px;margin-top:2px;">Deterministic algorithm fixtures + real dual-engine physical verification.</div>
+        </button>
+        <button class="mode-pill ${p.mode === "ARCHIVED_MODEL_EVIDENCE" ? "active" : ""}" data-pmode="ARCHIVED_MODEL_EVIDENCE" role="radio" aria-checked="${p.mode === "ARCHIVED_MODEL_EVIDENCE"}">
+          <span class="sci-badge sci-uncertain">Mode B · Recorded Evidence</span>
+          <div style="font-weight:600;margin-top:6px;">ARCHIVED_MODEL_EVIDENCE</div>
+          <div class="muted" style="font-size:11.5px;margin-top:2px;">Replays genuine archived Gemini 3.5 Flash-Lite responses with original provenance.</div>
+        </button>
+        <button class="mode-pill ${p.mode === "LIVE_MODEL_EVALUATION" ? "active" : ""}" data-pmode="LIVE_MODEL_EVALUATION" role="radio" aria-checked="${p.mode === "LIVE_MODEL_EVALUATION"}">
+          <span class="sci-badge ${hasLiveProvider ? "sci-feasible" : "sci-blocked"}">Mode C · ${hasLiveProvider ? "Provider Ready" : "No Provider Configured"}</span>
+          <div style="font-weight:600;margin-top:6px;">LIVE_MODEL_EVALUATION</div>
+          <div class="muted" style="font-size:11.5px;margin-top:2px;">Dispatches real multimodal image requests to a configured approved endpoint.</div>
+        </button>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">Guided Configuration &amp; Campaign Control</h2></div>
+        <div class="grid-3" style="gap:10px;">
+          <div>
+            <label class="field-label" for="psTpl">Physical Task Family</label>
+            <select id="psTpl" class="select">
+              <option value="battery_bay" ${p.template === "battery_bay" ? "selected" : ""}>battery_bay (Translation)</option>
+              <option value="motor_cradle" ${p.template === "motor_cradle" ? "selected" : ""}>motor_cradle (Axial Slide)</option>
+              <option value="tool_station" ${p.template === "tool_station" ? "selected" : ""}>tool_station (Rotation)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="psSeed">Deterministic Seed</label>
+            <input id="psSeed" class="input mono" type="number" value="${p.seed}"/>
+          </div>
+          <div style="display:flex;align-items:end;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="psVerifyCertBtn" ${p.lastResult?.certificate ? "" : "disabled"}>Verify Certificate Offline</button>
+            <button class="btn btn-outline btn-sm" id="psExportPubBtn" ${p.lastResult ? "" : "disabled"}>Export Public Evidence</button>
+            <button class="btn btn-secondary btn-sm" id="psExportFullBtn" ${p.lastResult ? "" : "disabled"}>Export Full Certificate</button>
+          </div>
+        </div>
+        <div id="pacerStatusMsg" style="margin-top:10px;"></div>
+      </section>
+
+      <div id="pacerResultsArea"></div>`;
+
+    el.querySelectorAll("[data-pmode]").forEach(btn => {
+      btn.onclick = () => {
+        if (p.inFlight) return;
+        p.mode = btn.dataset.pmode;
+        p.stage = "configure";
+        p.lastResult = null;
+        renderPacerStudio(el);
+      };
+    });
+    document.getElementById("psTpl").onchange = e => { p.template = e.target.value; };
+    document.getElementById("psSeed").onchange = e => { p.seed = parseInt(e.target.value, 10) || 42; };
+
+    function renderPacerResults() {
+      const area = document.getElementById("pacerResultsArea");
+      if (!area) return;
+      if (!p.lastResult) {
+        area.innerHTML = `<div class="panel"><p class="muted" style="margin:0;">Select an execution mode above and click <strong>Run PACER Workflow</strong> to execute real offline verification or inspect archived model evidence.</p></div>`;
+        return;
+      }
+      if (p.lastResult.mode === "OFFLINE_FIXTURE_VALIDATION") {
+        const cert = p.lastResult.certificate;
+        const ver = p.lastVerification || p.lastResult.independent_verification;
+        const layers = ver.layers || {};
+        const layerRows = Object.entries(layers).map(([k, v]) => `
+          <tr>
+            <td class="mono">${esc(k)}</td>
+            <td><span class="sci-badge ${v === true ? "sci-feasible" : (v === false ? "sci-blocked" : "sci-info")}">${v === true ? "✓ PASS" : v === false ? "× FAIL" : esc(String(v))}</span></td>
+          </tr>`).join("");
+        area.innerHTML = `
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-head">
+                <h2 class="panel-title">Certificate Inspector (${esc(cert.evidence_tier)})</h2>
+                <span class="sci-badge ${ver.verified ? "sci-feasible" : "sci-blocked"}">${ver.verified ? "✓ Independently Verified" : "× Verification Failed"}</span>
+              </div>
+              <p class="muted" style="font-size:12px;margin-top:0;">Separates cryptographic SHA-256 artifact integrity from independent semantic physical proof.</p>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>Verification Layer</th><th>Status</th></tr></thead><tbody>${layerRows}</tbody></table></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Reduction &amp; Adaptive Search Comparison</h2><span class="sci-badge sci-info">OFFLINE_FIXTURE_VALIDATION</span></div>
+              <pre class="code-box" style="max-height:320px;">${esc(JSON.stringify({
+                certificate_sha256: cert.certificate_sha256,
+                failure_signature: cert.failure_signature,
+                proof_constrained_reduction: cert.proof_constrained_reduction,
+                adaptive_search_strategies: p.lastResult.adaptive_search_comparison?.strategies,
+              }, null, 2))}</pre>
+            </section>
+          </div>`;
+      } else if (p.lastResult.mode === "ARCHIVED_MODEL_EVIDENCE") {
+        const rec = p.lastResult.recorded;
+        const cf = rec.data?.counterforge;
+        const ft = rec.data?.faulttrace;
+        area.innerHTML = `
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Archived Model Provenance</h2><span class="sci-badge sci-uncertain">ARCHIVED_MODEL_EVIDENCE</span></div>
+              <p class="muted" style="font-size:12px;margin-top:0;">${esc(rec.note || "Genuine recorded historical experiment; not fresh live inference.")}</p>
+              <div style="font-size:12.5px;display:grid;gap:6px;">
+                <div><strong>Source File:</strong> <span class="mono">${esc(rec.source_file)}</span></div>
+                <div><strong>Model Identity:</strong> <span class="mono">${esc(cf?.model_id || "gemini-3.5-flash-lite")}</span></div>
+                <div><strong>Source Task:</strong> <span class="mono">${esc(cf?.source_task_id || "—")}</span> → Reduced: <span class="mono">${esc(cf?.reduced_task_id || "—")}</span></div>
+                <div><strong>Complexity Reduction:</strong> <span class="mono">${esc(JSON.stringify(cf?.original_complexity))} → ${esc(JSON.stringify(cf?.reduced_complexity))}</span></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2 class="panel-title">Counterexample Reduction Attempts</h2><span class="sci-badge sci-blocked">3/3 Repeatable Failure</span></div>
+              <div class="table-wrap"><table class="data-table"><thead><tr><th>Step</th><th>Operator</th><th>Trials</th><th>Decision</th></tr></thead><tbody>
+                ${(cf?.reduction_steps || []).map(s => `<tr><td class="mono">${s.step}</td><td class="mono">${esc(s.op)}</td><td class="mono">${esc(JSON.stringify(s.outcomes))}</td><td>${s.accepted ? '<span class="sci-badge sci-feasible">✓ Accepted</span>' : '<span class="sci-badge sci-untested">Rejected (failure cleared)</span>'}</td></tr>`).join("")}
+              </tbody></table></div>
+              <div style="margin-top:10px;"><button class="btn btn-outline btn-sm" id="psOpenMicroscope">Open Full Failure Microscope</button></div>
+            </section>
+          </div>`;
+        const mb = document.getElementById("psOpenMicroscope");
+        if (mb) mb.onclick = () => navigate("failure-lab");
+      }
+    }
+
+    document.getElementById("pacerRunBtn").onclick = async () => {
+      if (p.inFlight) return;
+      const msg = document.getElementById("pacerStatusMsg");
+      if (p.mode === "LIVE_MODEL_EVALUATION" && !hasLiveProvider) {
+        p.stage = "blocked";
+        msg.innerHTML = formatActionableError(
+          new Error("No live multimodal model provider is configured (OPENAI_API_KEY, GEMINI_API_KEY, or LOCAL_VISION_MODEL not set). ActuGlyph never fabricates live model results."),
+          "Live Model Evaluation"
+        );
+        return;
+      }
+      p.inFlight = true;
+      p.stage = "running";
+      const runBtn = document.getElementById("pacerRunBtn");
+      runBtn.disabled = true;
+      runBtn.textContent = "Running…";
+      try {
+        if (p.mode === "OFFLINE_FIXTURE_VALIDATION") {
+          const pd = await api(`/v1/twin/pacer/demo?template=${encodeURIComponent(p.template)}&seed=${encodeURIComponent(p.seed)}`, { method: "POST" });
+          p.lastResult = { mode: "OFFLINE_FIXTURE_VALIDATION", ...pd };
+          p.lastVerification = pd.independent_verification;
+          p.stage = "done";
+          toast(`PACER offline workflow verified (${pd.certificate.evidence_tier})`);
+        } else if (p.mode === "ARCHIVED_MODEL_EVIDENCE") {
+          const rec = await api("/v1/twin/evidence/recorded-failure");
+          p.lastResult = { mode: "ARCHIVED_MODEL_EVIDENCE", recorded: rec };
+          p.stage = "done";
+          toast("Loaded archived Gemini 3.5 Flash-Lite failure provenance");
+        } else {
+          p.stage = "blocked";
+          msg.innerHTML = formatActionableError(new Error("Live model evaluation requires explicit CLI budget confirmation to prevent accidental paid API usage."), "Live Model Dispatch");
+        }
+      } catch (e) {
+        p.stage = "blocked";
+        msg.innerHTML = formatActionableError(e, "PACER workflow execution");
+      } finally {
+        p.inFlight = false;
+        renderPacerStudio(el);
+      }
+    };
+
+    const verBtn = document.getElementById("psVerifyCertBtn");
+    if (verBtn) {
+      verBtn.onclick = async () => {
+        if (!p.lastResult?.certificate) return;
+        try {
+          const v = await api("/v1/twin/pacer/certificate/verify", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(p.lastResult.certificate),
+          });
+          p.lastVerification = v;
+          renderPacerResults();
+          toast(v.verified ? "✓ Offline certificate re-verification PASSED" : "× Certificate verification FAILED");
+        } catch (e) {
+          document.getElementById("pacerStatusMsg").innerHTML = formatActionableError(e, "certificate verification");
+        }
+      };
+    }
+    const expPub = document.getElementById("psExportPubBtn");
+    if (expPub) {
+      expPub.onclick = () => {
+        if (!p.lastResult) return;
+        const pubPayload = {
+          export_scope: "PUBLIC_EVIDENCE_ONLY",
+          mode: p.lastResult.mode,
+          evidence_tier: p.lastResult.certificate?.evidence_tier || "ARCHIVED_MODEL_EVIDENCE",
+          certificate_sha256: p.lastResult.certificate?.certificate_sha256 || null,
+          verification_summary: p.lastVerification || null,
+        };
+        const blob = new Blob([JSON.stringify(pubPayload, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pacer-public-evidence-${p.template}.json`; a.click();
+        toast("Exported public evidence summary (private proof excluded)");
+      };
+    }
+    const expFull = document.getElementById("psExportFullBtn");
+    if (expFull) {
+      expFull.onclick = () => {
+        if (!p.lastResult) return;
+        const blob = new Blob([JSON.stringify(p.lastResult, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pacer-full-certificate-${p.template}.json`; a.click();
+        toast("Exported full evaluator PACER certificate");
+      };
+    }
+
+    renderPacerResults();
   }
 
   /* 2. WORLD LAB PRO */
@@ -232,7 +705,7 @@
     el.innerHTML = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">World Lab Pro</h1>
+          <h1 class="page-title">World Lab 2D</h1>
           <p class="page-subtitle">Generate, mutate, and independently certify mechanical tasks with zero ground-truth leakage in public views</p>
         </div>
         <div class="header-actions">
@@ -300,7 +773,7 @@
     document.getElementById("wlRandBtn").onclick = () => { state.worldDraft.seed = Math.floor(100 + Math.random() * 9000); renderWorldLab(el); };
     document.getElementById("wlZoomIn").onclick = () => { state.worldDraft.zoom = Math.min(2.2, state.worldDraft.zoom + 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
     document.getElementById("wlZoomOut").onclick = () => { state.worldDraft.zoom = Math.max(0.6, state.worldDraft.zoom - 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
-    document.getElementById("wlZoomReset").onclick = () => { state.worldDraft.zoom = 1.0; const img = document.getElementById("wlImg"); if (img) img.style.transform = "scale(1)"; };
+    document.getElementById("wlZoomReset").onclick = () => { state.worldDraft.zoom = 1.0; const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(1)`; };
     document.getElementById("wlGridBtn").onclick = () => { state.showGrid = !state.showGrid; document.getElementById("wlCanvas").classList.toggle("show-grid", state.showGrid); };
 
     document.getElementById("wlGenBtn").onclick = async () => {
@@ -340,7 +813,7 @@
     }
   }
 
-  /* 3. PHYSICAL PROOF LAB (with stepped/animated playback) */
+  /* 3. PHYSICAL PROOF LAB */
   async function renderProofLab(el) {
     if (!state.scene) {
       el.innerHTML = `<div class="page-header"><div><h1 class="page-title">Physical Proof Lab</h1><p class="page-subtitle">Generate a scene in World Lab first to inspect its dual-engine proof certificate.</p></div><button class="btn btn-primary" id="plGoWl">Go to World Lab</button></div>`;
@@ -530,13 +1003,13 @@
     }
   }
 
-  /* 8. MODEL ARENA PRO */
+  /* 8. MODEL ARENA */
   async function renderModelArena(el) {
     const d = await api("/v1/studio/evaluations");
     const m = d.metrics;
     el.innerHTML = `
       <div class="page-header">
-        <div><h1 class="page-title">Model Arena Pro</h1><p class="page-subtitle">Recorded genuine multimodal evaluation provenance with exact denominators and mock isolation</p></div>
+        <div><h1 class="page-title">Model Arena</h1><p class="page-subtitle">Recorded genuine multimodal evaluation provenance with exact denominators and mock isolation</p></div>
         <div class="header-actions"><span class="sci-badge sci-info">${esc(d.source_mode || "EMPTY")}</span><span class="sci-badge sci-feasible">${esc(d.evaluation_tier || "NONE")}</span></div>
       </div>
       ${m ? `
@@ -612,16 +1085,16 @@
       </div>`;
   }
 
-  /* 11. DATASET HUB */
+  /* 11. DATASET WORKBENCH */
   async function renderDatasetHub(el) {
     const ds = await api("/v1/studio/datasets");
     const db = state.datasetBrowser;
     const tasks = await api(`/v1/studio/datasets/${db.selected}/tasks?page=${db.page}&page_size=8&mechanism=${encodeURIComponent(db.mechanism)}&q=${encodeURIComponent(db.query)}`);
     el.innerHTML = `
       <div class="page-header">
-        <div><h1 class="page-title">Dataset Hub</h1><p class="page-subtitle">Paginated public task browser with lazy image loading, structural diversity audits, and live certificate verification</p></div>
+        <div><h1 class="page-title">Dataset Workbench</h1><p class="page-subtitle">Separated certified cohorts (never conflated across cohorts), paginated public task inspection, and live certificate verification</p></div>
         <div class="header-actions">
-          <select id="dhSelect" class="select" style="width:210px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})</option>`).join("")}</select>
+          <select id="dhSelect" class="select" style="width:230px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})</option>`).join("")}</select>
           <button class="btn btn-primary" id="dhVerifyBtn">Verify Certificates</button>
         </div>
       </div>
@@ -630,7 +1103,7 @@
           <input id="dhSearch" class="input" placeholder="Filter by task ID or prompt…" value="${esc(db.query)}" style="max-width:260px;"/>
           <select id="dhMech" class="select" style="max-width:210px;"><option value="">All mechanisms</option><option value="translational_feasibility" ${db.mechanism === "translational_feasibility" ? "selected" : ""}>translational_feasibility</option><option value="rotational_clearance" ${db.mechanism === "rotational_clearance" ? "selected" : ""}>rotational_clearance</option><option value="dependency_planning" ${db.mechanism === "dependency_planning" ? "selected" : ""}>dependency_planning</option></select>
           <button class="btn btn-secondary" id="dhApply">Filter</button>
-          <span class="muted mono" style="margin-left:auto;align-self:center;font-size:12px;">Showing ${tasks.items.length} of ${tasks.total} public tasks</span>
+          <span class="muted mono" style="margin-left:auto;align-self:center;font-size:12px;">Showing ${tasks.items.length} of ${tasks.total} public tasks (blind — answers hidden)</span>
         </div>
         <div class="grid-4">
           ${tasks.items.map(t => `<div class="panel" style="margin:0;padding:10px;"><div class="mono" style="font-size:11px;font-weight:600;margin-bottom:6px;">${esc(t.task_id)}</div><img src="${t.image_url}" loading="lazy" alt="${esc(t.task_id)}" style="width:100%;border-radius:6px;border:1px solid var(--border);background:#f8fafc;"/><div class="muted" style="font-size:11px;margin-top:6px;">${esc(t.mechanism)}</div></div>`).join("")}
@@ -654,7 +1127,7 @@
   /* 12. HUMAN REVIEW QUALITY LAB */
   async function renderHumanReviewLab(el) {
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Human Review Quality Lab</h1><p class="page-subtitle">Distraction-free blind review (no pre-selected default option) + evaluator-only disagreement audit</p></div></div>
+      <div class="page-header"><div><h1 class="page-title">Human Review Quality Lab</h1><p class="page-subtitle">Distraction-free blind review (no pre-selected default option) + evaluator-only disagreement audit · S09: DEFERRED_BY_OWNER</p></div></div>
       <div class="tab-bar">
         <button class="tab-btn ${state.review.tab === "session" ? "active" : ""}" id="hrTabSess">Blind Review Session</button>
         <button class="tab-btn ${state.review.tab === "audit" ? "active" : ""}" id="hrTabAudit">Evaluator Disagreement Audit</button>
@@ -739,11 +1212,24 @@
     }
   }
 
-  /* 13. RESEARCH EVIDENCE */
+  /* 13. EVIDENCE EXPLORER (with typed Evidence Graph 3.0 provenance panel) */
   async function renderEvidenceView(el) {
-    const idx = await api("/v1/studio/evidence");
+    const [idx, graph] = await Promise.all([
+      api("/v1/studio/evidence"),
+      api("/v1/twin/evidence/graph").catch(() => null),
+    ]);
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Research Evidence</h1><p class="page-subtitle">Authorized project reports, certificates, acceptance matrices, and benchmark records</p></div></div>
+      <div class="page-header">
+        <div><h1 class="page-title">Evidence Explorer</h1><p class="page-subtitle">Typed Evidence Graph 3.0 provenance, cryptographic hashes vs. semantic checks, and verified artifacts</p></div>
+        ${graph ? `<span class="sci-badge ${graph.all_semantically_valid ? "sci-feasible" : "sci-blocked"}">${graph.all_semantically_valid ? "✓ " : "× "}Graph v${esc(graph.evidence_graph_version || "3.0.0")}: ${graph.node_count} nodes · ${graph.edge_count} edges</span>` : ""}
+      </div>
+      ${graph ? `
+      <section class="panel">
+        <div class="panel-head"><h2 class="panel-title">Evidence Graph 3.0 — Typed Provenance Nodes</h2><span class="muted mono" style="font-size:11px;">Hashes &amp; semantic verification shown separately</span></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Node</th><th>Artifact Path</th><th>SHA-256 Prefix</th><th>Semantic Verification</th></tr></thead><tbody>
+          ${(graph.nodes || []).map(n => `<tr><td class="mono"><strong>${esc(n.id || n.node_id)}</strong></td><td class="mono">${esc(n.relpath)}</td><td class="mono">${esc((n.sha256 || "").slice(0, 14))}…</td><td><span class="sci-badge ${n.semantic_valid ? "sci-feasible" : "sci-blocked"}">${n.semantic_valid ? "✓ Semantic Valid" : "× Invalid"}</span></td></tr>`).join("")}
+        </tbody></table></div>
+      </section>` : ""}
       <div class="grid-2">
         <section class="panel"><h2 class="panel-title">Verified Artifacts (${idx.artifacts.length})</h2>
           <div style="display:grid;gap:6px;">${idx.artifacts.map(a => `<button class="choice-card" data-ev="${esc(a.key)}"><span class="mono" style="font-size:12px;">${esc(a.filename)}</span><span class="muted mono" style="margin-left:auto;font-size:11px;">${(a.size_bytes/1024).toFixed(1)} KB</span></button>`).join("")}</div>
@@ -757,25 +1243,69 @@
     });
   }
 
-  /* 14. SETTINGS */
+  /* 14. SETTINGS, PROVIDER CONNECTION & DIAGNOSTICS */
   function renderSettings(el) {
+    const h = state.health || { version: "1.5.0-rc.15", git_revision: "unknown", status: "unknown", providers: {} };
+    const prov = h.providers || {};
+    const diagPayload = {
+      actuglyph_version: h.version,
+      git_revision: h.git_revision,
+      backend_status: h.status,
+      active_theme: state.theme,
+      ui_mode: state.uiMode,
+      reduced_motion: state.reducedMotion,
+      providers_configured: prov,
+      human_validation_s09: "DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING",
+      viewer_perf_snapshot: window.__AG_VIEWER_PERF__ || null,
+    };
+
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Settings &amp; Personalization</h1><p class="page-subtitle">Five-theme design system, accessibility preferences, and runtime provenance (API keys are never stored in browser storage)</p></div></div>
+      <div class="page-header">
+        <div><h1 class="page-title">Settings, Model Connectivity &amp; Diagnostics</h1><p class="page-subtitle">Five-theme design system, secure provider status (no secrets in localStorage), and safe diagnostic report export</p></div>
+        <button class="btn btn-secondary btn-sm" id="setCopyDiag">Copy Safe Diagnostic Report</button>
+      </div>
+      <div class="grid-2">
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">Model Provider Connection Status</h2><span class="sci-badge ${h.real_model_evaluation_configured ? "sci-feasible" : "sci-uncertain"}">${h.real_model_evaluation_configured ? "✓ Provider Configured" : "Offline Mode"}</span></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Provider</th><th>Env Status</th><th>Policy</th></tr></thead><tbody>
+            <tr><td>OpenAI Vision</td><td><span class="sci-badge ${prov.openai ? "sci-feasible" : "sci-untested"}">${prov.openai ? "✓ Configured" : "Not configured"}</span></td><td class="muted">Server env only (never localStorage)</td></tr>
+            <tr><td>Google Gemini</td><td><span class="sci-badge ${prov.gemini ? "sci-feasible" : "sci-untested"}">${prov.gemini ? "✓ Configured" : "Not configured"}</span></td><td class="muted">Server env only (BlindShield enforced)</td></tr>
+            <tr><td>Local Vision Endpoint</td><td><span class="sci-badge ${prov.local_vision ? "sci-feasible" : "sci-untested"}">${prov.local_vision ? "✓ Configured" : "Not configured"}</span></td><td class="muted">Verified via image smoke test</td></tr>
+          </tbody></table></div>
+          <p class="muted" style="font-size:12px;margin:10px 0 0;">Live inference never executes automatically without explicit budget authorization. Offline PACER and archived Gemini evidence work with zero external keys.</p>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2 class="panel-title">Runtime Health &amp; Safe Diagnostics</h2><span class="mono muted" style="font-size:11px;">v${esc(h.version)} · ${esc(h.git_revision)}</span></div>
+          <pre class="code-box" id="setDiagPre" style="max-height:200px;">${esc(JSON.stringify(diagPayload, null, 2))}</pre>
+        </section>
+      </div>
       <section class="panel">
-        <h2 class="panel-title">Application Theme</h2>
+        <h2 class="panel-title">Application Theme (All 5 Themes Preserved)</h2>
         <div class="theme-grid" style="margin-top:10px;">
           ${THEME_META.map(t => `<button class="theme-card ${state.theme === t.id ? "active" : ""}" data-set-theme="${t.id}"><div class="swatch-row">${t.swatches.map(s => `<span class="swatch" style="background:${s};"></span>`).join("")}</div><div style="font-weight:600;font-size:13px;">${t.name}</div><div class="muted" style="font-size:11px;">${t.desc}</div></button>`).join("")}
         </div>
       </section>
       <section class="panel">
         <h2 class="panel-title">Accessibility &amp; Workspace</h2>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input id="setRM" type="checkbox" ${state.reducedMotion ? "checked" : ""}/> Reduce motion &amp; animations</label>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input id="setRM" type="checkbox" ${state.reducedMotion ? "checked" : ""}/> Reduce motion &amp; disable camera tweens</label>
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input id="setGrid" type="checkbox" ${state.showGrid ? "checked" : ""}/> Show engineering grid on mechanical canvas</label>
-        <div style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="setReset">Reset Visual Preferences</button></div>
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="setReopenOb">Reopen Onboarding Guide</button>
+          <button class="btn btn-outline btn-sm" id="setReset">Reset Visual Preferences</button>
+        </div>
       </section>`;
     el.querySelectorAll("[data-set-theme]").forEach(b => b.onclick = () => { applyTheme(b.dataset.setTheme); renderSettings(el); toast(`Theme switched to ${b.dataset.setTheme}`); });
     document.getElementById("setRM").onchange = e => { state.reducedMotion = e.target.checked; document.documentElement.setAttribute("data-reduced-motion", String(state.reducedMotion)); try { localStorage.setItem("actuglyph_reduced_motion", String(state.reducedMotion)); } catch (_) {} };
     document.getElementById("setGrid").onchange = e => { state.showGrid = e.target.checked; try { localStorage.setItem("actuglyph_grid", String(state.showGrid)); } catch (_) {} };
+    document.getElementById("setReopenOb").onclick = () => openOnboarding();
+    document.getElementById("setCopyDiag").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(diagPayload, null, 2));
+        toast("Copied safe diagnostic report (zero secrets)");
+      } catch (_) {
+        toast("Diagnostic report shown in panel below");
+      }
+    };
     document.getElementById("setReset").onclick = () => { try { localStorage.removeItem("actuglyph_theme"); localStorage.removeItem("actuglyph_reduced_motion"); localStorage.removeItem("actuglyph_grid"); } catch (_) {} state.reducedMotion = false; state.showGrid = true; applyTheme("white"); renderSettings(el); toast("Visual preferences reset to Studio White"); };
   }
 
@@ -790,7 +1320,7 @@
     { n: "07", title: "Reveal a Genuine Model Failure", desc: "Recorded live evaluation on gemini-3.5-flash-lite (runs/pilot, N=24): 33.3% overall, 8.3% PMS, 0% complete-family." },
     { n: "08", title: "Inspect the Reduced Counterexample", desc: "CounterForge reduced 3/3 failing task ag-5056434b5cc8 by 20% in components and vertices (ag-world-bb-2026001-r2)." },
     { n: "09", title: "Explore FaultTrace Findings", desc: "Exploratory single-response probes show sensitivity to object identity and clearance constraint framing." },
-    { n: "10", title: "Export the Scientific Evidence", desc: "Deterministic ProofPack manifests, 92-task 24-structure generalization cohort, and verified release archives." },
+    { n: "10", title: "Export the Scientific Evidence", desc: "Deterministic ProofPack manifests, 80-task zero-overlap v3-clean cohort, PACER certificates, and verified release archives." },
   ];
 
   async function renderJuryStep() {
@@ -803,7 +1333,7 @@
     try {
       if (state.jury.step === 0) {
         const ov = await api("/v1/studio/overview");
-        slot.innerHTML = `<div class="grid-3"><div class="metric-card"><div class="metric-label">Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div></div><div class="metric-card"><div class="metric-label">Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div></div><div class="metric-card"><div class="metric-label">Recorded Model</div><div class="metric-val">33.3%</div><div class="metric-note">gemini-3.5-flash-lite pilot</div></div></div>`;
+        slot.innerHTML = `<div class="grid-3"><div class="metric-card"><div class="metric-label">Verified Tasks</div><div class="metric-val">${ov.total_verified_tasks}</div></div><div class="metric-card"><div class="metric-label">Core Structures</div><div class="metric-val">${ov.structural_generalization_core_structures}</div></div><div class="metric-card"><div class="metric-label">Archived Pilot Model</div><div class="metric-val">33.3%</div><div class="metric-note">gemini-3.5-flash-lite pilot</div></div></div>`;
       } else if (state.jury.step === 1) {
         const sc = await api("/v1/scenes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ template: "battery_bay", seed: 4242, target_margin_mm: 6.0 }) });
         state.jury.data.scene = sc;
@@ -834,18 +1364,23 @@
         slot.innerHTML = `<pre class="code-box">${esc(JSON.stringify(fl.investigation.faulttrace.interventions, null, 2))}</pre><p class="muted" style="font-size:12px;margin-top:8px;">${esc(fl.scientific_note)}</p>`;
       } else {
         const ev = await api("/v1/studio/evidence");
-        slot.innerHTML = `<span class="sci-badge sci-feasible">✓ ${ev.artifacts.length} Verified Evidence Artifacts Ready</span><p class="muted">actuglyph-v1.0.0.zip &amp; actuglyph-v1.0.0-jury-pack.zip verified with SHA-256 checksums.</p>`;
+        slot.innerHTML = `<span class="sci-badge sci-feasible">✓ ${ev.artifacts.length} Verified Evidence Artifacts Ready</span><p class="muted">Frozen v1.0.0 baseline preserved + v1.5.0-rc.15 PACER 2.1 jury pack with SHA-256 checksums.</p>`;
       }
-    } catch (e) { slot.innerHTML = `<span class="sci-badge sci-blocked">× ${esc(e.message)}</span>`; }
+    } catch (e) { slot.innerHTML = formatActionableError(e, "loading Jury stage"); }
   }
 
   function openJuryMode() { state.jury.open = true; state.jury.step = 0; document.getElementById("juryOverlay").classList.add("open"); renderJuryStep(); }
   function closeJuryMode() { state.jury.open = false; document.getElementById("juryOverlay").classList.remove("open"); }
 
-  /* COMMAND PALETTE (Cmd/Ctrl + K) */
+  /* GLOBAL COMMAND PALETTE (Cmd/Ctrl + K) */
   const COMMANDS = [
     ...NAV_GROUPS.flatMap(g => g.items.map(it => ({ label: `Open ${it.label}`, run: () => navigate(it.id) }))),
+    { label: "Start PACER Offline Demonstration", run: () => { state.pacer.mode = "OFFLINE_FIXTURE_VALIDATION"; navigate("pacer-studio"); } },
+    { label: "New Experiment (Quick-Start Wizard)", run: () => { state.wizard.open = true; navigate("overview"); } },
     { label: "Start Jury Presentation Mode", run: openJuryMode },
+    { label: "Reopen Onboarding Guide", run: openOnboarding },
+    { label: "Toggle Guided / Advanced Mode", run: () => { applyUiMode(state.uiMode === "guided" ? "advanced" : "guided"); toast(`Switched to ${state.uiMode} mode`); } },
+    { label: "Toggle Fullscreen", run: () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); } },
     ...THEME_META.map(t => ({ label: `Switch Theme: ${t.name}`, run: () => { applyTheme(t.id); toast(`Theme: ${t.name}`); } })),
   ];
 
@@ -864,7 +1399,7 @@
     let hits = [];
     const draw = () => {
       const q = inp.value.trim().toLowerCase();
-      hits = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q)).slice(0, 10);
+      hits = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q)).slice(0, 12);
       state.cmdActiveIdx = Math.max(0, Math.min(state.cmdActiveIdx, Math.max(0, hits.length - 1)));
       list.innerHTML = hits.map((c, i) => `<button class="nav-item ${i === state.cmdActiveIdx ? "active" : ""}" data-cmd="${i}">${esc(c.label)}</button>`).join("");
       list.querySelectorAll("[data-cmd]").forEach((b, i) => b.onclick = () => { closeCmdPalette(); hits[i].run(); });
@@ -883,6 +1418,15 @@
     renderSidebar();
     document.getElementById("themeSelect").onchange = e => { applyTheme(e.target.value); toast(`Theme: ${e.target.value}`); };
     document.getElementById("cmdTrigger").onclick = openCmdPalette;
+    document.getElementById("modeToggleBtn").onclick = () => { applyUiMode(state.uiMode === "guided" ? "advanced" : "guided"); toast(`Mode: ${state.uiMode}`); };
+    document.getElementById("onboardingBtnTop").onclick = openOnboarding;
+    document.getElementById("obCloseBtn").onclick = closeOnboarding;
+    document.getElementById("obSkipBtn").onclick = closeOnboarding;
+    document.getElementById("obActionScene").onclick = () => { closeOnboarding(); navigate("twinlab"); };
+    document.getElementById("obActionPacer").onclick = () => { closeOnboarding(); state.pacer.mode = "OFFLINE_FIXTURE_VALIDATION"; navigate("pacer-studio"); };
+    document.getElementById("obActionProvider").onclick = () => { closeOnboarding(); navigate("settings"); };
+    document.getElementById("onboardingModal").onclick = e => { if (e.target.id === "onboardingModal") closeOnboarding(); };
+
     document.getElementById("juryBtnTop").onclick = openJuryMode;
     document.getElementById("juryClose").onclick = closeJuryMode;
     document.getElementById("juryPrev").onclick = () => { state.jury.step = Math.max(0, state.jury.step - 1); renderJuryStep(); };
@@ -895,7 +1439,7 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) stopPlayback(); });
     document.addEventListener("keydown", e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdPalette(); }
-      if (e.key === "Escape") { closeCmdPalette(); closeJuryMode(); }
+      if (e.key === "Escape") { closeCmdPalette(); closeJuryMode(); closeOnboarding(); }
       if (state.jury.open && e.key === "ArrowRight") { state.jury.step = Math.min(JURY_STEPS.length - 1, state.jury.step + 1); renderJuryStep(); }
       if (state.jury.open && e.key === "ArrowLeft") { state.jury.step = Math.max(0, state.jury.step - 1); renderJuryStep(); }
     });

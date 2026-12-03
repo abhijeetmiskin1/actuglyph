@@ -43,9 +43,19 @@ window.AGTwinLabUI = (() => {
         </div>
       </div>
 
-      <div id="tlGuidanceBar" class="panel" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span><strong>Next Recommended Action:</strong> <span id="tlGuidanceTxt">Load a physical twin to begin.</span></span><button class="btn btn-ghost btn-sm" id="tlFocusBtn">Focus Mode</button></div>
+      <div id="tlGuidanceBar" class="panel" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+        <span><strong>Next Recommended Action:</strong> <span id="tlGuidanceTxt">Load a physical twin to begin.</span></span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="sci-badge sci-info" id="tlMotionTruthBadge" title="Physical certification status of current motion playback">Motion: Static</span>
+          <button class="btn btn-ghost btn-sm" id="tlFocusBtn">Focus Mode</button>
+        </div>
+      </div>
+      <div class="mobile-drawer-bar">
+        <button class="btn btn-outline btn-sm" id="tlToggleTreeMob">Components</button>
+        <button class="btn btn-outline btn-sm" id="tlToggleInspMob">Inspector</button>
+      </div>
       <div class="world-layout" id="tlLayoutGrid">
-        <section class="panel">
+        <section class="panel tl-mobile-collapsible" id="tlTreePanel">
           <div class="panel-head"><h2 class="panel-title">Component Explorer</h2><button class="btn btn-ghost btn-sm" id="tlShowAll">Show All</button></div>
           <div id="tlTree" style="display:grid;gap:6px;"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
@@ -106,7 +116,7 @@ window.AGTwinLabUI = (() => {
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel tl-mobile-collapsible" id="tlInspPanel">
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
             <button class="btn btn-outline btn-sm" data-tab="constraints">Constraints</button>
             <button class="btn btn-outline btn-sm" data-tab="pathforge">PathForge</button>
@@ -126,10 +136,26 @@ window.AGTwinLabUI = (() => {
     activeViewer = window.AGTwinViewer3D.createViewer(canvas, {
       onSelect: cid => { selectedId = cid; renderTreeAndRightPanel(); },
       onPlayTick: t => {
-        document.getElementById("tlPlaySlider").value = Math.round(t * 100);
-        document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`;
+        const sl = document.getElementById("tlPlaySlider");
+        const lb = document.getElementById("tlPlayLbl");
+        if (sl) sl.value = Math.round(t * 100);
+        if (lb) lb.textContent = `t=${t.toFixed(2)}`;
+      },
+      onMotionContractChange: mc => {
+        const b = document.getElementById("tlMotionTruthBadge");
+        if (!b || !mc) return;
+        b.textContent = mc.label;
+        b.className = "sci-badge " + (
+          mc.mode === "VERIFIED_CONTINUOUS_TRAJECTORY" ? "sci-feasible" :
+          mc.mode === "COLLISION_WITNESS_PREVIEW" ? "sci-blocked" :
+          mc.mode === "VERIFIED_DISCRETE_STATES" ? "sci-uncertain" : "sci-info"
+        );
       },
     });
+    const treeMobBtn = document.getElementById("tlToggleTreeMob");
+    const inspMobBtn = document.getElementById("tlToggleInspMob");
+    if (treeMobBtn) treeMobBtn.onclick = () => document.getElementById("tlTreePanel")?.classList.toggle("mobile-collapsed");
+    if (inspMobBtn) inspMobBtn.onclick = () => document.getElementById("tlInspPanel")?.classList.toggle("mobile-collapsed");
 
     function syncViewMode() {
       document.getElementById("tl3dWrap").style.display = viewMode === "2d" ? "none" : "flex";

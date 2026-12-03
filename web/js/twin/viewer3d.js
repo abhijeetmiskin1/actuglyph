@@ -1,15 +1,17 @@
-/* ActuGlyph Spatial Intelligence & Active Perception Studio — Smooth 60 FPS 3D Mechanical Renderer (v1.5.0-rc.14)
+/* ActuGlyph Spatial Intelligence & Active Perception Studio — 3D Mechanical Renderer 2.0 (v1.5.0-rc.15)
  *
- * - rAF frame-coalesced rendering (`scheduleRender`) + smooth ease-out camera preset & Fit transitions
- * - Smooth sub-frame keyframe linear interpolation (lerp) for fluid 60 FPS motion playback & scrubbing
- * - Directional studio key/rim lighting from true 3D face normals + projected ground contact shadows
- * - Interactive component hover detection with floating HUD readout + grab/grabbing/pointer cursor states
- * - Sutherland-Hodgman convex polygon near-plane clipping + outward CCW back-face culling
- * - High-DPI (devicePixelRatio) rendering + ResizeObserver + visibilitychange auto-pause + full dispose()
- * - Overlays: PathForge 3D verified paths, Clearance Field C-space slice, Ghost Overlay, Robust Twin Envelopes
+ * - Physical-truth motion playback: separates VERIFIED_CONTINUOUS_TRAJECTORY, COLLISION_WITNESS_PREVIEW,
+ *   VERIFIED_DISCRETE_STATES (snaps instead of inventing unverified intermediate angles), and UNVERIFIED_VISUAL_APPROXIMATION
+ * - Shortest-arc wraparound-safe angular interpolation for certified continuous rotations
+ * - Dynamic scene-derived floor plane for elevation-faded contact shadows (distinguished from physical contact)
+ * - Strict rAF lifecycle (stored renderRafId, tweenRafId, play rafId all cancelled on dispose/visibilitychange)
+ * - Interruptible cubic ease-out camera tweens (auto-disabled under prefers-reduced-motion)
+ * - Real-time frame-interval & draw-time telemetry (`getPerfStats()` / `resetPerfStats()`)
+ * - Touch orbit/tap + keyboard navigation (Arrows, +/-, [/], R, Space) + sanitized hover HUD
  */
 window.AGTwinViewer3D = (() => {
   const NEAR_PLANE = 12.0;
+  const MAX_PERF_SAMPLES = 240;
 
   const MAT_COLORS = {
     anodized_blue: [37, 99, 235],
@@ -21,6 +23,68 @@ window.AGTwinViewer3D = (() => {
     neutral_silver: [168, 180, 196],
   };
 
+  function sanitizeLabel(s) {
+    return String(s ?? "").replace(/[\u0000-\u001F\u007F<>]/g, "").slice(0, 80);
+  }
+
+  function lerpAngleDeg(a0, a1, frac) {
+    const diff = ((((a1 - a0) % 360) + 540) % 360) - 180;
+    return a0 + diff * frac;
+  }
+
+  function classifyMotionTrace(trace) {
+    if (!trace || !trace.keyframes || trace.keyframes.length === 0) {
+      return { mode: "STATIC_SCENE", label: "Static Verified Scene", allowSubframeInterp: false, allowAngleInterp: false };
+    }
+    const kfs = trace.keyframes;
+    let hasDiscreteYawJump = Boolean(trace.discrete_states_only);
+    if (!hasDiscreteYawJump && !trace.continuous_rotation_verified) {
+      for (let i = 1; i < kfs.length; i++) {
+        const dAng = Math.abs(((((kfs[i].orientation_deg || 0) - (kfs[i - 1].orientation_deg || 0)) % 360) + 540) % 360 - 180);
+        if (dAng >= 45.0) {
+          hasDiscreteYawJump = true;
+          break;
+        }
+      }
+    }
+    if (hasDiscreteYawJump) {
+      return {
+        mode: "VERIFIED_DISCRETE_STATES",
+        label: "Verified Discrete States (snap only — intermediate angles not certified)",
+        allowSubframeInterp: false,
+        allowAngleInterp: false,
+      };
+    }
+    if (trace.decision === "FEASIBLE" && trace.event_type === "MOTION_COMPLETE") {
+      return {
+        mode: "VERIFIED_CONTINUOUS_TRAJECTORY",
+        label: "Verified Continuous Trajectory",
+        allowSubframeInterp: true,
+        allowAngleInterp: true,
+      };
+    }
+    if (trace.decision === "BLOCKED" && trace.event_type === "COLLISION_WITNESS") {
+      return {
+        mode: "COLLISION_WITNESS_PREVIEW",
+        label: "Collision Witness Preview (stops at witness; clear prefix not asserted)",
+        allowSubframeInterp: true,
+        allowAngleInterp: true,
+      };
+    }
+    return {
+      mode: "UNVERIFIED_VISUAL_APPROXIMATION",
+      label: "Unverified Visual Approximation",
+      allowSubframeInterp: false,
+      allowAngleInterp: false,
+    };
+  }
+
+  function percentile(sortedArr, p) {
+    if (!sortedArr.length) return 0;
+    const idx = Math.min(sortedArr.length - 1, Math.max(0, Math.floor((p / 100) * (sortedArr.length - 1))));
+    return Number(sortedArr[idx].toFixed(2));
+  }
+
   function createViewer(canvas, opts = {}) {
     const ctx = canvas.getContext("2d");
     const state = {
@@ -28,6 +92,7 @@ window.AGTwinViewer3D = (() => {
       ghostScene: null,
       uncertaintyEnvelopes: [],
       trace: null,
+      motionContract: classifyMotionTrace(null),
       pathCert: null,
       altPathCert: null,
       clearanceSlice: null,
@@ -54,6 +119,7 @@ window.AGTwinViewer3D = (() => {
       speed: 1.0,
       loop: false,
       rafId: null,
+      renderRafId: null,
       renderQueued: false,
       tweenRafId: null,
       lastTs: 0,
@@ -63,11 +129,27 @@ window.AGTwinViewer3D = (() => {
       dragMode: "orbit",
       lastMouse: [0, 0],
       disposed: false,
+      perf: {
+        lastFrameStartMs: 0,
+        frameIntervalsMs: [],
+        drawDurationsMs: [],
+        renderCount: 0,
+        visibleObjects: 0,
+        renderedFaces: 0,
+        viewport: { w: 0, h: 0, dpr: 1 },
+      },
     };
 
     const onSelect = opts.onSelect || (() => {});
     const onCameraChange = opts.onCameraChange || (() => {});
     const onPlayTick = opts.onPlayTick || (() => {});
+    const onMotionContractChange = opts.onMotionContractChange || (() => {});
+
+    if (canvas && canvas.setAttribute) {
+      if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");
+      if (!canvas.hasAttribute("role")) canvas.setAttribute("role", "img");
+      if (!canvas.hasAttribute("aria-label")) canvas.setAttribute("aria-label", "Interactive 3D mechanical twin viewport. Use arrow keys to orbit, plus and minus to zoom, brackets to cycle components, and space to toggle playback.");
+    }
 
     function prefersReducedMotion() {
       try {
@@ -81,7 +163,8 @@ window.AGTwinViewer3D = (() => {
     function scheduleRender() {
       if (state.disposed || state.renderQueued) return;
       state.renderQueued = true;
-      requestAnimationFrame(() => {
+      state.renderRafId = requestAnimationFrame(() => {
+        state.renderRafId = null;
         state.renderQueued = false;
         render();
       });
@@ -117,7 +200,7 @@ window.AGTwinViewer3D = (() => {
       function step(now) {
         if (state.disposed) return;
         const u = Math.min(1, (now - t0) / durationMs);
-        const e = 1 - Math.pow(1 - u, 3); // cubic ease-out
+        const e = 1 - Math.pow(1 - u, 3);
         state.yaw = startCam.yaw + (goalCam.yaw - startCam.yaw) * e;
         state.pitch = startCam.pitch + (goalCam.pitch - startCam.pitch) * e;
         state.distance = startCam.distance + (goalCam.distance - startCam.distance) * e;
@@ -150,6 +233,7 @@ window.AGTwinViewer3D = (() => {
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.perf.viewport = { w: Math.round(cssW), h: Math.round(cssH), dpr };
       return { w: cssW, h: cssH };
     }
 
@@ -224,7 +308,8 @@ window.AGTwinViewer3D = (() => {
       ]);
     }
 
-    // Smooth sub-frame keyframe linear interpolation (lerp)
+    // Physically truthful transform: interpolates ONLY when the motion contract certifies continuous motion;
+    // snaps to verified discrete states when only discrete poses are certified.
     function effectiveTransform(comp) {
       let pos = [...comp.position_mm];
       let ang = comp.orientation_deg || 0;
@@ -233,15 +318,21 @@ window.AGTwinViewer3D = (() => {
         const fIdx = Math.max(0, Math.min(kfs.length - 1, state.playT * (kfs.length - 1)));
         const i0 = Math.floor(fIdx);
         const i1 = Math.min(kfs.length - 1, i0 + 1);
-        const frac = fIdx - i0;
-        const p0 = kfs[i0].position_mm, p1 = kfs[i1].position_mm;
-        pos = [
-          p0[0] + (p1[0] - p0[0]) * frac,
-          p0[1] + (p1[1] - p0[1]) * frac,
-          p0[2] + (p1[2] - p0[2]) * frac,
-        ];
-        const a0 = kfs[i0].orientation_deg || 0, a1 = kfs[i1].orientation_deg || 0;
-        ang = a0 + (a1 - a0) * frac;
+        const frac = state.motionContract.allowSubframeInterp ? (fIdx - i0) : 0.0;
+        const snapIdx = state.motionContract.allowSubframeInterp ? i0 : Math.round(fIdx);
+        if (!state.motionContract.allowSubframeInterp) {
+          pos = [...kfs[snapIdx].position_mm];
+          ang = kfs[snapIdx].orientation_deg || 0;
+        } else {
+          const p0 = kfs[i0].position_mm, p1 = kfs[i1].position_mm;
+          pos = [
+            p0[0] + (p1[0] - p0[0]) * frac,
+            p0[1] + (p1[1] - p0[1]) * frac,
+            p0[2] + (p1[2] - p0[2]) * frac,
+          ];
+          const a0 = kfs[i0].orientation_deg || 0, a1 = kfs[i1].orientation_deg || 0;
+          ang = state.motionContract.allowAngleInterp ? lerpAngleDeg(a0, a1, frac) : a0;
+        }
       }
       if (state.explode > 0 && comp.exploded_offset_mm) {
         pos[0] += comp.exploded_offset_mm[0] * state.explode;
@@ -249,6 +340,18 @@ window.AGTwinViewer3D = (() => {
         pos[2] += comp.exploded_offset_mm[2] * state.explode;
       }
       return { pos, ang };
+    }
+
+    function computeSceneFloorY() {
+      if (!state.scene || !state.scene.components || !state.scene.components.length) return null;
+      let minY = Infinity;
+      for (const comp of state.scene.components) {
+        if (state.hiddenIds.has(comp.component_id)) continue;
+        const hy = Math.max(4, comp.height_interval_mm[1] - comp.height_interval_mm[0]);
+        const bottomY = comp.position_mm[1] - hy / 2;
+        if (Number.isFinite(bottomY) && bottomY < minY) minY = bottomY;
+      }
+      return Number.isFinite(minY) ? minY : null;
     }
 
     const FACE_IDX = [
@@ -260,7 +363,6 @@ window.AGTwinViewer3D = (() => {
       [0, 4, 7, 3],
     ];
 
-    // Normalized studio key light direction (top-front-right) + cool fill
     const LIGHT_KEY = [0.45, 0.78, 0.43];
 
     function faceLightingFactor(p0, p1, p2) {
@@ -272,18 +374,20 @@ window.AGTwinViewer3D = (() => {
       const len = Math.hypot(nx, ny, nz) || 1;
       nx /= len; ny /= len; nz /= len;
       const diff = Math.max(0, nx * LIGHT_KEY[0] + ny * LIGHT_KEY[1] + nz * LIGHT_KEY[2]);
-      const hemi = 0.5 + 0.5 * ny; // soft sky/ground hemisphere
-      return 0.58 + 0.34 * diff + 0.16 * hemi;
+      const hemi = 0.5 + 0.5 * ny;
+      return 0.60 + 0.32 * diff + 0.14 * hemi;
     }
 
     function collectSceneFaces(sceneObj, isGhost, viewW, viewH) {
       const out = [];
+      let visCount = 0;
       for (const comp of sceneObj.components) {
         if (!isGhost && state.hiddenIds.has(comp.component_id)) continue;
         const { pos, ang } = isGhost ? { pos: [...comp.position_mm], ang: comp.orientation_deg || 0 } : effectiveTransform(comp);
         if (state.clipAxis === "x" && pos[0] > state.clipValue) continue;
         if (state.clipAxis === "y" && pos[1] > state.clipValue) continue;
         if (state.clipAxis === "z" && pos[2] > state.clipValue) continue;
+        if (!isGhost) visCount += 1;
 
         const pts3 = boxCorners(comp, pos, ang);
         const camPts = pts3.map(p => worldToCam(p[0], p[1], p[2]));
@@ -306,7 +410,7 @@ window.AGTwinViewer3D = (() => {
 
           const avgDepth = poly2.reduce((s, p) => s + p.depth, 0) / poly2.length;
           const light = state.displayMode === "solid" ? 0.92 : faceLightingFactor(pts3[a], pts3[b], pts3[c]);
-          const boost = isHovered ? 1.12 : 1.0;
+          const boost = isHovered ? 1.10 : 1.0;
           out.push({
             compId: comp.component_id,
             isGhost,
@@ -318,6 +422,7 @@ window.AGTwinViewer3D = (() => {
           });
         }
       }
+      if (!isGhost) state.perf.visibleObjects = visCount;
       return out;
     }
 
@@ -366,18 +471,26 @@ window.AGTwinViewer3D = (() => {
       return isDark;
     }
 
-    function drawContactShadows(w, h, isDark) {
-      if (!state.scene || state.wireframe || state.displayMode === "wireframe") return;
-      ctx.fillStyle = isDark ? "rgba(0, 0, 0, 0.28)" : "rgba(15, 23, 42, 0.08)";
+    // Dynamic scene-derived ground shadow (visual depth cue only; fades with elevation above floor)
+    function drawContactShadows(w, h, isDark, floorY) {
+      if (!state.scene || floorY === null || state.wireframe || state.displayMode === "wireframe") return;
+      const baseAlpha = isDark ? 0.26 : 0.08;
       for (const comp of state.scene.components) {
         if (state.hiddenIds.has(comp.component_id)) continue;
         const { pos, ang } = effectiveTransform(comp);
+        const hy = Math.max(4, comp.height_interval_mm[1] - comp.height_interval_mm[0]);
+        const elev = Math.max(0, (pos[1] - hy / 2) - floorY);
+        if (elev > 80) continue; // Do not project misleading shadows for high floating components
+        const fade = Math.max(0.15, 1 - elev / 80);
         const pts3 = boxCorners(comp, pos, ang);
-        // Bottom 4 corners projected onto ground y = 0.2
-        const baseCam = [pts3[0], pts3[1], pts3[5], pts3[4]].map(p => worldToCam(p[0], 0.2, p[2]));
+        const shadowY = floorY + 0.15;
+        const baseCam = [pts3[0], pts3[1], pts3[5], pts3[4]].map(p => worldToCam(p[0], shadowY, p[2]));
         const clipped = clipPolyNearPlane(baseCam);
         if (clipped.length < 3) continue;
         const poly2 = clipped.map(cp => projectCam(cp, w, h));
+        ctx.fillStyle = isDark
+          ? `rgba(0, 0, 0, ${(baseAlpha * fade).toFixed(3)})`
+          : `rgba(15, 23, 42, ${(baseAlpha * fade).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(poly2[0].sx, poly2[0].sy);
         for (let i = 1; i < poly2.length; i++) ctx.lineTo(poly2[i].sx, poly2[i].sy);
@@ -413,13 +526,63 @@ window.AGTwinViewer3D = (() => {
       });
     }
 
+    function recordPerf(tStart, tEnd, faceCount) {
+      const p = state.perf;
+      if (p.lastFrameStartMs > 0) {
+        const dt = tStart - p.lastFrameStartMs;
+        if (dt > 0 && dt < 2000) {
+          p.frameIntervalsMs.push(dt);
+          if (p.frameIntervalsMs.length > MAX_PERF_SAMPLES) p.frameIntervalsMs.shift();
+        }
+      }
+      p.lastFrameStartMs = tStart;
+      p.drawDurationsMs.push(Math.max(0, tEnd - tStart));
+      if (p.drawDurationsMs.length > MAX_PERF_SAMPLES) p.drawDurationsMs.shift();
+      p.renderCount += 1;
+      p.renderedFaces = faceCount;
+      try { window.__AG_VIEWER_PERF__ = getPerfStats(); } catch (_) {}
+    }
+
+    function getPerfStats() {
+      const p = state.perf;
+      const intervals = [...p.frameIntervalsMs].sort((a, b) => a - b);
+      const draws = [...p.drawDurationsMs].sort((a, b) => a - b);
+      return {
+        render_count: p.renderCount,
+        interval_samples: intervals.length,
+        p50_interval_ms: percentile(intervals, 50),
+        p95_interval_ms: percentile(intervals, 95),
+        max_interval_ms: intervals.length ? Number(intervals[intervals.length - 1].toFixed(2)) : 0,
+        frames_over_16_7ms: intervals.filter(v => v > 16.7).length,
+        frames_over_33_3ms: intervals.filter(v => v > 33.3).length,
+        p50_draw_ms: percentile(draws, 50),
+        p95_draw_ms: percentile(draws, 95),
+        max_draw_ms: draws.length ? Number(draws[draws.length - 1].toFixed(2)) : 0,
+        visible_objects: p.visibleObjects,
+        rendered_faces: p.renderedFaces,
+        viewport: { ...p.viewport },
+        motion_contract: state.motionContract.mode,
+      };
+    }
+
+    function resetPerfStats() {
+      state.perf.lastFrameStartMs = 0;
+      state.perf.frameIntervalsMs = [];
+      state.perf.drawDurationsMs = [];
+      state.perf.renderCount = 0;
+    }
+
     function render() {
       if (state.disposed || !ctx) return;
+      const tStart = performance.now();
       const dims = syncDpi() || { w: canvas.width, h: canvas.height };
       const w = dims.w, h = dims.h;
       ctx.clearRect(0, 0, w, h);
       const isDark = drawStudioBackdrop(w, h);
       state.hitRegions = [];
+
+      const floorY = computeSceneFloorY();
+      const gridY = floorY !== null ? floorY : 0;
 
       if (state.showGrid && state.scene) {
         const cx = state.target[0], cz = state.target[2];
@@ -429,15 +592,18 @@ window.AGTwinViewer3D = (() => {
             ? (isMajor ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.09)")
             : (isMajor ? "rgba(71,85,105,0.20)" : "rgba(71,85,105,0.08)");
           ctx.lineWidth = isMajor ? 1.05 : 0.7;
-          const p1 = projectPoint(cx + g, 0, cz - 160, w, h), p2 = projectPoint(cx + g, 0, cz + 160, w, h);
+          const p1 = projectPoint(cx + g, gridY, cz - 160, w, h), p2 = projectPoint(cx + g, gridY, cz + 160, w, h);
           if (!p1.clipped && !p2.clipped) { ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke(); }
-          const q1 = projectPoint(cx - 160, 0, cz + g, w, h), q2 = projectPoint(cx + 160, 0, cz + g, w, h);
+          const q1 = projectPoint(cx - 160, gridY, cz + g, w, h), q2 = projectPoint(cx + 160, gridY, cz + g, w, h);
           if (!q1.clipped && !q2.clipped) { ctx.beginPath(); ctx.moveTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.stroke(); }
         }
       }
 
-      if (!state.scene) return;
-      drawContactShadows(w, h, isDark);
+      if (!state.scene) {
+        recordPerf(tStart, performance.now(), 0);
+        return;
+      }
+      drawContactShadows(w, h, isDark, floorY);
 
       let faces = collectSceneFaces(state.scene, false, w, h);
       if (state.ghostScene) faces = faces.concat(collectSceneFaces(state.ghostScene, true, w, h));
@@ -473,7 +639,7 @@ window.AGTwinViewer3D = (() => {
         ctx.stroke();
         ctx.setLineDash([]);
         if (!f.isGhost && !f.isEnvelope) {
-          state.hitRegions.push({ compId: f.compId, poly: f.poly });
+          state.hitRegions.push({ compId: f.compId, poly: f.poly, depth: f.depth });
         }
       }
 
@@ -507,15 +673,15 @@ window.AGTwinViewer3D = (() => {
         }
       }
 
-      // Floating subtle HUD pill for hovered/selected component
+      // Floating sanitized HUD pill for hovered/selected component
       const hudId = state.hoveredId || state.selectedId;
       if (hudId && state.scene) {
         const hc = state.scene.components.find(c => c.component_id === hudId);
         if (hc) {
-          const txt = `${hc.label} · ${hc.role}`;
+          const txt = `${sanitizeLabel(hc.label)} · ${sanitizeLabel(hc.role)}`;
           ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
-          const tw = ctx.measureText(txt).width + 18;
-          ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.78)" : "rgba(255, 255, 255, 0.88)";
+          const tw = Math.min(w - 24, ctx.measureText(txt).width + 18);
+          ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.78)" : "rgba(255, 255, 255, 0.90)";
           ctx.strokeStyle = isDark ? "rgba(148, 163, 184, 0.28)" : "rgba(15, 23, 42, 0.14)";
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -528,7 +694,7 @@ window.AGTwinViewer3D = (() => {
         }
       }
 
-      // Crisp orientation triad
+      // Orientation triad
       const ox = 44, oy = h - 40;
       const axes = [["X", [26, 0, 0], "#EF4444"], ["Y", [0, 26, 0], "#22C55E"], ["Z", [0, 0, 26], "#3B82F6"]];
       for (const [lbl, vec, col] of axes) {
@@ -542,6 +708,8 @@ window.AGTwinViewer3D = (() => {
         ctx.fillStyle = col; ctx.font = "bold 11px monospace";
         ctx.fillText(lbl, ox + x1 * 1.2 - 3, oy - y2 * 1.2 + 3);
       }
+
+      recordPerf(tStart, performance.now(), faces.length);
     }
 
     function pointInPoly(px, py, poly) {
@@ -557,6 +725,7 @@ window.AGTwinViewer3D = (() => {
     function hitTest(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const px = clientX - rect.left, py = clientY - rect.top;
+      // hitRegions are pushed in back-to-front painter order, so reverse scan returns front-most face
       for (let i = state.hitRegions.length - 1; i >= 0; i--) {
         if (pointInPoly(px, py, state.hitRegions[i].poly)) return state.hitRegions[i].compId;
       }
@@ -623,8 +792,70 @@ window.AGTwinViewer3D = (() => {
       scheduleRender();
       emitCamera();
     }
+    function onTouchStart(e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      cancelCameraTween();
+      const t = e.touches[0];
+      state.dragging = true;
+      state.didDrag = false;
+      state.dragMode = "orbit";
+      state.lastMouse = [t.clientX, t.clientY];
+    }
+    function onTouchMove(e) {
+      if (!state.dragging || !e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - state.lastMouse[0], dy = t.clientY - state.lastMouse[1];
+      if (Math.hypot(dx, dy) > 2) { state.didDrag = true; e.preventDefault(); }
+      state.lastMouse = [t.clientX, t.clientY];
+      state.yaw += dx * 0.012;
+      state.pitch = Math.max(-1.48, Math.min(1.52, state.pitch + dy * 0.012));
+      scheduleRender();
+      emitCamera();
+    }
+    function onTouchEnd(e) {
+      if (state.dragging && !state.didDrag && e.changedTouches && e.changedTouches.length === 1) {
+        const t = e.changedTouches[0];
+        const hit = hitTest(t.clientX, t.clientY);
+        if (hit) { state.selectedId = hit; scheduleRender(); onSelect(state.selectedId); }
+      }
+      state.dragging = false;
+    }
+    function onKeyDown(e) {
+      if (e.target !== canvas) return;
+      const step = 0.12;
+      if (e.key === "ArrowLeft") { e.preventDefault(); cancelCameraTween(); state.yaw -= step; scheduleRender(); emitCamera(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); cancelCameraTween(); state.yaw += step; scheduleRender(); emitCamera(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); cancelCameraTween(); state.pitch = Math.max(-1.48, state.pitch - step); scheduleRender(); emitCamera(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); cancelCameraTween(); state.pitch = Math.min(1.52, state.pitch + step); scheduleRender(); emitCamera(); }
+      else if (e.key === "+" || e.key === "=") { e.preventDefault(); cancelCameraTween(); state.distance = Math.max(90, state.distance - 24); scheduleRender(); emitCamera(); }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); cancelCameraTween(); state.distance = Math.min(900, state.distance + 24); scheduleRender(); emitCamera(); }
+      else if (e.key === "[" || e.key === "]") {
+        if (!state.scene || !state.scene.components.length) return;
+        e.preventDefault();
+        const ids = state.scene.components.filter(c => !state.hiddenIds.has(c.component_id)).map(c => c.component_id);
+        if (!ids.length) return;
+        const cur = ids.indexOf(state.selectedId);
+        const next = e.key === "]" ? (cur + 1) % ids.length : (cur <= 0 ? ids.length - 1 : cur - 1);
+        state.selectedId = ids[next];
+        scheduleRender();
+        onSelect(state.selectedId);
+      } else if (e.key === "r" || e.key === "R") {
+        e.preventDefault();
+        if (state.scene && state.scene.camera_presets && state.scene.camera_presets[0]) {
+          const p = state.scene.camera_presets[0];
+          animateCameraTo({ yaw: p.yaw_deg * Math.PI / 180, pitch: p.pitch_deg * Math.PI / 180, distance: p.distance_mm, target: [...p.target_mm], projection: p.projection });
+        }
+      } else if (e.key === " ") {
+        e.preventDefault();
+        if (state.playing) { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; }
+        else { state.playing = true; state.lastTs = 0; state.rafId = requestAnimationFrame(playTick); }
+      }
+    }
     function onVisibilityChange() {
-      if (document.hidden && state.playing) { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; }
+      if (document.hidden) {
+        if (state.playing) { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; }
+        cancelCameraTween();
+      }
     }
 
     let ro = null;
@@ -635,6 +866,10 @@ window.AGTwinViewer3D = (() => {
       window.addEventListener("mouseup", onMouseUp);
       canvas.addEventListener("click", onClick);
       canvas.addEventListener("wheel", onWheel, { passive: false });
+      canvas.addEventListener("touchstart", onTouchStart, { passive: true });
+      canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+      canvas.addEventListener("touchend", onTouchEnd, { passive: true });
+      canvas.addEventListener("keydown", onKeyDown);
       document.addEventListener("visibilitychange", onVisibilityChange);
       if (typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(() => scheduleRender()); ro.observe(canvas); }
     }
@@ -653,7 +888,11 @@ window.AGTwinViewer3D = (() => {
     return {
       loadScene(scene, trace = null) {
         cancelCameraTween();
-        state.scene = scene; state.trace = trace; state.playT = 0.0;
+        state.scene = scene;
+        state.trace = trace;
+        state.motionContract = classifyMotionTrace(trace);
+        state.playT = 0.0;
+        onMotionContractChange(state.motionContract);
         if (scene && scene.camera_presets && scene.camera_presets.length) {
           const p = scene.camera_presets[0];
           state.yaw = p.yaw_deg * Math.PI / 180; state.pitch = p.pitch_deg * Math.PI / 180;
@@ -709,11 +948,16 @@ window.AGTwinViewer3D = (() => {
       setPlayT(t) { state.playT = Math.max(0, Math.min(1, Number(t) || 0)); scheduleRender(); },
       play(speed = 1.0, loop = false) { state.speed = speed; state.loop = loop; state.playing = true; state.lastTs = 0; state.rafId = requestAnimationFrame(playTick); },
       pause() { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; },
+      getMotionContract() { return { ...state.motionContract }; },
+      getPerfStats,
+      resetPerfStats,
       render,
       dispose() {
         state.disposed = true; state.playing = false;
         cancelCameraTween();
-        if (state.rafId) cancelAnimationFrame(state.rafId);
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+        if (state.renderRafId) { cancelAnimationFrame(state.renderRafId); state.renderRafId = null; }
+        state.renderQueued = false;
         if (ro) { ro.disconnect(); ro = null; }
         if (canvas && canvas.removeEventListener) {
           canvas.removeEventListener("mousedown", onMouseDown);
@@ -722,10 +966,14 @@ window.AGTwinViewer3D = (() => {
           window.removeEventListener("mouseup", onMouseUp);
           canvas.removeEventListener("click", onClick);
           canvas.removeEventListener("wheel", onWheel);
+          canvas.removeEventListener("touchstart", onTouchStart);
+          canvas.removeEventListener("touchmove", onTouchMove);
+          canvas.removeEventListener("touchend", onTouchEnd);
+          canvas.removeEventListener("keydown", onKeyDown);
           document.removeEventListener("visibilitychange", onVisibilityChange);
         }
       },
     };
   }
-  return { createViewer };
+  return { createViewer, classifyMotionTrace, lerpAngleDeg };
 })();
