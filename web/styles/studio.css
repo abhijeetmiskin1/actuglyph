@@ -410,8 +410,10 @@ pre.code-box {
   }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .main-scroll { padding: 12px; overflow-x: hidden; }
-  .page-header, .header-actions { max-width: 100%; }
-  .header-actions .btn { padding: 6px 10px; font-size: 12px; }
+  .page-header, .header-actions { max-width: 100%; width: 100%; }
+  .page-title { font-size: 20px; word-break: break-word; }
+  .page-subtitle { font-size: 12.5px; overflow-wrap: anywhere; }
+  .header-actions .btn { padding: 6px 10px; font-size: 12px; flex: 0 1 auto; }
   .mobile-drawer-bar { display: flex; }
   .tl-mobile-collapsible.mobile-collapsed { display: none; }
   .jury-overlay .topbar { flex-wrap: wrap; height: auto; padding: 8px 10px; }

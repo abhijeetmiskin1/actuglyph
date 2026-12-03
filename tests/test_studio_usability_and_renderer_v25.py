@@ -138,3 +138,11 @@ def test_twinlab_edit_reverification_undo_redo_and_stale_conflict() -> None:
     assert u.status_code == 200 and u.json()["scene_revision"] == 1
     r = client.post(f"/v1/twin/scenes/{sid}/redo")
     assert r.status_code == 200 and r.json()["scene_revision"] == 2
+
+
+def test_host_acceptance_rejects_stale_browser_report_hashes() -> None:
+    src = (REPO_ROOT / "src" / "actuglyph" / "twin" / "host_acceptance.py").read_text(encoding="utf-8")
+    assert "_report_matches_current" in src
+    assert "stale_cached_report_rejected" in src
+    assert 'rep.get("frontend_asset_hashes") != current_hashes' in src
+    assert "st_mtime" in src

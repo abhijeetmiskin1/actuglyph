@@ -209,12 +209,30 @@ def run_acceptance_evaluation(
 
     pw_available = importlib.util.find_spec("playwright") is not None
     browser_report = repo_root / "verification" / "browser-ui-verification.json"
-    if browser_report.exists():
-        summary["gates"]["browser_acceptance"] = json.loads(browser_report.read_text(encoding="utf-8"))
+    current_hashes = summary["frontend_asset_hashes"]
+
+    def _report_matches_current(rep: Dict[str, Any]) -> bool:
+        if rep.get("status") != "PASS":
+            return False
+        if "frontend_asset_hashes" in rep and rep.get("frontend_asset_hashes") != current_hashes:
+            return False
+        rep_mtime = browser_report.stat().st_mtime
+        for rel in ("web/index.html", "web/js/app.js", "web/js/twin/twinlab.js", "web/js/twin/viewer3d.js"):
+            p = repo_root / rel
+            if p.exists() and p.stat().st_mtime > rep_mtime + 0.5:
+                return False
+        return True
+
+    cached_rep = json.loads(browser_report.read_text(encoding="utf-8")) if browser_report.exists() else None
+    if cached_rep and _report_matches_current(cached_rep):
+        summary["gates"]["browser_acceptance"] = cached_rep
     else:
         summary["gates"]["browser_acceptance"] = {
             "status": "BLOCKED",
             "playwright_installed": pw_available,
+            "stale_cached_report_rejected": bool(cached_rep),
+            "expected_frontend_asset_hashes": current_hashes,
+            "reason": "Missing or stale browser-ui-verification.json for current frontend_asset_hashes; run scripts/verify_browser_ui.py against local server first.",
         }
 
     summary["gates"]["live_model_evaluation"] = {
