@@ -1,0 +1,23 @@
+{
+  "actuglyph_version": "1.5.0-rc.4",
+  "checks": {
+    "atlas_pilot_requests": 24,
+    "boundary_bracketed": true,
+    "capsule_verified": true,
+    "dual_agreed": true,
+    "pathforge_audit_verified": true
+  },
+  "measured_at_utc": "2026-12-03T02:46:54Z",
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python_version": "3.11.18",
+  "timings_ms": {
+    "atomic_campaign_creation": 0.566,
+    "decision_boundary_discovery": 4.007,
+    "dual_independent_verification": 3.921,
+    "intelligence_atlas_build": 1.526,
+    "pathforge_3d_plan_and_audit": 7.475,
+    "research_capsule_export_and_verify": 1.219,
+    "scenedna_fingerprint": 0.077,
+    "world_generation_battery_bay": 0.555
+  }
+}

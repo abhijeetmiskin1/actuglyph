@@ -1,22 +1,27 @@
-"""Discovery Intelligence — Adaptive Physical Research Campaign Engine (Directive 15 Part E, Gates D01-D10).
+"""Discovery Intelligence — Hardened Atomic Research Campaign Engine & Experiment Compiler (Directive 15 & 16, D01-D10, N01, N10, N11).
 
-Connects existing WorldForge, independent verification, recorded pilot failure fingerprints,
-targeted verified task synthesis, strict FIXED / DISCOVERY / CONFIRMATION partition isolation,
-and fair discovery comparison metrics into one reproducible campaign workflow.
-
-Never fabricates live model inference: when no fresh authorized VLM credential is present,
-operates deterministically on genuine archived pilot evidence (`RECORDED_REAL_INFERENCE`) and
-marks live campaign evaluation (`D08`) as `BLOCKED`.
+Hardening guarantees (Directive 16 Sec 8, 19, 20):
+- File-locked (`fcntl.flock`) + atomic temp-file (`os.replace`) persistence preventing partial writes and concurrent budget races
+- Immutable `frozen_config` with SHA-256 `frozen_config_hash` revalidation on every read/mutation
+- Separate accounting for `requests_reserved`, `requests_attempted`, `completed_responses`, `valid_responses`, and `transport_errors`
+- Full pause / resume / cancel lifecycle (cancelled campaigns reject any further budget reservation)
+- Structural `scene_dna` cross-partition contamination checks (not merely numeric seed disjointness)
+- Declarative `compile_experiment_spec` validator rejecting unsupported ops, NaN/Inf, oversized requests, and unsafe paths
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
+import math
+import os
+import tempfile
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from actuglyph import __version__
 from actuglyph.domain import MutationOperator, SolverDecision
@@ -24,17 +29,97 @@ from actuglyph.geometry import solve_action
 from actuglyph.mutations import apply_mutation
 from actuglyph.twin.certified_3d import Cuboid3D
 from actuglyph.twin.pathforge import MovingBodyExtents, plan_certified_3d_path, verify_path_certificate
+from actuglyph.twin.scene_dna import (
+    check_cross_partition_contamination,
+    compute_3d_scene_dna,
+    compute_scene_dna,
+)
 from actuglyph.verifier import check_agreement, verify_action
 from actuglyph.worlds import TEMPLATE_REGISTRY
 
-# Disjoint deterministic seed ranges preventing family-sibling leakage across partitions (D07)
 PARTITION_SEED_RANGES: Dict[str, Tuple[int, int]] = {
     "FIXED": (1, 9999),
     "DISCOVERY": (100000, 199999),
     "CONFIRMATION": (200000, 299999),
 }
 
+MAX_REQUEST_BUDGET = 500
 MAX_SYNTH_TASKS = 24
+SCHEMA_VERSION = "2.0.0"
+
+SUPPORTED_WEAKNESS_TYPES = ("clearance_boundary", "appearance_sensitivity", "spatial_planning_detour")
+SUPPORTED_PARTITIONS = ("DISCOVERY", "CONFIRMATION")
+
+
+def _compute_config_hash(frozen_config: Dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(frozen_config, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def _atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2, sort_keys=True).encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+@contextmanager
+def _campaign_lock(campaigns_dir: Path, campaign_id: str) -> Iterator[None]:
+    campaigns_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = campaigns_dir / f".{campaign_id}.lock"
+    with open(lock_path, "a+", encoding="utf-8") as lock_f:
+        fcntl.flock(lock_f.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_f.fileno(), fcntl.LOCK_UN)
+
+
+def _validate_campaign_id(cid: str) -> str:
+    if not cid or "/" in cid or "\\" in cid or ".." in cid or not cid.startswith("camp-"):
+        raise ValueError(f"Invalid campaign_id '{cid}'")
+    return cid
+
+
+def validate_campaign_integrity(camp: Dict[str, Any]) -> Dict[str, Any]:
+    """Revalidate frozen_config_hash and budget invariants on a loaded campaign record (N01)."""
+    errors: List[str] = []
+    fc = camp.get("frozen_config")
+    if not isinstance(fc, dict):
+        return {"valid": False, "errors": ["Missing or corrupted frozen_config"]}
+    expected_hash = _compute_config_hash(fc)
+    if camp.get("frozen_config_hash") != expected_hash:
+        errors.append(f"frozen_config_hash mismatch (stored={camp.get('frozen_config_hash')}, computed={expected_hash})")
+    usage = camp.get("usage", {})
+    auth = int(usage.get("requests_authorized", 0))
+    reserved = int(usage.get("requests_reserved", 0))
+    rem = int(usage.get("remaining_budget", -1))
+    if reserved > auth or rem < 0 or reserved + rem != auth:
+        errors.append(f"Budget invariant violated (authorized={auth}, reserved={reserved}, remaining={rem})")
+    return {"valid": len(errors) == 0, "errors": errors, "computed_config_hash": expected_hash}
+
+
+def _load_validated_campaign(campaigns_dir: Path, campaign_id: str) -> Tuple[Path, Dict[str, Any]]:
+    cid = _validate_campaign_id(campaign_id)
+    cpath = campaigns_dir / f"{cid}.json"
+    if not cpath.exists():
+        raise FileNotFoundError(f"Campaign '{cid}' not found")
+    try:
+        camp = json.loads(cpath.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"Corrupted campaign JSON '{cid}': {exc}")
+    check = validate_campaign_integrity(camp)
+    if not check["valid"]:
+        raise ValueError(f"Campaign integrity check failed: {'; '.join(check['errors'])}")
+    return cpath, camp
 
 
 def create_research_campaign(
@@ -49,9 +134,11 @@ def create_research_campaign(
     random_seed: int = 100100,
     source_revision: str = "unknown",
 ) -> Dict[str, Any]:
-    """Create and persist a frozen versioned Research Campaign contract (D01, D02, D03)."""
-    if request_budget < 0 or request_budget > 500:
-        raise ValueError("request_budget must be in [0, 500]")
+    """Create and atomically persist a frozen versioned Research Campaign contract (D01-D03, N01)."""
+    if request_budget < 0 or request_budget > MAX_REQUEST_BUDGET:
+        raise ValueError(f"request_budget must be in [0, {MAX_REQUEST_BUDGET}]")
+    if not math.isfinite(observation_budget) or observation_budget < 0:
+        raise ValueError("observation_budget must be finite and non-negative")
     if generation_limit < 1 or generation_limit > MAX_SYNTH_TASKS:
         raise ValueError(f"generation_limit must be in [1, {MAX_SYNTH_TASKS}]")
 
@@ -60,6 +147,7 @@ def create_research_campaign(
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     frozen_config = {
+        "schema_version": SCHEMA_VERSION,
         "scientific_objective": scientific_objective[:300],
         "model_identity": model_identity[:120],
         "provider": provider[:60],
@@ -72,9 +160,10 @@ def create_research_campaign(
         "partition_seed_ranges": {k: list(v) for k, v in PARTITION_SEED_RANGES.items()},
         "random_seed": int(random_seed),
     }
-    config_hash = hashlib.sha256(json.dumps(frozen_config, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    config_hash = _compute_config_hash(frozen_config)
 
     record = {
+        "schema_version": SCHEMA_VERSION,
         "campaign_id": cid,
         "name": name[:120],
         "actuglyph_version": __version__,
@@ -86,35 +175,157 @@ def create_research_campaign(
         "frozen_config_hash": config_hash,
         "usage": {
             "requests_authorized": int(request_budget),
+            "requests_reserved": 0,
             "requests_attempted": 0,
+            "completed_responses": 0,
             "valid_responses": 0,
             "transport_errors": 0,
             "verified_failures": 0,
             "remaining_budget": int(request_budget),
+            "seen_idempotency_keys": [],
         },
         "partitions": {
-            "FIXED": {"family_ids": ["fixed-320-locked"], "task_count": 320},
+            "FIXED": {"family_ids": ["fixed-320-locked"], "tasks": [], "task_count": 320},
             "DISCOVERY": {"family_ids": [], "tasks": []},
             "CONFIRMATION": {"family_ids": [], "tasks": []},
         },
         "live_evaluation_status": "BLOCKED_NEEDS_FRESH_AUTHORIZED_VLM_CREDENTIAL",
     }
-    (campaigns_dir / f"{cid}.json").write_text(json.dumps(record, indent=2, sort_keys=True), encoding="utf-8")
+    with _campaign_lock(campaigns_dir, cid):
+        _atomic_write_json(campaigns_dir / f"{cid}.json", record)
     return record
+
+
+def reserve_campaign_budget(
+    campaigns_dir: Path,
+    campaign_id: str,
+    count: int = 1,
+    idempotency_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Atomically reserve request budget under exclusive file lock (N01, N11).
+
+    Guarantees concurrent callers can NEVER exceed `requests_authorized`, supports duplicate-request
+    idempotency keys, and rejects reservations on PAUSED or CANCELLED campaigns.
+    """
+    if count < 1:
+        raise ValueError("Reservation count must be >= 1")
+    cid = _validate_campaign_id(campaign_id)
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        if camp["campaign_status"] in ("PAUSED", "CANCELLED"):
+            raise ValueError(f"Cannot reserve budget while campaign is {camp['campaign_status']}")
+        usage = camp["usage"]
+        seen_keys: List[str] = usage.setdefault("seen_idempotency_keys", [])
+        if idempotency_key and idempotency_key in seen_keys:
+            return {"reserved": False, "idempotent_duplicate": True, "remaining_budget": usage["remaining_budget"]}
+        if usage["remaining_budget"] < count:
+            raise ValueError(f"Budget exhausted: requested {count}, remaining {usage['remaining_budget']}")
+        usage["requests_reserved"] += count
+        usage["remaining_budget"] -= count
+        if idempotency_key:
+            seen_keys.append(idempotency_key)
+        camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _atomic_write_json(cpath, camp)
+        return {
+            "reserved": True,
+            "idempotent_duplicate": False,
+            "requests_reserved": usage["requests_reserved"],
+            "remaining_budget": usage["remaining_budget"],
+        }
+
+
+def transition_campaign_status(campaigns_dir: Path, campaign_id: str, action: str) -> Dict[str, Any]:
+    """Support pause, resume, and cancel lifecycle transitions atomically (N11)."""
+    if action not in ("pause", "resume", "cancel"):
+        raise ValueError("action must be pause, resume, or cancel")
+    cid = _validate_campaign_id(campaign_id)
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        cur = camp["campaign_status"]
+        if cur == "CANCELLED" and action == "resume":
+            raise ValueError("Cannot resume a CANCELLED campaign")
+        new_status = {"pause": "PAUSED", "resume": "ACTIVE_RESUMED", "cancel": "CANCELLED"}[action]
+        camp["campaign_status"] = new_status
+        camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _atomic_write_json(cpath, camp)
+        return {"campaign_id": cid, "previous_status": cur, "campaign_status": new_status}
+
+
+def compile_experiment_spec(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """Declarative Experiment Compiler (Directive 16 Sec 19, Gate N10).
+
+    Validates a declarative experiment spec without executing any arbitrary code.
+    Rejects unsupported operations, NaN/Inf, oversized budgets, and unsafe paths.
+    """
+    errors: List[str] = []
+    name = str(spec.get("name", "")).strip()
+    if not name or len(name) > 120:
+        errors.append("name must be 1..120 characters")
+    if any(tok in name for tok in ("..", "/", "\\")):
+        errors.append("name contains unsafe path characters")
+
+    weakness = str(spec.get("weakness_type", "clearance_boundary"))
+    if weakness not in SUPPORTED_WEAKNESS_TYPES:
+        errors.append(f"Unsupported weakness_type '{weakness}'")
+
+    partition = str(spec.get("partition", "DISCOVERY"))
+    if partition not in SUPPORTED_PARTITIONS:
+        errors.append(f"Unsupported partition '{partition}' (must be DISCOVERY or CONFIRMATION)")
+
+    budget = spec.get("request_budget", 24)
+    if not isinstance(budget, int) or isinstance(budget, bool) or not (0 <= budget <= MAX_REQUEST_BUDGET):
+        errors.append(f"request_budget must be an integer in [0, {MAX_REQUEST_BUDGET}]")
+
+    gen_count = spec.get("generation_count", 6)
+    if not isinstance(gen_count, int) or isinstance(gen_count, bool) or not (1 <= gen_count <= MAX_SYNTH_TASKS):
+        errors.append(f"generation_count must be an integer in [1, {MAX_SYNTH_TASKS}]")
+
+    margin = spec.get("margin_mm", 3.0)
+    if not isinstance(margin, (int, float)) or isinstance(margin, bool) or not math.isfinite(float(margin)) or abs(float(margin)) > 100.0:
+        errors.append("margin_mm must be finite and within [-100, 100]")
+
+    # Reject any code-execution keys
+    forbidden_keys = {"code", "script", "python", "shell", "command", "eval", "exec"}
+    bad_keys = sorted(forbidden_keys & set(spec.keys()))
+    if bad_keys:
+        errors.append(f"Forbidden executable keys rejected: {bad_keys}")
+
+    if errors:
+        return {"compiled": False, "errors": errors}
+
+    compiled_plan = {
+        "schema_version": SCHEMA_VERSION,
+        "name": name,
+        "weakness_type": weakness,
+        "partition": partition,
+        "request_budget": budget,
+        "generation_count": gen_count,
+        "margin_mm": float(margin),
+        "verification_policy": "dual_independent_exact_verification",
+        "live_inference_opt_in_required": True,
+    }
+    return {
+        "compiled": True,
+        "errors": [],
+        "spec_hash": _compute_config_hash(compiled_plan),
+        "plan": compiled_plan,
+    }
 
 
 def list_research_campaigns(campaigns_dir: Path) -> List[Dict[str, Any]]:
     if not campaigns_dir.exists():
         return []
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(campaigns_dir.glob("camp-*.json"), reverse=True)[:50]]
+    out = []
+    for p in sorted(campaigns_dir.glob("camp-*.json"), reverse=True)[:50]:
+        try:
+            out.append(json.loads(p.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+    return out
 
 
 def extract_failure_fingerprints(repo_root: Path) -> Dict[str, Any]:
-    """Group genuine archived pilot failures by explicit behavioral characteristics (D04, D05, Sec 34).
-
-    Strictly separates HTTP 429 transport failures from valid reasoning errors.
-    Never infers hidden model cognition.
-    """
+    """Group genuine archived pilot failures by explicit behavioral characteristics (D04, D05, Sec 18)."""
     pilot_eval = repo_root / "runs" / "pilot" / "evaluation_gemini.jsonl"
     pilot_priv = repo_root / "runs" / "pilot" / "private" / "tasks.jsonl"
     if not pilot_eval.exists():
@@ -154,11 +365,16 @@ def extract_failure_fingerprints(repo_root: Path) -> Dict[str, Any]:
         mech = str(meta.get("mechanism") or r.get("mechanism") or "unknown_mechanism")
         tpl = str(meta.get("template") or r.get("template") or "unknown_template")
         mut = str(meta.get("mutation_type") or "nominal")
+        genome_cat = (
+            "action_dependency_error" if "dependency" in mech
+            else ("intermediate_motion_collision_error" if "rotational" in mech else "clearance_misunderstanding")
+        )
         key = f"{mech}|{tpl}|{mut}"
         grp = groups.setdefault(
             key,
             {
                 "fingerprint_id": f"fp-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}",
+                "failure_genome_category": genome_cat,
                 "mechanism": mech,
                 "template": tpl,
                 "mutation_relation": mut,
@@ -171,7 +387,6 @@ def extract_failure_fingerprints(repo_root: Path) -> Dict[str, Any]:
         if len(grp["sample_task_ids"]) < 5:
             grp["sample_task_ids"].append(tid)
 
-    # Also attach archived CounterForge repeatability record if present
     cf_path = repo_root / "verification" / "live-failure-investigation-v1.0.0.json"
     repeatability = None
     if cf_path.exists():
@@ -204,101 +419,110 @@ def synthesize_targeted_tasks(
     partition: str = "DISCOVERY",
     count: int = 6,
 ) -> Dict[str, Any]:
-    """Generate independently verified targeted tasks around a weakness into DISCOVERY or CONFIRMATION (D06, D07)."""
-    if partition not in ("DISCOVERY", "CONFIRMATION"):
+    """Generate independently verified targeted tasks with structural SceneDNA contamination checks (D06, D07, N02)."""
+    if partition not in SUPPORTED_PARTITIONS:
         raise ValueError("Synthesized tasks must target DISCOVERY or CONFIRMATION partition (FIXED is locked)")
-    if weakness_type not in ("clearance_boundary", "appearance_sensitivity", "spatial_planning_detour"):
+    if weakness_type not in SUPPORTED_WEAKNESS_TYPES:
         raise ValueError(f"Unsupported weakness_type '{weakness_type}'")
 
-    cpath = campaigns_dir / f"{campaign_id}.json"
-    if not cpath.exists():
-        raise FileNotFoundError(f"Campaign '{campaign_id}' not found")
-    camp = json.loads(cpath.read_text(encoding="utf-8"))
+    cid = _validate_campaign_id(campaign_id)
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        if camp["campaign_status"] == "CANCELLED":
+            raise ValueError("Cannot synthesize tasks for a CANCELLED campaign")
 
-    limit = min(int(count), int(camp["frozen_config"]["generation_limit"]), MAX_SYNTH_TASKS)
-    seed_lo, seed_hi = PARTITION_SEED_RANGES[partition]
-    existing_fams: Set[str] = set(camp["partitions"]["FIXED"]["family_ids"])
-    existing_fams |= set(camp["partitions"]["DISCOVERY"]["family_ids"])
-    existing_fams |= set(camp["partitions"]["CONFIRMATION"]["family_ids"])
+        limit = min(int(count), int(camp["frozen_config"]["generation_limit"]), MAX_SYNTH_TASKS)
+        seed_lo, seed_hi = PARTITION_SEED_RANGES[partition]
+        existing_fams: Set[str] = set(camp["partitions"]["FIXED"]["family_ids"])
+        existing_fams |= set(camp["partitions"]["DISCOVERY"]["family_ids"])
+        existing_fams |= set(camp["partitions"]["CONFIRMATION"]["family_ids"])
 
-    accepted: List[Dict[str, Any]] = []
-    rejected: List[Dict[str, Any]] = []
-    seen_hashes: Set[str] = set()
-    base_seed = seed_lo + len(camp["partitions"][partition]["tasks"]) * 10
+        existing_dnas: Set[str] = {
+            t["scene_dna"]
+            for p_name in ("FIXED", "DISCOVERY", "CONFIRMATION")
+            for t in camp["partitions"][p_name].get("tasks", [])
+            if t.get("scene_dna")
+        }
 
-    for i in range(limit):
-        seed = base_seed + i
-        if seed > seed_hi:
-            rejected.append({"index": i, "reason": "Partition seed range exhausted"})
-            continue
-        fam_id = f"{partition.lower()}-fam-{seed}"
-        if fam_id in existing_fams:
-            rejected.append({"seed": seed, "reason": f"Duplicate family_id {fam_id}"})
-            continue
+        accepted: List[Dict[str, Any]] = []
+        rejected: List[Dict[str, Any]] = []
+        base_seed = seed_lo + len(camp["partitions"][partition]["tasks"]) * 10
 
-        if weakness_type == "spatial_planning_detour":
-            ext = MovingBodyExtents.centered(24.0, 24.0, 16.0)
-            bounds = ((-40.0, 180.0), (-100.0, 100.0), (-20.0, 80.0))
-            wall_h = 54.0 + (i % 4) * 8.0
-            obs = [Cuboid3D(f"wall_{seed}", 60.0, 0.0, 10.0, 24.0, wall_h, 36.0)]
-            cert = plan_certified_3d_path("payload", ext, (0, 0, 10), (120, 0, 10), obs, bounds, step_mm=20.0, clearance_mm=2.0)
-            audit = verify_path_certificate(cert, ext, obs, bounds) if cert["path_positions"] else {"verified": False}
-            if not audit["verified"]:
-                rejected.append({"seed": seed, "reason": "Independent path certificate audit failed"})
+        for i in range(limit):
+            seed = base_seed + i
+            if seed > seed_hi:
+                rejected.append({"index": i, "reason": "Partition seed range exhausted"})
                 continue
-            h = cert["scene_hash"]
-            if h in seen_hashes:
-                rejected.append({"seed": seed, "reason": "Duplicate scene hash"})
+            fam_id = f"{partition.lower()}-fam-{seed}"
+            if fam_id in existing_fams:
+                rejected.append({"seed": seed, "reason": f"Duplicate family_id {fam_id}"})
                 continue
-            seen_hashes.add(h)
-            accepted.append({
-                "task_id": f"disc-sp-{seed}",
-                "family_id": fam_id,
-                "partition": partition,
-                "weakness_type": weakness_type,
-                "scene_hash": h,
-                "verified_cost_mm": cert["total_declared_cost_mm"],
-                "optimality_classification": cert["optimality_classification"],
-                "independent_verified": True,
-            })
-        else:
-            tpl_name = "battery_bay" if i % 2 == 0 else "tool_station"
-            margin = 3.0 if i % 2 == 0 else -3.0
-            world, question = TEMPLATE_REGISTRY[tpl_name](seed, target_margin_mm=margin)
-            if weakness_type == "appearance_sensitivity":
-                world, _, _ = apply_mutation(world, MutationOperator.APPEARANCE_RECOLOR, {"palette": "high_contrast"})
-            aid = world.goal_action_id or world.allowed_actions[0].id
-            p_res = solve_action(world, aid)
-            i_res = verify_action(world, aid)
-            agreed, msg, _ = check_agreement(p_res, i_res, world=world, action_id=aid)
-            if not agreed or p_res.decision == SolverDecision.UNKNOWN:
-                rejected.append({"seed": seed, "reason": f"Independent verifier rejected: {msg}"})
-                continue
-            h = hashlib.sha256(f"{tpl_name}:{seed}:{margin}:{weakness_type}".encode("utf-8")).hexdigest()[:16]
-            if h in seen_hashes:
-                rejected.append({"seed": seed, "reason": "Duplicate task signature"})
-                continue
-            seen_hashes.add(h)
-            accepted.append({
-                "task_id": f"disc-{tpl_name[:2]}-{seed}",
-                "family_id": fam_id,
-                "partition": partition,
-                "template": tpl_name,
-                "weakness_type": weakness_type,
-                "target_margin_mm": margin,
-                "verified_decision": p_res.decision.value,
-                "independent_verified": True,
-            })
-        existing_fams.add(fam_id)
 
-    camp["partitions"][partition]["tasks"].extend(accepted)
-    camp["partitions"][partition]["family_ids"].extend([t["family_id"] for t in accepted])
-    camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    cpath.write_text(json.dumps(camp, indent=2, sort_keys=True), encoding="utf-8")
+            if weakness_type == "spatial_planning_detour":
+                ext = MovingBodyExtents.centered(24.0, 24.0, 16.0)
+                bounds = ((-40.0, 180.0), (-100.0, 100.0), (-20.0, 80.0))
+                wall_h = 52.0 + (i * 6.0) + (0.0 if partition == "DISCOVERY" else 3.0)
+                obs = [Cuboid3D(f"wall_{seed}", 60.0, 0.0, 10.0, 24.0, wall_h, 36.0)]
+                dna = compute_3d_scene_dna(ext, obs, (0, 0, 10), (120, 0, 10))["scene_dna"]
+                if dna in existing_dnas:
+                    rejected.append({"seed": seed, "reason": f"Structural SceneDNA contamination ({dna})"})
+                    continue
+                cert = plan_certified_3d_path("payload", ext, (0, 0, 10), (120, 0, 10), obs, bounds, step_mm=20.0, clearance_mm=2.0)
+                audit = verify_path_certificate(cert, ext, obs, bounds) if cert["path_positions"] else {"verified": False}
+                if not audit["verified"]:
+                    rejected.append({"seed": seed, "reason": "Independent path certificate audit failed"})
+                    continue
+                existing_dnas.add(dna)
+                accepted.append({
+                    "task_id": f"disc-sp-{seed}",
+                    "family_id": fam_id,
+                    "scene_dna": dna,
+                    "partition": partition,
+                    "weakness_type": weakness_type,
+                    "scene_hash": cert["scene_hash"],
+                    "verified_cost_mm": cert["total_declared_cost_mm"],
+                    "optimality_classification": cert["optimality_classification"],
+                    "independent_verified": True,
+                })
+            else:
+                tpl_name = "battery_bay" if i % 2 == 0 else "tool_station"
+                margin = (2.5 + i * 0.5) if i % 2 == 0 else (-2.5 - i * 0.5)
+                world, _ = TEMPLATE_REGISTRY[tpl_name](seed, target_margin_mm=margin)
+                if weakness_type == "appearance_sensitivity":
+                    world, _, _ = apply_mutation(world, MutationOperator.RECOLOR, {"palette": "high_contrast"})
+                dna = compute_scene_dna(world)["scene_dna"]
+                if dna in existing_dnas:
+                    rejected.append({"seed": seed, "reason": f"Structural SceneDNA duplicate/contamination ({dna})"})
+                    continue
+                aid = world.goal_action_id or world.allowed_actions[0].id
+                p_res = solve_action(world, aid)
+                i_res = verify_action(world, aid)
+                agreed, msg, _ = check_agreement(p_res, i_res, world=world, action_id=aid)
+                if not agreed or p_res.decision == SolverDecision.UNKNOWN:
+                    rejected.append({"seed": seed, "reason": f"Independent verifier rejected: {msg}"})
+                    continue
+                existing_dnas.add(dna)
+                accepted.append({
+                    "task_id": f"disc-{tpl_name[:2]}-{seed}",
+                    "family_id": fam_id,
+                    "scene_dna": dna,
+                    "partition": partition,
+                    "template": tpl_name,
+                    "weakness_type": weakness_type,
+                    "target_margin_mm": margin,
+                    "verified_decision": p_res.decision.value,
+                    "independent_verified": True,
+                })
+            existing_fams.add(fam_id)
+
+        camp["partitions"][partition]["tasks"].extend(accepted)
+        camp["partitions"][partition]["family_ids"].extend([t["family_id"] for t in accepted])
+        camp["modified_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _atomic_write_json(cpath, camp)
 
     isolation = verify_partition_isolation(camp)
     return {
-        "campaign_id": campaign_id,
+        "campaign_id": cid,
         "partition": partition,
         "weakness_type": weakness_type,
         "accepted_count": len(accepted),
@@ -310,20 +534,26 @@ def synthesize_targeted_tasks(
 
 
 def verify_partition_isolation(campaign: Dict[str, Any]) -> Dict[str, Any]:
-    """Verify zero family-sibling overlap across FIXED, DISCOVERY, and CONFIRMATION partitions (D07)."""
+    """Verify zero family_id AND zero structural SceneDNA overlap across FIXED/DISCOVERY/CONFIRMATION (D07, N02)."""
+    part_records = {
+        p_name: campaign["partitions"][p_name].get("tasks", [])
+        for p_name in ("FIXED", "DISCOVERY", "CONFIRMATION")
+    }
+    dna_check = check_cross_partition_contamination(part_records)
     f_fixed = set(campaign["partitions"]["FIXED"]["family_ids"])
     f_disc = set(campaign["partitions"]["DISCOVERY"]["family_ids"])
     f_conf = set(campaign["partitions"]["CONFIRMATION"]["family_ids"])
-    overlap_fd = sorted(f_fixed & f_disc)
-    overlap_fc = sorted(f_fixed & f_conf)
-    overlap_dc = sorted(f_disc & f_conf)
-    clean = not (overlap_fd or overlap_fc or overlap_dc)
+    ov_fd = sorted(f_fixed & f_disc)
+    ov_fc = sorted(f_fixed & f_conf)
+    ov_dc = sorted(f_disc & f_conf)
+    clean = dna_check["clean"] and not (ov_fd or ov_fc or ov_dc)
     return {
         "isolated": clean,
         "fixed_families": len(f_fixed),
         "discovery_families": len(f_disc),
         "confirmation_families": len(f_conf),
-        "overlaps": {"fixed_discovery": overlap_fd, "fixed_confirmation": overlap_fc, "discovery_confirmation": overlap_dc},
+        "family_overlaps": {"fixed_discovery": ov_fd, "fixed_confirmation": ov_fc, "discovery_confirmation": ov_dc},
+        "scene_dna_check": dna_check,
     }
 
 
@@ -331,7 +561,7 @@ def compute_discovery_comparison_metrics(
     targeted_records: List[Dict[str, Any]],
     random_records: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Compute fair exploratory discovery vs random baseline metrics (D09, Sec 36)."""
+    """Compute fair exploratory discovery vs random baseline metrics (D09, N09)."""
     def _summarize(recs: List[Dict[str, Any]]) -> Dict[str, Any]:
         req = len(recs)
         t_err = sum(1 for r in recs if r.get("transport_error"))

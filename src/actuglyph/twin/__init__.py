@@ -76,13 +76,29 @@ from actuglyph.twin.robust_twin import (
     plan_robust_3d_path,
     verify_robust_path_certificate,
 )
+from actuglyph.twin.boundary_and_capsule import (
+    build_intelligence_atlas,
+    discover_decision_boundary,
+    export_research_capsule,
+    verify_research_capsule,
+    wilson_ci_95,
+)
 from actuglyph.twin.discovery_campaign import (
+    compile_experiment_spec,
     compute_discovery_comparison_metrics,
     create_research_campaign,
     extract_failure_fingerprints,
     list_research_campaigns,
+    reserve_campaign_budget,
     synthesize_targeted_tasks,
+    transition_campaign_status,
+    validate_campaign_integrity,
     verify_partition_isolation,
+)
+from actuglyph.twin.scene_dna import (
+    check_cross_partition_contamination,
+    compute_3d_scene_dna,
+    compute_scene_dna,
 )
 from actuglyph.twin.scenario_studio import (
     arena_request_view,
@@ -186,6 +202,24 @@ __all__ = [
     "verify_path_certificate",
     "verify_path_optimality_independent",
     "verify_robust_path_certificate",
+    "build_intelligence_atlas",
+    "check_cross_partition_contamination",
+    "compile_experiment_spec",
+    "compute_3d_scene_dna",
+    "compute_discovery_comparison_metrics",
+    "compute_scene_dna",
+    "create_research_campaign",
+    "discover_decision_boundary",
+    "export_research_capsule",
+    "extract_failure_fingerprints",
+    "list_research_campaigns",
+    "reserve_campaign_budget",
+    "synthesize_targeted_tasks",
+    "transition_campaign_status",
+    "validate_campaign_integrity",
+    "verify_partition_isolation",
+    "verify_research_capsule",
     "viewer_to_backend",
+    "wilson_ci_95",
     "world_to_twin_scene",
 ]

@@ -1,28 +1,17 @@
 {
-  "actuglyph_version": "1.0.0-rc.3",
-  "checked_at_utc": "2026-12-02T13:02:35Z",
-  "env_keys_loaded_from_local_file": 2,
+  "actuglyph_version": "1.5.0-rc.4",
+  "checked_at_utc": "2026-12-03T02:46:55Z",
   "gates": {
-    "blind_human_audit": {
-      "ambiguity_flag_rate": 0.05,
-      "human_certificate_agreement": 0.35,
-      "inter_annotator_exact_agreement": null,
-      "matched_against_certificates": 20,
-      "multi_reviewer_tasks": 0,
-      "status": "evaluated",
-      "submitted_reviews": 20,
-      "unique_reviewers": 1
+    "browser_acceptance": {
+      "next_step": "Install playwright on host and run `.venv/bin/python scripts/verify_browser_ui.py` against a running `.venv/bin/python -m actuglyph serve` instance.",
+      "playwright_installed": true,
+      "status": "BLOCKED"
     },
     "datasets_verified": {
       "fixed_320_checked": 320,
       "smoke_checked": 48,
       "status": "PASS",
       "structural_generalization_checked": 92
-    },
-    "docker_clean_build": {
-      "detail": "docker build exit=0, container doctor exit=0",
-      "image_tag": "actuglyph:1.0.0-rc.3",
-      "status": "PASS"
     },
     "fixed_320_diversity_audit": {
       "appearance_only_variations": 160,
@@ -48,96 +37,43 @@
       "unique_full_structural_signatures": 30,
       "unique_parameter_geometries": 160
     },
-    "real_model_evaluation": {
-      "adapter": "gemini:gemini-3.5-flash-lite",
-      "evaluation_tier": "OFFICIAL_FRONTIER_EVALUATION",
-      "metrics": {
-        "accuracy_among_valid": 0.4444,
-        "appearance_pair_accuracy": 0.25,
-        "appearance_pairs_n": 12,
-        "complete_families_n": 6,
-        "complete_family_accuracy": 0.0,
-        "contains_mock": false,
-        "dataset_id": "actuglyph-fixed_test-s2026-f6",
-        "family_bootstrap_ci_95": [
-          0.125,
-          0.5417
-        ],
-        "manifest_sha256": "eafcc3ffaddffc6d3d1ddbf86e1721c1b167cab03332d4ec8e077e1fc6a1b545",
-        "model_ids": [
-          "gemini-3.5-flash-lite"
-        ],
-        "overall_accuracy": 0.3333,
-        "parse_errors": 0,
-        "per_mechanism_accuracy": {
-          "dependency_planning": {
-            "accuracy": 0.75,
-            "correct": 3,
-            "n": 4
-          },
-          "rotational_clearance": {
-            "accuracy": 0.25,
-            "correct": 2,
-            "n": 8
-          },
-          "translational_feasibility": {
-            "accuracy": 0.25,
-            "correct": 3,
-            "n": 12
-          }
-        },
-        "physical_mutation_pair_accuracy": 0.0833,
-        "physical_mutation_pairs_n": 12,
-        "raw_flip_rate": 0.1667,
-        "raw_invariance_rate": 0.5,
-        "standard_n": 24,
-        "total_requests": 24,
-        "transport_errors": 6,
-        "valid_responses_n": 18,
-        "validation_acceptance_rate": 1.0,
-        "warning": ""
+    "human_visual_validation": {
+      "fresh_blind_cohort_path": "runs/human-audit/blind_review_fresh_v3.jsonl",
+      "fresh_blind_cohort_ready": true,
+      "historical_audit_classification": "POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION_VISUAL_VALIDITY_NOT_ESTABLISHED",
+      "historical_summary": {
+        "ambiguity_flag_rate": 0.05,
+        "human_certificate_agreement": 0.35,
+        "inter_annotator_exact_agreement": null,
+        "matched_against_certificates": 20,
+        "multi_reviewer_tasks": 0,
+        "status": "evaluated",
+        "submitted_reviews": 20,
+        "unique_reviewers": 1
       },
-      "records": 24,
-      "status": "PASS"
+      "status": "BLOCKED"
     },
-    "structural_generalization_diversity_audit": {
-      "appearance_only_variations": 44,
-      "composed_multi_mechanism_tasks": 8,
-      "dataset_dir": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/runs/structural-generalization",
-      "mechanism_counts": {
-        "dependency_planning": 40,
-        "rotational_clearance": 24,
-        "translational_feasibility": 28
-      },
-      "signature_inflation_from_auxiliary_components": 0,
-      "tasks_with_auxiliary_or_distractor_parts": 4,
-      "template_counts": {
-        "composed_wrench_and_extract": 8,
-        "dep_alternative_paths": 4,
-        "dep_branching_fanout": 4,
-        "dep_diamond_dag": 8,
-        "dep_dual_fasteners": 4,
-        "dep_linear_chain": 4,
-        "dep_state_dependent_access": 8,
-        "rot_cw_reverse_sweep": 4,
-        "rot_dual_post_corridor": 8,
-        "rot_early_post": 4,
-        "rot_long_bar_tool": 4,
-        "rot_mid_collision": 4,
-        "trans_asymmetric_baffle": 4,
-        "trans_lateral_channel": 4,
-        "trans_layer_clearance": 4,
-        "trans_offset_corridor": 8,
-        "trans_sequential_gates": 4,
-        "trans_short_blocked_alt": 4
-      },
-      "total_tasks": 92,
-      "unique_action_space_structures": 16,
-      "unique_core_physical_structures": 24,
-      "unique_dependency_graphs": 8,
-      "unique_full_structural_signatures": 24,
-      "unique_parameter_geometries": 36
+    "live_model_evaluation": {
+      "detail": "Opt-in only (pass --run-live-eval with a freshly rotated API key or local vision endpoint); historical v1.0.0 Gemini pilot preserved.",
+      "status": "BLOCKED"
+    },
+    "multiview_benchmark": {
+      "ambiguous_pairs_pixel_and_answer_verified": 8,
+      "errors": [],
+      "public_leakage_note": "Task IDs containing 'clear'/'blocked' are evaluator-only metadata and MUST be stripped/anonymized before public model dispatch.",
+      "status": "PASS",
+      "task_count": 24,
+      "valid": true
+    },
+    "spatial_benchmark": {
+      "all_independently_verified": true,
+      "benchmark_id": "actuglyph-spatial-planning-v1",
+      "cohort_sha256": "dca09b2e75924b935d3b5491423e50eea6e8483c97abb540df099940422bc1b9",
+      "feasible_count": 22,
+      "no_path_count": 6,
+      "scope_note": "Strictly restricted fixed-orientation axis-aligned cuboid 3D translation on declared 6-connected finite graph with L_infinity_axis_aligned clearance. Separate from locked v1.0.0 benchmarks.",
+      "status": "PASS",
+      "task_count": 28
     }
-  },
-  "git_revision": "076f6d8"
+  }
 }

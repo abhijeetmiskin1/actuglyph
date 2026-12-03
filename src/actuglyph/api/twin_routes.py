@@ -28,12 +28,22 @@ from actuglyph.domain import MutationOperator, SolverDecision, to_jsonable
 from actuglyph.geometry import solve_action
 from actuglyph.mutations import apply_mutation
 from actuglyph.render import render_public_png
+from actuglyph.twin.boundary_and_capsule import (
+    build_intelligence_atlas,
+    discover_decision_boundary,
+    export_research_capsule,
+    verify_research_capsule,
+)
 from actuglyph.twin.discovery_campaign import (
+    compile_experiment_spec,
     compute_discovery_comparison_metrics,
     create_research_campaign,
     extract_failure_fingerprints,
     list_research_campaigns,
+    reserve_campaign_budget,
     synthesize_targeted_tasks,
+    transition_campaign_status,
+    validate_campaign_integrity,
     verify_partition_isolation,
 )
 from actuglyph.twin.scenario_studio import (
@@ -977,6 +987,52 @@ def synthesize_campaign_tasks_route(campaign_id: str, req: CampaignSynthesizeReq
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+class CampaignReserveRequest(BaseModel):
+    count: int = 1
+    idempotency_key: Optional[str] = None
+
+
+class CampaignLifecycleRequest(BaseModel):
+    action: str
+
+
+class BoundaryDiscoverRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    lo_margin_mm: float = -12.0
+    hi_margin_mm: float = 12.0
+    tolerance_mm: float = 0.25
+    visual_sep_mm: float = 2.0
+
+
+class CapsuleExportRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = 6.0
+
+
+@router.post("/campaigns/{campaign_id}/reserve")
+def reserve_campaign_budget_route(campaign_id: str, req: CampaignReserveRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    try:
+        return reserve_campaign_budget(CAMPAIGN_DIR, cid, count=req.count, idempotency_key=req.idempotency_key)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/campaigns/{campaign_id}/lifecycle")
+def campaign_lifecycle_route(campaign_id: str, req: CampaignLifecycleRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    try:
+        return transition_campaign_status(CAMPAIGN_DIR, cid, req.action)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.get("/campaigns/{campaign_id}/export")
 def export_campaign_route(campaign_id: str) -> Dict[str, Any]:
     cid = _safe_id(campaign_id)
@@ -984,8 +1040,53 @@ def export_campaign_route(campaign_id: str) -> Dict[str, Any]:
     if not path.exists():
         raise HTTPException(status_code=404, detail="Campaign not found")
     camp = json.loads(path.read_text(encoding="utf-8"))
+    integrity = validate_campaign_integrity(camp)
+    if not integrity["valid"]:
+        raise HTTPException(status_code=422, detail=f"Campaign integrity failed: {'; '.join(integrity['errors'])}")
     return {
         "campaign": camp,
+        "integrity": integrity,
         "partition_isolation": verify_partition_isolation(camp),
         "archived_failure_fingerprints": extract_failure_fingerprints(REPO_ROOT),
     }
+
+
+@router.post("/experiments/compile")
+def compile_experiment_route(spec: Dict[str, Any]) -> Dict[str, Any]:
+    result = compile_experiment_spec(spec)
+    if not result["compiled"]:
+        raise HTTPException(status_code=400, detail="; ".join(result["errors"]))
+    return result
+
+
+@router.post("/boundary/discover")
+def discover_boundary_route(req: BoundaryDiscoverRequest) -> Dict[str, Any]:
+    try:
+        return discover_decision_boundary(
+            template=req.template,
+            seed=req.seed,
+            lo_margin_mm=req.lo_margin_mm,
+            hi_margin_mm=req.hi_margin_mm,
+            tolerance_mm=req.tolerance_mm,
+            visual_sep_mm=req.visual_sep_mm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/atlas")
+def get_intelligence_atlas_route() -> Dict[str, Any]:
+    return build_intelligence_atlas(REPO_ROOT)
+
+
+@router.post("/capsules/export")
+def export_capsule_route(req: CapsuleExportRequest) -> Dict[str, Any]:
+    try:
+        return export_research_capsule(template=req.template, seed=req.seed, target_margin_mm=req.target_margin_mm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/capsules/verify")
+def verify_capsule_route(capsule: Dict[str, Any]) -> Dict[str, Any]:
+    return verify_research_capsule(capsule)

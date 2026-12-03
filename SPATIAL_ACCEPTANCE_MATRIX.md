@@ -86,3 +86,23 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc
 | **D08** | Actual authorized campaign results | **BLOCKED** | Requires fresh rotated VLM credential (exposed key excluded; never substituted with mock outputs) |
 | **D09** | Honest comparison metrics | **PASS** | `compute_discovery_comparison_metrics` reports separate rates & documents adaptive discovery bias |
 | **D10** | Reproducible evidence export | **PASS** | `GET /v1/twin/campaigns/{id}/export` exports campaign, partition-isolation proof & fingerprints |
+
+## Directive 16 Hardening & Scientific Discovery Gates (`N01–N15`)
+
+| Gate | Requirement | Status | Evidence (`v1.5.0-rc.4`) |
+| :--- | :--- | :--- | :--- |
+| **N01** | Campaign atomicity & immutable configuration | **PASS** | `fcntl.flock` + atomic `os.replace`, `validate_campaign_integrity`, `reserve_campaign_budget` (16-thread race test, idempotency keys, tamper & corrupt-JSON rejection in `test_directive16_hardening.py`) |
+| **N02** | Structural partition isolation (`SceneDNA`) | **PASS** | `compute_scene_dna`, `compute_3d_scene_dna`, `check_cross_partition_contamination`; appearance-invariance & deliberate cross-partition contamination fixture proven |
+| **N03** | Visual answerability & leakage validation | **PASS** | `public_blind` HTTP 403 isolation, blind Arena truth isolation, zero-leakage multiview cohort audit (`runs/multiview-spatial-v1/`) |
+| **N04** | Independently verified motion certificates | **PASS** | PathForge 3D C-space certificates + independent Dijkstra optimality oracle + `follow_verified_path` stale-cert invalidation |
+| **N05** | Physical decision-boundary discovery | **PASS** | `discover_decision_boundary` & `POST /v1/twin/boundary/discover` bracketing + monotonic binary search + dual-sided independently verified examples |
+| **N06** | Reproducible counterexample reduction | **PASS (Archived)** | Genuine CounterForge reduction (`verification/live-failure-investigation-v1.0.0.json`) + Failure Genome categories (`extract_failure_fingerprints`) |
+| **N07** | Controlled ambiguity & active perception | **PASS (Level 1) / BLOCKED (Live VLM)** | ViewForge pixel-verified 24-task multiview cohort + blind Active Perception Arena; live VLM evaluation blocked on fresh API credential |
+| **N08** | Robust uncertainty classification | **PASS** | Exact `Fraction` conservative enclosures (`ROBUST_PATH_VERIFIED`, `COUNTEREXAMPLE_REALIZATION_FOUND`, `ROBUST_CERTIFICATION_INCONCLUSIVE`) |
+| **N09** | Matched-budget adaptive discovery evaluation | **PASS (Engine) / BLOCKED (Live VLM)** | `compute_discovery_comparison_metrics` & targeted vs random synthesis verified; live VLM execution blocked on fresh credential |
+| **N10** | Declarative experiment compilation | **PASS** | `compile_experiment_spec` & `POST /v1/twin/experiments/compile` rejecting code/exec keys, NaN/Inf, path traversal, and oversized budgets |
+| **N11** | Resumable research campaign execution | **PASS** | `transition_campaign_status` (`pause`/`resume`/`cancel`), `POST /v1/twin/campaigns/{id}/lifecycle`, cancelled campaigns reject reservations |
+| **N12** | Evidence-backed Intelligence Atlas | **PASS** | `build_intelligence_atlas` & `GET /v1/twin/atlas` with exact Wilson 95% CIs on archived pilot and explicit `NOT_EVALUATED` for unrun cohorts |
+| **N13** | Real 3D interaction & renderer consistency | **PARTIAL / BLOCKED (Browser)** | Deterministic projection & Canvas2D/glTF/GLB consistency verified at Level 1; real host Chromium acceptance blocked inside sandbox (`MachPortRendezvousServer: Permission denied (1100)`) |
+| **N14** | Current candidate reproducibility | **PASS (Wheel/ZIP) / BLOCKED (Docker)** | Non-editable wheel (`actuglyph-1.5.0rc4-py3-none-any.whl`) verified in clean `/tmp` venv; clean archive verified (0 secrets, 0 `.mission/`); Docker CLI unavailable in sandbox |
+| **N15** | Standalone research capsule verification | **PASS** | `export_research_capsule`, `verify_research_capsule`, `POST /v1/twin/capsules/{export,verify}` + sample verified capsule (`verification/sample-research-capsule-v1.5.0-rc.4.json`) |
