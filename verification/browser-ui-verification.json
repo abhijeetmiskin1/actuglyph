@@ -27,6 +27,7 @@
     "svg_intervention_graph_ok": true,
     "svg_adaptive_2d_ok": true,
     "evidence_graph_2_ok": true,
+    "pacer_demo_card_ok": true,
     "errors": []
   }
 }

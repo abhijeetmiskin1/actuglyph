@@ -28,13 +28,13 @@
     ],
     "skipped_requirements": []
   },
-  "actuglyph_version": "1.5.0-rc.14",
-  "checked_at_utc": "2026-12-03T14:55:30Z",
+  "actuglyph_version": "1.5.0-rc.15",
+  "checked_at_utc": "2026-12-03T17:22:21Z",
   "frontend_asset_hashes": {
-    "web/index.html": "08b69cefe1346557",
-    "web/js/app.js": "de0f2235124394bd",
-    "web/js/twin/twinlab.js": "40243695a4c78b7a",
-    "web/js/twin/viewer3d.js": "c96c973f481c929d"
+    "web/index.html": "7804103676c34b1a",
+    "web/js/app.js": "09ca616ba90f5a93",
+    "web/js/twin/twinlab.js": "d2eae4a3e32a8b58",
+    "web/js/twin/viewer3d.js": "f0fca1e978115036"
   },
   "gates": {
     "blindshield_8_channels": {
@@ -97,6 +97,7 @@
         "p09_orbit_drag_ok": true,
         "p10_camera_and_pick_ok": true,
         "p12_motion_playback_ok": true,
+        "pacer_demo_card_ok": true,
         "svg_adaptive_2d_ok": true,
         "svg_intervention_graph_ok": true,
         "twinlab_loaded": true
