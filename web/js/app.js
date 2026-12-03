@@ -30,6 +30,7 @@
       title: "Research",
       items: [
         { id: "pacer-studio", label: "PACER Studio", icon: "radar", guided: true },
+        { id: "beat-ai", label: "Beat the AI Challenge", icon: "play", guided: true },
         { id: "model-arena", label: "Model Arena", icon: "brain", guided: true },
         { id: "failure-lab", label: "Failure Microscope", icon: "focus", guided: true },
         { id: "causal-matrix", label: "CausalMatrix", icon: "compare", guided: false },
@@ -257,6 +258,7 @@
       "world-lab": renderWorldLab,
       "proof-lab": renderProofLab,
       "pacer-studio": renderPacerStudio,
+      "beat-ai": renderBeatTheAI,
       "causal-matrix": renderCausalMatrix,
       "boundary-atlas": renderBoundaryAtlas,
       "intervention-iq": renderInterventionIQ,
@@ -312,6 +314,7 @@
             <button class="btn btn-primary" id="ovWizardToggle">${window.AGIcons.svg("play", 15)} New Experiment</button>
             <button class="btn btn-secondary" id="ovTwinBtn">${window.AGIcons.svg("box", 15)} Open TwinLab 3D</button>
             <button class="btn btn-secondary" id="ovPacerBtn">${window.AGIcons.svg("radar", 15)} Run PACER</button>
+            <button class="btn btn-secondary" id="ovBeatBtn">${window.AGIcons.svg("play", 15)} Beat the AI</button>
             <button class="btn btn-outline" id="ovJuryBtn">Start Jury Demo</button>
           </div>
         </div>
@@ -423,6 +426,7 @@
       document.getElementById("ovWizardToggle").onclick = () => { state.wizard.open = !state.wizard.open; renderOverview(el); };
       document.getElementById("ovTwinBtn").onclick = () => navigate("twinlab");
       document.getElementById("ovPacerBtn").onclick = () => navigate("pacer-studio");
+      const beatBtn = document.getElementById("ovBeatBtn"); if (beatBtn) beatBtn.onclick = () => navigate("beat-ai");
       document.getElementById("ovDsBtn").onclick = () => navigate("dataset-hub");
       document.getElementById("ovDiagBtn").onclick = () => navigate("settings");
       document.getElementById("ovJuryBtn").onclick = () => openJuryMode();
@@ -1141,6 +1145,7 @@
         <div><h1 class="page-title">Dataset Workbench</h1><p class="page-subtitle">Separated certified cohorts (never conflated across cohorts), paginated public task inspection, and live certificate verification</p></div>
         <div class="header-actions">
           <select id="dhSelect" class="select" style="width:230px;">${ds.datasets.map(d => `<option value="${esc(d.name)}" ${d.name === db.selected ? "selected" : ""}>${esc(d.name)} (${d.accepted_tasks})</option>`).join("")}</select>
+          <button class="btn btn-secondary" id="dhExportHfBtn">Export HF / Evals JSONL</button>
           <button class="btn btn-primary" id="dhVerifyBtn">Verify Certificates</button>
         </div>
       </div>
@@ -1168,6 +1173,92 @@
       const r = await api(`/v1/studio/datasets/${db.selected}/verify`, { method: "POST" });
       toast(r.passed ? `✓ ${r.checked_certificates}/${r.checked_tasks} certificates verified` : `× Verification errors: ${r.errors.length}`);
     };
+    document.getElementById("dhExportHfBtn").onclick = async () => {
+      try {
+        const exp = await api(`/v1/twin/export/hf-eval-pack/${encodeURIComponent(db.selected)}`);
+        const blob = new Blob([exp.jsonl_content], { type: "application/x-ndjson" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `actuglyph-${db.selected}-hf-evals.jsonl`; a.click();
+        toast(`Exported ${exp.record_count} BlindShield-clean HF/Evals JSONL tasks`);
+      } catch (e) { toast(`Export error: ${e.message}`); }
+    };
+  }
+
+  /* 11B. INTERACTIVE BEAT-THE-AI PHYSICAL CHALLENGE (Human vs Archived Frontier VLM vs Dual-Engine Proof) */
+  async function renderBeatTheAI(el) {
+    el.innerHTML = '<div class="panel"><p class="muted">Loading real archived VLM failure challenges…</p></div>';
+    try {
+      const data = await api("/v1/twin/challenge/cases?limit=6");
+      if (!data.available || !data.cases.length) {
+        el.innerHTML = '<div class="panel"><p class="muted">No archived pilot challenges found on disk.</p></div>';
+        return;
+      }
+      let idx = 0, userScore = 0, vlmScore = 0, answered = 0, currentGuess = null;
+      const draw = () => {
+        const c = data.cases[idx];
+        const rev = c.reveal;
+        const revealed = currentGuess !== null;
+        const userRight = revealed && currentGuess === rev.reference_answer;
+        el.innerHTML = `
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Beat the AI — Interactive Physical Reasoning Challenge</h1>
+              <p class="page-subtitle">Test your physical intuition against real archived ${esc(rev.vlm_model_id || "gemini-3.5-flash-lite")} failures &amp; dual-engine geometric proofs</p>
+            </div>
+            <div class="header-actions">
+              <span class="sci-badge sci-uncertain">${esc(data.evidence_tier)}</span>
+              <span class="sci-badge sci-feasible">You: ${userScore}/${answered}</span>
+              <span class="sci-badge sci-blocked">Frontier VLM: ${vlmScore}/${answered}</span>
+            </div>
+          </div>
+          <div class="grid-2">
+            <section class="panel">
+              <div class="panel-head"><strong>Challenge ${idx + 1} / ${data.cases.length} · <span class="mono">${esc(c.task_id)}</span></strong><span class="sci-badge sci-info">${esc(c.mechanism)}</span></div>
+              <div class="canvas-stage"><img src="${c.image_data_url}" alt="Physical challenge diagram"/></div>
+              <p style="font-size:13.5px;font-weight:500;margin:12px 0 0;">${esc(c.question)}</p>
+            </section>
+            <section class="panel">
+              <h2 class="panel-title">Your Verdict (Blind Until Submitted)</h2>
+              <div class="choice-grid" id="btChoices">
+                ${c.answer_options.map(o => `<button type="button" class="choice-card ${currentGuess === o.id ? "selected" : ""}" data-bopt="${esc(o.id)}" ${revealed ? "disabled" : ""}><span class="mono" style="font-weight:700;">${esc(o.id)}</span><span>${esc(o.text)}</span></button>`).join("")}
+              </div>
+              ${revealed ? `
+                <div class="panel" style="margin-top:12px;background:var(--surface-secondary);">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                    <span class="sci-badge ${userRight ? "sci-feasible" : "sci-blocked"}">${userRight ? "✓ You Matched Exact Proof!" : "× You Missed Exact Proof"}</span>
+                    <span class="sci-badge ${rev.vlm_correct ? "sci-feasible" : "sci-blocked"}">Archived ${esc(rev.vlm_model_id || "VLM")}: ${esc(rev.vlm_answer || "—")} (${rev.vlm_correct ? "Correct" : "Failed"})</span>
+                  </div>
+                  <div style="font-size:12.5px;display:grid;gap:4px;">
+                    <div><strong>Dual-Engine Certified Answer:</strong> <span class="mono">${esc(rev.reference_answer)}</span></div>
+                    <div><strong>Exact Signed Margin:</strong> <span class="mono">${rev.signed_margin_mm ?? "—"} mm</span> · Template: <span class="mono">${esc(rev.template)}</span></div>
+                    <div class="muted" style="font-size:11.5px;margin-top:4px;">${esc(data.disclaimer)}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                  ${idx < data.cases.length - 1 ? '<button class="btn btn-primary" id="btNextBtn">Next Challenge →</button>' : '<button class="btn btn-primary" id="btRestartBtn">Play Again</button>'}
+                  <button class="btn btn-outline" id="btInspectPacer">Inspect in PACER Studio</button>
+                </div>
+              ` : '<p class="muted" style="font-size:12.5px;">Select an option above to lock in your answer and reveal both the archived Frontier VLM response and the exact dual-engine geometric proof.</p>'}
+            </section>
+          </div>`;
+        el.querySelectorAll("[data-bopt]").forEach(b => b.onclick = () => {
+          if (currentGuess !== null) return;
+          currentGuess = b.dataset.bopt;
+          answered += 1;
+          if (currentGuess === rev.reference_answer) userScore += 1;
+          if (rev.vlm_correct) vlmScore += 1;
+          draw();
+        });
+        const nxt = document.getElementById("btNextBtn");
+        if (nxt) nxt.onclick = () => { idx += 1; currentGuess = null; draw(); };
+        const rst = document.getElementById("btRestartBtn");
+        if (rst) rst.onclick = () => { idx = 0; userScore = 0; vlmScore = 0; answered = 0; currentGuess = null; draw(); };
+        const ip = document.getElementById("btInspectPacer");
+        if (ip) ip.onclick = () => navigate("pacer-studio");
+      };
+      draw();
+    } catch (e) {
+      el.innerHTML = formatActionableError(e, "loading Beat the AI Challenge");
+    }
   }
 
   /* 12. HUMAN REVIEW QUALITY LAB */

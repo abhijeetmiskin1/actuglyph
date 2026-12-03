@@ -1573,3 +1573,21 @@ def shortcut_audit_ir_verify_route(req: PhysicalIRVerifyRequest) -> Dict[str, An
         req.predicted_ir,
         margin_tolerance_mm=req.margin_tolerance_mm,
     )
+
+
+@router.get("/challenge/cases")
+def beat_the_ai_cases_route(limit: int = Query(default=6, ge=1, le=12)) -> Dict[str, Any]:
+    from actuglyph.twin.hackathon_showcase import load_beat_the_ai_challenges
+
+    return load_beat_the_ai_challenges(REPO_ROOT, limit=limit)
+
+
+@router.get("/export/hf-eval-pack/{dataset_name}")
+def export_hf_eval_pack_route(dataset_name: str) -> Dict[str, Any]:
+    from actuglyph.twin.hackathon_showcase import build_hf_eval_export
+
+    dname = _safe_id(dataset_name)
+    try:
+        return build_hf_eval_export(REPO_ROOT, dname)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))

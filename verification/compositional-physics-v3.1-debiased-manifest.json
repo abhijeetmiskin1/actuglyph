@@ -1,0 +1,33 @@
+{
+  "accepted_tasks": 80,
+  "actuglyph_version": "1.5.0-rc.17",
+  "all_outbound_payloads_blindshield_clean": true,
+  "answer_letter_balance": {
+    "A": 40,
+    "B": 40
+  },
+  "benchmark_id": "actuglyph-compositional-physics-v3.1-debiased",
+  "blindshield_failures": 0,
+  "canonical_core_topologies": 60,
+  "canonical_label_invariant_action_structures": 32,
+  "canonical_label_invariant_dependency_graphs": 20,
+  "created_at_utc": "2026-12-03T18:19:20Z",
+  "cross_partition_contamination_clean": true,
+  "derived_from_preserved_cohort": "actuglyph-compositional-physics-v3-clean",
+  "outcome_balance": {
+    "BLOCKED": 40,
+    "FEASIBLE": 40
+  },
+  "overlap_with_v1_and_v2": 0,
+  "partition_counts": {
+    "CONFIRMATION": 20,
+    "DEV": 20,
+    "DISCOVERY": 20,
+    "EVAL_LOCKED": 20
+  },
+  "private_records_sha256": "b87e001b5d6917bdd5922ab1da5f18947418084b627e7752d9c5798b72c24df5",
+  "public_tasks_sha256": "5aa78aaaa9d24c903743c7c76f00e5b89eebbe4cbf045b6b09999e9a5556d08a",
+  "shortcut_audit_classification": "STRONG_VISUAL_NECESSITY",
+  "skipped_overlap_with_historical": 0,
+  "visual_necessity_anti_shortcut_score": 1.0
+}
