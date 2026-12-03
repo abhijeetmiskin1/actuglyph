@@ -1,3 +1,3 @@
 """ActuGlyph — Certified Physical Intelligence Lab (TwinLab 3D Edition)."""
 
-__version__ = "1.5.0-rc.17"
+__version__ = "1.5.0-rc.18"

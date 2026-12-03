@@ -1128,10 +1128,10 @@
     }));
     const mechBars = m ? Object.entries(m.per_mechanism_accuracy).map(([k, v]) => ({ label: k, value: v.accuracy, denom: `${v.correct}/${v.n}`, tone: v.accuracy >= 0.6 ? "feasible" : "blocked" })) : [];
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">FrontierMap — Physical Intelligence Fingerprint</h1><p class="page-subtitle">Unmeasured dimensions remain explicitly marked "Not evaluated" — never conflated with zero competence</p></div></div>
+      <div class="page-header"><div><h1 class="page-title">FrontierMap — Physical Intelligence Fingerprint</h1><p class="page-subtitle">10-axis radar &amp; exact-denominator breakdown — unmeasured dimensions remain explicitly marked "Not evaluated"</p></div></div>
       <div class="grid-2">
-        <section class="panel"><h2 class="panel-title">10-Dimension Model Capability Measurement (${esc(fp.model_ids ? fp.model_ids.join(", ") : "None")})</h2>${window.AGCharts.renderMetricBars(dimBars, "10-dimension fingerprint")}</section>
-        <section class="panel"><h2 class="panel-title">Per-Mechanism Accuracy (Exact Denominators)</h2>${window.AGCharts.renderMetricBars(mechBars, "Mechanism accuracy")}</section>
+        <section class="panel"><div class="panel-head"><h2 class="panel-title">10-Axis Scientific Radar Fingerprint</h2><span class="sci-badge sci-info">Blue = Measured · Dashed Amber = Unmeasured</span></div>${window.AGCharts.renderRadarFingerprintSVG(fp.dimensions || [])}</section>
+        <section class="panel"><h2 class="panel-title">Per-Mechanism Accuracy (Exact Denominators)</h2>${window.AGCharts.renderMetricBars(mechBars, "Mechanism accuracy")}<h2 class="panel-title" style="margin-top:16px;">Dimension Breakdown (${esc(fp.model_ids ? fp.model_ids.join(", ") : "None")})</h2>${window.AGCharts.renderMetricBars(dimBars, "10-dimension fingerprint")}</section>
       </div>`;
   }
 
@@ -1198,6 +1198,9 @@
         const rev = c.reveal;
         const revealed = currentGuess !== null;
         const userRight = revealed && currentGuess === rev.reference_answer;
+        const progPct = Math.round(((idx + (revealed ? 1 : 0)) / data.cases.length) * 100);
+        const userPct = answered ? Math.round((userScore / answered) * 100) : 0;
+        const vlmPct = answered ? Math.round((vlmScore / answered) * 100) : 0;
         el.innerHTML = `
           <div class="page-header">
             <div>
@@ -1206,10 +1209,15 @@
             </div>
             <div class="header-actions">
               <span class="sci-badge sci-uncertain">${esc(data.evidence_tier)}</span>
-              <span class="sci-badge sci-feasible">You: ${userScore}/${answered}</span>
-              <span class="sci-badge sci-blocked">Frontier VLM: ${vlmScore}/${answered}</span>
+              <button class="btn btn-emerald btn-sm" id="btGoTwin">Open 3D TwinLab →</button>
             </div>
           </div>
+          <div class="ag-gauge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+            ${window.AGCharts.renderGaugeRingSVG(userPct, "Your Physical Accuracy", `${userScore} / ${answered} matched exact proof`, "#10B981", `${userScore}/${answered}`)}
+            ${window.AGCharts.renderGaugeRingSVG(vlmPct, "Archived Frontier VLM", `${rev.vlm_model_id || "gemini-3.5-flash-lite"} on same cases`, "#F43F5E", `${vlmScore}/${answered}`)}
+            ${window.AGCharts.renderGaugeRingSVG(progPct, "Challenge Progress", `Case ${idx + 1} of ${data.cases.length} (${esc(c.mechanism)})`, "#8B5CF6", `${progPct}%`)}
+          </div>
+          <div class="ag-progress-track" style="margin-bottom:14px;"><div class="ag-progress-fill" style="width:${progPct}%;"></div></div>
           <div class="grid-2">
             <section class="panel">
               <div class="panel-head"><strong>Challenge ${idx + 1} / ${data.cases.length} · <span class="mono">${esc(c.task_id)}</span></strong><span class="sci-badge sci-info">${esc(c.mechanism)}</span></div>
@@ -1222,7 +1230,7 @@
                 ${c.answer_options.map(o => `<button type="button" class="choice-card ${currentGuess === o.id ? "selected" : ""}" data-bopt="${esc(o.id)}" ${revealed ? "disabled" : ""}><span class="mono" style="font-weight:700;">${esc(o.id)}</span><span>${esc(o.text)}</span></button>`).join("")}
               </div>
               ${revealed ? `
-                <div class="panel" style="margin-top:12px;background:var(--surface-secondary);">
+                <div class="panel" style="margin-top:12px;background:var(--surface-secondary);border-left:4px solid ${userRight ? "#10B981" : "#F43F5E"};">
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                     <span class="sci-badge ${userRight ? "sci-feasible" : "sci-blocked"}">${userRight ? "✓ You Matched Exact Proof!" : "× You Missed Exact Proof"}</span>
                     <span class="sci-badge ${rev.vlm_correct ? "sci-feasible" : "sci-blocked"}">Archived ${esc(rev.vlm_model_id || "VLM")}: ${esc(rev.vlm_answer || "—")} (${rev.vlm_correct ? "Correct" : "Failed"})</span>
@@ -1233,13 +1241,14 @@
                     <div class="muted" style="font-size:11.5px;margin-top:4px;">${esc(data.disclaimer)}</div>
                   </div>
                 </div>
-                <div style="display:flex;gap:8px;margin-top:12px;">
-                  ${idx < data.cases.length - 1 ? '<button class="btn btn-primary" id="btNextBtn">Next Challenge →</button>' : '<button class="btn btn-primary" id="btRestartBtn">Play Again</button>'}
-                  <button class="btn btn-outline" id="btInspectPacer">Inspect in PACER Studio</button>
+                <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                  ${idx < data.cases.length - 1 ? '<button class="btn btn-gradient" id="btNextBtn">Next Challenge →</button>' : '<button class="btn btn-gradient" id="btRestartBtn">Play Again</button>'}
+                  <button class="btn btn-violet" id="btInspectPacer">Inspect in PACER Studio</button>
                 </div>
               ` : '<p class="muted" style="font-size:12.5px;">Select an option above to lock in your answer and reveal both the archived Frontier VLM response and the exact dual-engine geometric proof.</p>'}
             </section>
           </div>`;
+        const goTwin = document.getElementById("btGoTwin"); if (goTwin) goTwin.onclick = () => navigate("twinlab");
         el.querySelectorAll("[data-bopt]").forEach(b => b.onclick = () => {
           if (currentGuess !== null) return;
           currentGuess = b.dataset.bopt;
