@@ -97,11 +97,19 @@ from actuglyph.twin.discovery_campaign import (
     evaluate_hypothesis,
     extract_failure_fingerprints,
     list_research_campaigns,
+    record_dispatch_outcome,
     reserve_campaign_budget,
     synthesize_targeted_tasks,
     transition_campaign_status,
     validate_campaign_integrity,
     verify_partition_isolation,
+)
+from actuglyph.twin.regression_and_mutations import (
+    compose_and_verify_mutation_chain,
+    create_regression_case,
+    discover_2d_boundary_map,
+    evaluate_regression_case,
+    list_regression_cases,
 )
 from actuglyph.twin.scene_dna import (
     check_cross_partition_contamination,
@@ -221,7 +229,13 @@ __all__ = [
     "compute_3d_scene_dna",
     "compute_discovery_comparison_metrics",
     "compute_scene_distance",
+    "compose_and_verify_mutation_chain",
     "compute_scene_dna",
+    "create_regression_case",
+    "discover_2d_boundary_map",
+    "evaluate_regression_case",
+    "list_regression_cases",
+    "record_dispatch_outcome",
     "create_hypothesis",
     "create_research_campaign",
     "evaluate_hypothesis",

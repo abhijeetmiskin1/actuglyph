@@ -47,11 +47,19 @@ from actuglyph.twin.discovery_campaign import (
     evaluate_hypothesis,
     extract_failure_fingerprints,
     list_research_campaigns,
+    record_dispatch_outcome,
     reserve_campaign_budget,
     synthesize_targeted_tasks,
     transition_campaign_status,
     validate_campaign_integrity,
     verify_partition_isolation,
+)
+from actuglyph.twin.regression_and_mutations import (
+    compose_and_verify_mutation_chain,
+    create_regression_case,
+    discover_2d_boundary_map,
+    evaluate_regression_case,
+    list_regression_cases,
 )
 from actuglyph.twin.scenario_studio import (
     arena_request_view,
@@ -1187,5 +1195,116 @@ def run_autopilot_route(req: AutopilotRunRequest) -> Dict[str, Any]:
 def run_frontier_fixture_route(budget: int = Query(default=9, ge=3, le=18)) -> Dict[str, Any]:
     try:
         return run_adaptive_vs_random_fixture_comparison(CAMPAIGN_DIR, budget=budget)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+REGRESSION_DIR = REPO_ROOT / "runs" / "regressions"
+
+
+class DispatchOutcomeRequest(BaseModel):
+    idempotency_key: str
+    outcome: str
+    is_correct: Optional[bool] = None
+
+
+class RegressionCreateRequest(BaseModel):
+    source_model_id: str = "gemini:gemini-3.5-flash-lite"
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = 6.0
+    failure_signature: str = "clearance_misunderstanding"
+    original_model_answer: str = "B"
+    repeatability_trials: str = "3/3"
+    notes: str = ""
+
+
+class RegressionEvalRequest(BaseModel):
+    candidate_model_id: str
+    candidate_answer: Optional[str] = None
+    transport_error: bool = False
+
+
+class MutationChainRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    target_margin_mm: float = 6.0
+    mutations: List[Dict[str, Any]]
+
+
+class Boundary2DRequest(BaseModel):
+    template: str = "battery_bay"
+    seed: int = 42
+    margins_mm: List[float] = Field(default_factory=lambda: [-6.0, -2.0, 2.0, 6.0])
+    shift_dx_mm: List[float] = Field(default_factory=lambda: [-4.0, 0.0, 4.0])
+
+
+@router.post("/campaigns/{campaign_id}/dispatch-outcome")
+def record_dispatch_outcome_route(campaign_id: str, req: DispatchOutcomeRequest) -> Dict[str, Any]:
+    cid = _safe_id(campaign_id)
+    try:
+        return record_dispatch_outcome(CAMPAIGN_DIR, cid, req.idempotency_key, req.outcome, is_correct=req.is_correct)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/regressions")
+def create_regression_route(req: RegressionCreateRequest) -> Dict[str, Any]:
+    try:
+        return create_regression_case(
+            REGRESSION_DIR,
+            source_model_id=req.source_model_id,
+            template=req.template,
+            seed=req.seed,
+            target_margin_mm=req.target_margin_mm,
+            failure_signature=req.failure_signature,
+            original_model_answer=req.original_model_answer,
+            repeatability_trials=req.repeatability_trials,
+            notes=req.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/regressions")
+def list_regressions_route() -> Dict[str, Any]:
+    return {"regressions": list_regression_cases(REGRESSION_DIR)}
+
+
+@router.post("/regressions/{regression_id}/evaluate")
+def evaluate_regression_route(regression_id: str, req: RegressionEvalRequest) -> Dict[str, Any]:
+    rid = _safe_id(regression_id)
+    try:
+        return evaluate_regression_case(
+            REGRESSION_DIR,
+            rid,
+            candidate_model_id=req.candidate_model_id,
+            candidate_answer=req.candidate_answer,
+            transport_error=req.transport_error,
+        )
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Regression case not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/mutations/compose")
+def compose_mutations_route(req: MutationChainRequest) -> Dict[str, Any]:
+    try:
+        return compose_and_verify_mutation_chain(
+            template=req.template, seed=req.seed, target_margin_mm=req.target_margin_mm, mutations=req.mutations
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/boundary/map-2d")
+def discover_2d_boundary_route(req: Boundary2DRequest) -> Dict[str, Any]:
+    try:
+        return discover_2d_boundary_map(
+            template=req.template, seed=req.seed, margins_mm=req.margins_mm, shift_dx_mm=req.shift_dx_mm
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

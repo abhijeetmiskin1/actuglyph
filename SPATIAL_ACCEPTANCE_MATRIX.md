@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.6 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
+# ActuGlyph v1.5.0-rc.7 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
 Consolidated authoritative index (`74` rows covering all `78` unique gate IDs, with `P02–P06` grouped into 1 row).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium browser acceptance `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47` with zero frontend changes in `rc.6`; held at `v1.5.0-rc.6` pending external VLM credentials `S05`/`S06`/`D08`, real human review `S09`, and host Docker build).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (`S09` explicitly `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING`; host Chromium `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47` with zero frontend changes in `rc.6`/`rc.7`; held at `v1.5.0-rc.7` pending external VLM credentials `S05`/`S06`/`D08` and host Docker build).
 
 ## Engineering Gates (`E01–E15`)
 
@@ -56,7 +56,7 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium brow
 | **S06** | Actual active-observation evaluation | **BLOCKED** | Requires fresh authorized VLM credential (blind Arena & separate-denominator metrics ready) |
 | **S07** | Honest metric reporting | **PASS** | Separate denominators verified in `compute_protocol_metrics` & `compute_evaluation_metrics` |
 | **S08** | Genuine failure investigation | **PASS** | Archived real CounterForge (`[5,0,20,7]->[4,0,16,6]`) & FaultTrace (`verification/live-failure-investigation-v1.0.0.json`) served as `RECORDED_REAL_INFERENCE` |
-| **S09** | Fresh human visual validation | **BLOCKED** | Historical 20/20 `A` audit flagged `POTENTIALLY_COMPROMISED_BY_DEFAULT_SELECTION`; fresh balanced 20-item cohort `blind_review_fresh_v3.jsonl` ready for human reviewers |
+| **S09** | Fresh human visual validation | **BLOCKED (DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING)** | Owner explicitly deferred human validation for later; fresh balanced 20-item blind cohort `runs/human-audit/blind_review_fresh_v3.jsonl` ready (zero fabricated reviews) |
 | **S10** | Reproducible evidence | **PASS** | Content-addressed hashes, provenance sidecars, `scripts/resume_acceptance.py` verified |
 
 ## Competition Gates (`C01–C08`)

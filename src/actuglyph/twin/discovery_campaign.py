@@ -241,6 +241,58 @@ def reserve_campaign_budget(
         }
 
 
+def record_dispatch_outcome(
+    campaigns_dir: Path,
+    campaign_id: str,
+    idempotency_key: str,
+    outcome: str,
+    is_correct: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Record post-reservation provider dispatch outcome atomically (Directive 19 Sec 9).
+
+    Guarantees that `AMBIGUOUS_TIMEOUT` or `TRANSPORT_ERROR` after reservation NEVER silently
+    restores/refunds `remaining_budget`, preserving conservative budget accounting under crashes.
+    """
+    valid_outcomes = ("COMPLETED_VALID", "AMBIGUOUS_TIMEOUT", "TRANSPORT_ERROR", "HTTP_429")
+    if outcome not in valid_outcomes:
+        raise ValueError(f"outcome must be one of {valid_outcomes}")
+    cid = _validate_campaign_id(campaign_id)
+    with _campaign_lock(campaigns_dir, cid):
+        cpath, camp = _load_validated_campaign(campaigns_dir, cid)
+        usage = camp["usage"]
+        if idempotency_key not in usage.get("seen_idempotency_keys", []):
+            raise ValueError(f"Unknown reservation idempotency_key '{idempotency_key}'")
+        dispatch_log: Dict[str, Any] = usage.setdefault("dispatch_outcomes", {})
+        if idempotency_key in dispatch_log:
+            return {"recorded": False, "duplicate_outcome": True, "outcome": dispatch_log[idempotency_key]}
+
+        usage["requests_attempted"] += 1
+        if outcome == "COMPLETED_VALID":
+            usage["completed_responses"] += 1
+            usage["valid_responses"] += 1
+            if is_correct is False:
+                usage["verified_failures"] += 1
+        else:
+            usage["transport_errors"] += 1
+            # Explicitly NEVER refund `remaining_budget` on ambiguous timeout or transport failure
+
+        entry = {
+            "outcome": outcome,
+            "is_correct": is_correct,
+            "budget_refunded": False,
+            "recorded_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        dispatch_log[idempotency_key] = entry
+        camp["modified_at_utc"] = entry["recorded_at_utc"]
+        _atomic_write_json(cpath, camp)
+        return {
+            "recorded": True,
+            "duplicate_outcome": False,
+            "remaining_budget": usage["remaining_budget"],
+            "outcome": entry,
+        }
+
+
 def transition_campaign_status(campaigns_dir: Path, campaign_id: str, action: str) -> Dict[str, Any]:
     """Support pause, resume, and cancel lifecycle transitions atomically (N11)."""
     if action not in ("pause", "resume", "cancel"):
