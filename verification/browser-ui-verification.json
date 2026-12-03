@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "captured_count": 14,
+  "captured": [
+    "01-overview-white.png",
+    "02-world-lab-gold.png",
+    "03-proof-lab-silver.png",
+    "04-model-arena-classic.png",
+    "05-failure-microscope-rgb.png",
+    "06-causal-matrix.png",
+    "07-boundary-atlas.png",
+    "08-intervention-iq.png",
+    "09-advanced-intelligence.png",
+    "10-dataset-hub.png",
+    "11-human-review.png",
+    "12-settings.png",
+    "13-jury-mode.png",
+    "14-mobile.png"
+  ],
+  "console_errors": []
+}

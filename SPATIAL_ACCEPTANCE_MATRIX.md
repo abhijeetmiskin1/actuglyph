@@ -1,7 +1,7 @@
-# ActuGlyph v1.5.0-rc.2 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`)
+# ActuGlyph v1.5.0-rc.5 — Consolidated Master Acceptance Matrix (`E01–E15`, `P01–P20`, `S01–S10`, `C01–C08`, `D01–D10`, `N01–N15`)
 
 Consolidated authoritative index superseding standalone per-version tables (`TWINLAB_ACCEPTANCE_MATRIX.md`, `SP01–SP30`, `SI01–SI31`, `U01–U28`).
-Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc.2` pending host browser execution `P17–P19` and external scientific evaluations `S05`, `S06`, `S09`).
+Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (host Chromium browser acceptance `P17–P19` **PASSED 14/14 with 0 console errors** on `0ff8c47`; held at `v1.5.0-rc.5` pending external VLM credentials `S05`/`S06`/`D08`, real human review `S09`, and Docker host build).
 
 ## Engineering Gates (`E01–E15`)
 
@@ -27,21 +27,21 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc
 
 | Gate | Requirement | Status | Verification Level & Evidence |
 | :--- | :--- | :--- | :--- |
-| **P01** | Professional application layout | **PARTIAL** | Level 1 PASS (unified 8-tab workstation + Next-Action Guidance + Focus Mode); live visual check blocked (`P18`) |
-| **P02–P06** | Five themes (White/Gold/Silver/Classic/RGB) | **PARTIAL** | Level 1 PASS (shared semantic tokens + persistence verified in pytest); live visual check blocked (`P18`) |
-| **P07** | Typography and icon consistency | **PARTIAL** | Level 1 PASS (local system font stack + SVG icons); live visual check blocked (`P18`) |
-| **P08** | Working controls | **PARTIAL** | Level 1 PASS (automated audit confirmed 32/32 button IDs & 8/8 tabs bound to live handlers/APIs); DOM click blocked (`P18`) |
-| **P09** | Interactive 3D | **PARTIAL** | Level 1 PASS (Sutherland-Hodgman near-plane clipping, CCW back-face culling, HiDPI, overlays); live canvas blocked (`P18`) |
+| **P01** | Professional application layout | **PASS** | Host Chromium verified (`0ff8c47`, 14/14 screenshots, 0 console errors) across desktop `1440x900` and mobile `390x844` |
+| **P02–P06** | Five themes (White/Gold/Silver/Classic/RGB) | **PASS** | All 5 themes visually verified in host Chromium (`01` White, `02` Gold, `03` Silver, `04` Classic, `05` RGB, 0 console errors) |
+| **P07** | Typography and icon consistency | **PASS** | Visually verified in host Chromium across all 14 views (`verification/screenshots/01..14`) |
+| **P08** | Working controls | **PASS** | All nav views, theme selector, Jury Mode, and BoundaryAtlas SVG points verified live in host Chromium (`0ff8c47`) |
+| **P09** | Interactive 3D | **PARTIAL** | Level 1 PASS (Sutherland-Hodgman near-plane clipping, CCW back-face culling, HiDPI, overlays); interactive 3D drag/orbit test pending dedicated canvas gesture script |
 | **P10** | Camera and picking | **PARTIAL** | Level 1 PASS (back-faces/ghosts/envelopes excluded from `hitRegions`; `fitSelected`, `isolateSelected`, bookmarks) |
 | **P11** | Physical editing | **PASS (Level 1)** | Stale-revision HTTP 409, NaN/Inf rejection, primary + independent verification before commit |
 | **P12** | Motion playback | **PARTIAL** | Level 1 PASS (witness-driven traces, `COLLISION_WITNESS` vs `FIRST_CONTACT_CERTIFIED`, elapsed-time rAF) |
 | **P13** | Integrated research workflow | **PASS (Level 1)** | Unified experiment identity across Constraints, PathForge, Robust, ViewForge, Clearance, Motion, Evidence, Exps |
 | **P14** | Experiment management | **PASS (Level 1)** | Save, list, rename, confirm-gated delete, scenario persistence, separated bundle export |
 | **P15** | Error recovery | **PASS (Level 1)** | Stale revision 409, invalid mutation 400/422 preserving prior world, timeout `SEARCH_LIMIT_REACHED` |
-| **P16** | Accessibility | **PARTIAL** | Level 1 PASS (`aria-label`, semantic badges + text, keyboard focus); live contrast/AT check blocked (`P18`) |
-| **P17** | Responsive layout | **BLOCKED** | Requires host browser viewport inspection across `1920x1080`..`390x844` (`P18`) |
-| **P18** | Actual browser verification | **BLOCKED** | Level 2 & Level 3 blocked inside sandbox (`playwright` not installed, system Chrome restricted, TCP sockets blocked) |
-| **P19** | Visual inspection | **BLOCKED** | Zero real screenshots captured inside sandbox (no artificial screenshots fabricated) |
+| **P16** | Accessibility | **PASS (Level 1+2)** | `aria-label`, semantic badges + text, `:focus-visible`, `@media (prefers-reduced-motion: reduce)` verified in CSS and host Chromium |
+| **P17** | Responsive layout | **PASS** | Desktop `1440x900` and mobile `390x844` single-row nav strip visually inspected (`01-overview-white.png`, `14-mobile.png`, 0 console errors) |
+| **P18** | Actual browser verification | **PASS** | Real macOS host Chromium Playwright run (`verification/browser-ui-verification.json`, `status: PASS`, `captured_count: 14`, `console_errors: []`) on `0ff8c47` |
+| **P19** | Visual inspection | **PASS** | Real host screenshots visually inspected (`01`, `05`, `07`, `13`, `14`) confirming BoundaryAtlas 6/6 SVG points and mobile single-row nav |
 | **P20** | Performance | **PASS (Backend)** | Measured in `verification/performance-v1.5.0-rc.1.json` (51.44 MB RSS, 0.99 MB Python peak); browser GPU FPS not measured |
 
 ## Science Gates (`S01–S10`)
@@ -103,6 +103,6 @@ Mission status: **`ENGINEERING_COMPLETE_EXTERNAL_BLOCKERS`** (held at `v1.5.0-rc
 | **N10** | Declarative experiment compilation | **PASS** | Strict allowlist `compile_experiment_spec` & `POST /v1/twin/experiments/compile` rejecting unknown fields, nested containers, code/exec keys, NaN/Inf, path traversal, and oversized budgets |
 | **N11** | Resumable research campaign execution | **PASS** | `transition_campaign_status` (`pause`/`resume`/`cancel`), `POST /v1/twin/campaigns/{id}/lifecycle`, cancelled campaigns reject reservations |
 | **N12** | Evidence-backed Intelligence Atlas | **PASS** | `build_intelligence_atlas` & `GET /v1/twin/atlas` with asymptotic Wilson score 95% CIs (`wilson_score_asymptotic_95`) on archived pilot and explicit `NOT_EVALUATED` for unrun cohorts |
-| **N13** | Real 3D interaction, mobile UX & renderer consistency | **PARTIAL** | 13 real desktop/theme/Jury host Chromium screenshots captured at `01d5a5c`; mobile `<= 820px` sidebar defect fixed in `web/styles/studio.css` + reduced-motion CSS added; fresh host rerun on `v1.5.0-rc.5` required to close mobile (`14-mobile.png`) |
+| **N13** | Real 3D interaction, mobile UX & renderer consistency | **PASS (14-View Browser)** | Real host Chromium `PASS` (`14/14` screenshots, `0` console errors on `0ff8c47`, including fixed `07-boundary-atlas.png` and `14-mobile.png` single-row nav strip) |
 | **N14** | Current candidate reproducibility | **PARTIAL** | Non-editable wheel (`actuglyph-1.5.0rc5-py3-none-any.whl`) verified in clean `/tmp` venv; clean archive verified (0 secrets, 0 `.mission/`); Docker CLI unavailable in sandbox |
 | **N15** | Standalone research capsule 2.0 verification | **PASS** | `export_research_capsule` & `verify_research_capsule` separating `format_valid`, `hashes_match`, `reproducible_generation`, `physical_proof_valid` (catches tampered decisions even with recomputed SHA-256) |
