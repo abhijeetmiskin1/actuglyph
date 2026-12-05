@@ -274,6 +274,7 @@
       settings: renderSettings,
     };
     (renderers[viewId] || renderOverview)(container);
+    if (typeof syncActuBotContext === "function") syncActuBotContext(viewId);
   }
 
   /* FIRST-RUN ONBOARDING MODAL */
@@ -577,16 +578,17 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     const hasLiveProvider = Boolean(h.real_model_evaluation_configured);
 
     el.innerHTML = `
-      <div class="page-header">
+      <section class="ag-tab-hero tone-violet">
         <div>
-          <h1 class="page-title">PACER Studio — Proof-Constrained Physical AI Testing</h1>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">9-LAYER CERTIFICATE · SHORTCUT AUDIT · PHASE SWEEPER</span>
+          <h1 class="page-title" style="font-size:23px;">PACER Studio — Proof-Constrained Physical AI Testing</h1>
           <p class="page-subtitle">Unified end-to-end PACER workflow with explicit provenance isolation, 9-layer certificate verification, and reduction audit</p>
         </div>
         <div class="header-actions">
           <span class="sci-badge ${p.mode === "OFFLINE_FIXTURE_VALIDATION" ? "sci-info" : p.mode === "ARCHIVED_MODEL_EVIDENCE" ? "sci-uncertain" : "sci-feasible"}" id="pacerModeBadge">${esc(p.mode)}</span>
-          <button class="btn btn-primary" id="pacerRunBtn" ${p.inFlight ? "disabled" : ""}>${p.inFlight ? "Running…" : "Run PACER Workflow"}</button>
+          <button class="btn btn-gradient" id="pacerRunBtn" ${p.inFlight ? "disabled" : ""}>${p.inFlight ? "Running…" : "Run PACER Workflow"}</button>
         </div>
-      </div>
+      </section>
 
       <div class="pipeline-bar" aria-label="PACER execution stages">
         ${stages.map((s, idx) => {
@@ -898,16 +900,17 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     const d = state.worldDraft;
     const sc = state.scene;
     el.innerHTML = `
-      <div class="page-header">
+      <section class="ag-tab-hero tone-cyan">
         <div>
-          <h1 class="page-title">World Lab 2D</h1>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">PARAMETRIC 2D MECHANISM GENERATOR</span>
+          <h1 class="page-title" style="font-size:23px;">World Lab 2D</h1>
           <p class="page-subtitle">Generate, mutate, and independently certify mechanical tasks with zero ground-truth leakage in public views</p>
         </div>
         <div class="header-actions">
-          <button class="btn btn-secondary" id="wlRandBtn">Random Seed</button>
-          <button class="btn btn-primary" id="wlGenBtn">Generate &amp; Verify</button>
+          <button class="btn btn-amber" id="wlRandBtn">Random Seed</button>
+          <button class="btn btn-gradient" id="wlGenBtn">Generate &amp; Verify</button>
         </div>
-      </div>
+      </section>
       <div class="world-layout">
         <section class="panel">
           <h2 class="panel-title">Mechanical Templates</h2>
@@ -952,9 +955,9 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
           <input id="wlMarginRange" type="range" min="-12" max="16" step="0.5" value="${d.margin}" style="width:100%;"/>
           <input class="input mono" id="wlMargin" type="number" step="0.5" value="${d.margin}" style="margin-top:6px;"/>
           <div style="display:grid;gap:6px;margin-top:14px;">
-            <button class="btn btn-secondary" id="wlFlipBtn" ${sc ? "" : "disabled"}>Flip Physical Constraint</button>
-            <button class="btn btn-secondary" id="wlRecolorBtn" ${sc ? "" : "disabled"}>Mutate Appearance Only</button>
-            <button class="btn btn-outline" id="wlProofBtn" ${sc ? "" : "disabled"}>Inspect in Proof Lab</button>
+            <button class="btn btn-rose" id="wlFlipBtn" ${sc ? "" : "disabled"}>Flip Physical Constraint</button>
+            <button class="btn btn-violet" id="wlRecolorBtn" ${sc ? "" : "disabled"}>Mutate Appearance Only</button>
+            <button class="btn btn-emerald" id="wlProofBtn" ${sc ? "" : "disabled"}>Inspect in Proof Lab →</button>
           </div>
         </section>
       </div>`;
@@ -1026,16 +1029,21 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     const w = state.witness;
     const isFeas = w.independent.decision === "FEASIBLE";
     el.innerHTML = `
-      <div class="page-header">
+      <section class="ag-tab-hero tone-emerald">
         <div>
-          <h1 class="page-title">Physical Proof Lab</h1>
+          <span class="sci-badge sci-feasible" style="margin-bottom:6px;">DUAL-ENGINE MATHEMATICAL PROOF</span>
+          <h1 class="page-title" style="font-size:23px;">Physical Proof Lab</h1>
           <p class="page-subtitle">Explanatory visualization of independently verified motion evidence (animation illustrates the proof; math establishes truth)</p>
         </div>
         <div class="header-actions">
           <span class="sci-badge ${isFeas ? "sci-feasible" : "sci-blocked"}">${isFeas ? "✓ Verified feasible" : "× Verified blocked"}</span>
           <span class="sci-badge ${w.certificate_valid ? "sci-feasible" : "sci-blocked"}">${w.certificate_valid ? "✓ Certificate valid" : "× Invalid"}</span>
         </div>
-      </div>
+      </section>
+      <section class="panel" style="border-top:3px solid #10B981;">
+        <div class="panel-head"><h2 class="panel-title">Parallel Dual-Engine Verification Flow</h2><span class="sci-badge ${w.agreed ? "sci-feasible" : "sci-blocked"}">${w.agreed ? "✓ Shapely + Exact SAT Agreed" : "× Disagreement"}</span></div>
+        ${window.AGCharts.renderDualSolverFlowSVG(w.primary.decision, w.independent.decision, w.agreed, w.certificate.certificate_hash)}
+      </section>
       <div class="panel">
         <div class="canvas-toolbar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -1087,20 +1095,25 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
   /* 4. CAUSALMATRIX */
   async function renderCausalMatrix(el) {
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">CausalMatrix (2×2 Physical × Appearance)</h1><p class="page-subtitle">Separates physical mutation sensitivity from geometry-preserving appearance invariance</p></div>
+      <section class="ag-tab-hero tone-rose">
+        <div>
+          <span class="sci-badge sci-blocked" style="margin-bottom:6px;">2×2 PHYSICAL × APPEARANCE FACTORIAL</span>
+          <h1 class="page-title" style="font-size:23px;">CausalMatrix (2×2 Physical × Appearance)</h1>
+          <p class="page-subtitle">Separates physical mutation sensitivity from geometry-preserving appearance invariance</p>
+        </div>
         <div class="header-actions">
           <select id="cmTpl" class="select" style="width:170px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
           <input id="cmSeed" class="input mono" type="number" value="42" style="width:90px;"/>
-          <button class="btn btn-primary" id="cmRunBtn">Generate 2×2 Family</button>
+          <button class="btn btn-gradient" id="cmRunBtn">Generate 2×2 Family</button>
           <button class="btn btn-outline" id="cmRevealBtn">Toggle References</button>
         </div>
-      </div>
+      </section>
       <div id="cmBody" class="panel"><p class="muted">Click "Generate 2×2 Family" to build a verified factorial family.</p></div>`;
     let reveal = false, lastData = null;
     const draw = () => {
       if (!lastData) return;
       document.getElementById("cmBody").innerHTML = `
+        ${window.AGCharts.renderCausalMatrixDiagramSVG(lastData.cells)}
         <div class="grid-2">${lastData.cells.map(c => `
           <div class="panel" style="margin:0;">
             <div class="panel-head">
@@ -1123,10 +1136,14 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
   /* 5. BOUNDARYATLAS */
   async function renderBoundaryAtlas(el) {
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">BoundaryAtlas</h1><p class="page-subtitle">O(log M) certified physical decision boundary discovery &amp; clickable sampled point inspector</p></div>
-        <div class="header-actions"><input id="baSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-primary" id="baRunBtn">Run Certified Sweep</button></div>
-      </div>
+      <section class="ag-tab-hero tone-blue">
+        <div>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">O(log M) CERTIFIED PHASE BOUNDARY DISCOVERY</span>
+          <h1 class="page-title" style="font-size:23px;">BoundaryAtlas</h1>
+          <p class="page-subtitle">Certified physical decision boundary discovery &amp; clickable sampled point inspector</p>
+        </div>
+        <div class="header-actions"><input id="baSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-gradient" id="baRunBtn">Run Certified Sweep</button></div>
+      </section>
       <div id="baOut" class="panel"><p class="muted">Running sweep…</p></div>`;
     const run = async () => {
       const d = await api("/v1/boundary-atlas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: parseInt(document.getElementById("baSeed").value, 10) || 42, include_nonmonotonic: true }) });
@@ -1160,16 +1177,21 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
   /* 6. INTERVENTIONIQ */
   async function renderInterventionIQ(el) {
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">InterventionIQ</h1><p class="page-subtitle">Independently verified minimum-cost physical modification over a finite candidate set (synthetic cost units)</p></div>
-        <div class="header-actions"><input id="iqSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-primary" id="iqRunBtn">Analyze Interventions</button></div>
-      </div>
+      <section class="ag-tab-hero tone-amber">
+        <div>
+          <span class="sci-badge sci-uncertain" style="margin-bottom:6px;">MINIMUM-COST PHYSICAL INTERVENTION</span>
+          <h1 class="page-title" style="font-size:23px;">InterventionIQ</h1>
+          <p class="page-subtitle">Independently verified minimum-cost physical modification over a finite candidate set (synthetic cost units)</p>
+        </div>
+        <div class="header-actions"><input id="iqSeed" class="input mono" type="number" value="42" style="width:90px;"/><button class="btn btn-amber" id="iqRunBtn">Analyze Interventions</button></div>
+      </section>
       <div id="iqOut" class="panel"><p class="muted">Analyzing…</p></div>`;
     const run = async () => {
       const d = await api("/v1/intervention-iq", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: parseInt(document.getElementById("iqSeed").value, 10) || 42, allow_tie: false }) });
       const cert = d.certificate;
       document.getElementById("iqOut").innerHTML = `
         <div class="panel-head"><strong>${esc(d.question)}</strong><span class="sci-badge sci-feasible">✓ ${esc(cert.optimality_status)} (Selected: ${esc(cert.selected_candidate_id)}, cost ${cert.selected_cost})</span></div>
+        ${window.AGCharts.renderInterventionCostChartSVG(d.options, cert.selected_candidate_id, cert.selected_cost)}
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Option</th><th>Declared Modification</th><th>Status</th></tr></thead><tbody>
           ${d.options.map(o => `<tr><td class="mono"><strong>${esc(o.id)}</strong></td><td>${esc(o.text)}</td><td>${o.id === cert.selected_candidate_id ? '<span class="sci-badge sci-feasible">✓ Proven Optimal</span>' : '<span class="sci-badge sci-untested">Evaluated</span>'}</td></tr>`).join("")}
         </tbody></table></div>`;
@@ -1181,7 +1203,13 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
   /* 7. ADVANCED PHYSICAL INTELLIGENCE */
   async function renderAdvancedSuite(el) {
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Advanced Physical Intelligence</h1><p class="page-subtitle">ActionReplay · ToleranceTwin · ViewQuest · Compositional Reasoning</p></div></div>
+      <section class="ag-tab-hero tone-violet">
+        <div>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">COMPOSITIONAL &amp; TOLERANCE SUITE</span>
+          <h1 class="page-title" style="font-size:23px;">Advanced Physical Intelligence</h1>
+          <p class="page-subtitle">ActionReplay · ToleranceTwin · ViewQuest · Compositional Reasoning</p>
+        </div>
+      </section>
       <div class="tab-bar">
         ${[["action-replay", "ActionReplay"], ["tolerance-twin", "ToleranceTwin"], ["viewquest", "ViewQuest"], ["composed", "Compositional Reasoning"]].map(([id, l]) => `<button class="tab-btn ${state.advancedTab === id ? "active" : ""}" data-atab="${id}">${l}</button>`).join("")}
       </div>
@@ -1193,7 +1221,7 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
       p.innerHTML = `<div class="grid-2"><div class="canvas-stage"><img src="${d.image_data_url}" alt="Service assembly"/></div><div><span class="sci-badge ${d.valid ? "sci-feasible" : "sci-blocked"}">${d.valid ? "✓ " : "× "}${esc(d.status)}</span><p class="muted" style="font-size:12.5px;">Strict JSON plan replay (no code execution).</p><pre class="code-box">${esc(JSON.stringify({ plan: d.plan_action_ids, valid: d.valid, status: d.status, failure_reason: d.failure_reason }, null, 2))}</pre></div></div>`;
     } else if (state.advancedTab === "tolerance-twin") {
       const d = await api("/v1/tolerance-twin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seed: 42 }) });
-      p.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Case</th><th>Min Margin (mm)</th><th>Max Margin (mm)</th><th>Certified Classification</th></tr></thead><tbody>
+      p.innerHTML = `${window.AGCharts.renderToleranceBandsSVG(d.cases)}<div class="table-wrap"><table class="data-table"><thead><tr><th>Case</th><th>Min Margin (mm)</th><th>Max Margin (mm)</th><th>Certified Classification</th></tr></thead><tbody>
         ${d.cases.map(c => `<tr><td class="mono">${esc(c.case_name)}</td><td class="mono">${c.certificate.minimum_margin_mm}</td><td class="mono">${c.certificate.maximum_margin_mm}</td><td><span class="sci-badge ${c.certificate.certified_classification === "ALWAYS_FEASIBLE" ? "sci-feasible" : c.certificate.certified_classification === "ALWAYS_BLOCKED" ? "sci-blocked" : "sci-uncertain"}">${esc(c.certificate.certified_classification)}</span></td></tr>`).join("")}
       </tbody></table></div>`;
     } else if (state.advancedTab === "viewquest") {
@@ -1237,10 +1265,18 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     const compRed = ((cf.original_complexity[0] - cf.reduced_complexity[0]) / cf.original_complexity[0] * 100).toFixed(0);
     const vertRed = ((cf.original_complexity[2] - cf.reduced_complexity[2]) / cf.original_complexity[2] * 100).toFixed(0);
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">Failure Microscope (CounterForge + FaultTrace)</h1><p class="page-subtitle">Recorded live investigation on ${esc(cf.model_id)} · Task ${esc(cf.source_task_id)} (${cf.requests_consumed + ft.requests_consumed} live requests, 0 mocks)</p></div>
+      <section class="ag-tab-hero tone-rose">
+        <div>
+          <span class="sci-badge sci-blocked" style="margin-bottom:6px;">COUNTERFORGE + FAULTTRACE · ARCHIVED REAL INFERENCE</span>
+          <h1 class="page-title" style="font-size:23px;">Failure Microscope (CounterForge + FaultTrace)</h1>
+          <p class="page-subtitle">Recorded live investigation on ${esc(cf.model_id)} · Task ${esc(cf.source_task_id)} (${cf.requests_consumed + ft.requests_consumed} live requests, 0 mocks)</p>
+        </div>
         <span class="sci-badge sci-blocked">× 3/3 Repeatable Failure</span>
-      </div>
+      </section>
+      <section class="panel" style="border-top:3px solid #F43F5E;">
+        <div class="panel-head"><h2 class="panel-title">CounterForge Complexity Reduction Funnel</h2><span class="sci-badge sci-info">-${compRed}% components · -${vertRed}% vertices</span></div>
+        ${window.AGCharts.renderCounterForgeReductionSVG(cf)}
+      </section>
       <div class="grid-2">
         <section class="panel">
           <div class="panel-head"><h2 class="panel-title">Original Failed Scene (${esc(cf.source_task_id)})</h2><span class="mono muted">${JSON.stringify(cf.original_complexity)}</span></div>
@@ -1604,7 +1640,13 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
   /* 12. HUMAN REVIEW QUALITY LAB */
   async function renderHumanReviewLab(el) {
     el.innerHTML = `
-      <div class="page-header"><div><h1 class="page-title">Human Review Quality Lab</h1><p class="page-subtitle">Distraction-free blind review (no pre-selected default option) + evaluator-only disagreement audit · S09: DEFERRED_BY_OWNER</p></div></div>
+      <section class="ag-tab-hero tone-amber">
+        <div>
+          <span class="sci-badge sci-uncertain" style="margin-bottom:6px;">BLIND AUDIT · S09 DEFERRED BY OWNER</span>
+          <h1 class="page-title" style="font-size:23px;">Human Review Quality Lab</h1>
+          <p class="page-subtitle">Distraction-free blind review (no pre-selected default option) + evaluator-only disagreement audit</p>
+        </div>
+      </section>
       <div class="tab-bar">
         <button class="tab-btn ${state.review.tab === "session" ? "active" : ""}" id="hrTabSess">Blind Review Session</button>
         <button class="tab-btn ${state.review.tab === "audit" ? "active" : ""}" id="hrTabAudit">Evaluator Disagreement Audit</button>
@@ -1760,10 +1802,14 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     };
 
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">Settings, Model Connectivity &amp; Diagnostics</h1><p class="page-subtitle">Five-theme design system, secure provider status (no secrets in localStorage), and safe diagnostic report export</p></div>
-        <button class="btn btn-secondary btn-sm" id="setCopyDiag">Copy Safe Diagnostic Report</button>
-      </div>
+      <section class="ag-tab-hero tone-blue">
+        <div>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">SYSTEM CONFIGURATION &amp; TELEMETRY</span>
+          <h1 class="page-title" style="font-size:23px;">Settings, Model Connectivity &amp; Diagnostics</h1>
+          <p class="page-subtitle">Five-theme design system, secure provider status (no secrets in localStorage), and safe diagnostic report export</p>
+        </div>
+        <button class="btn btn-gradient btn-sm" id="setCopyDiag">Copy Safe Diagnostic Report</button>
+      </section>
       <div class="grid-2">
         <section class="panel">
           <div class="panel-head"><h2 class="panel-title">Model Provider Connection Status</h2><span class="sci-badge ${h.real_model_evaluation_configured ? "sci-feasible" : "sci-uncertain"}">${h.real_model_evaluation_configured ? "✓ Provider Configured" : "Offline Mode"}</span></div>
@@ -1913,9 +1959,74 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     draw(); inp.focus();
   }
 
+  /* FLOATING CONTEXT-AWARE ACTUBOT RESEARCH COPILOT (v1.5.0-rc.22) */
+  const BOT_CONTEXTS = {
+    overview: { name: "Home & Overview", tip: "You have 789 independently verified tasks across 8 cohorts (including v3.1-debiased at VNAS 1.0). Try clicking any node on the 6-stage pipeline or launching Beat the AI!", chips: [["Play Beat the AI", () => navigate("beat-ai")], ["Open TwinLab 3D", () => navigate("twinlab")], ["VLA Safety Shield", () => navigate("future-lab")], ["Export Jury Dossier", () => exportJuryDossier()]] },
+    twinlab: { name: "TwinLab 3D", tip: "Drag to orbit, click parts to inspect, press Play for verified motion, or click Apply Verified Edit (-12 mm) to flip FEASIBLE → BLOCKED live.", chips: [["Compare 3D Twins", () => navigate("twin-compare")], ["Open PACER Studio", () => navigate("pacer-studio")], ["Switch to Gold Theme", () => { applyTheme("gold"); toast("Theme: Signature Gold"); }]] },
+    "twin-compare": { name: "TwinCompare 3D", tip: "Toggle Ghost Overlay to superimpose the Blocked (-6 mm) geometry over the Feasible (+6 mm) world with synchronized cameras.", chips: [["Back to TwinLab 3D", () => navigate("twinlab")], ["Open World Lab 2D", () => navigate("world-lab")]] },
+    "world-lab": { name: "World Lab 2D", tip: "Try Flip Physical Constraint (changes the certified answer) vs. Mutate Appearance Only (preserves geometry_hash byte-for-byte).", chips: [["Inspect Proof Lab", () => navigate("proof-lab")], ["Open CausalMatrix", () => navigate("causal-matrix")]] },
+    "proof-lab": { name: "Physical Proof Lab", tip: "Both isolated solvers (Shapely + Exact Fraction/SAT) independently verify the motion and bind it to a SHA-256 ProofCertificate.", chips: [["Run Phase Sweep", () => navigate("pacer-studio")], ["View Evidence Graph", () => navigate("evidence")]] },
+    "pacer-studio": { name: "PACER Studio", tip: "Run Offline PACER for 9-layer certificate verification, then scroll down for the 4-Condition Shortcut Audit & Live Phase-Transition Sweeper (-10 mm → +10 mm)!", chips: [["VLA Safety Shield", () => navigate("future-lab")], ["Play Beat the AI", () => navigate("beat-ai")]] },
+    "beat-ai": { name: "Beat the AI Challenge", tip: "Every case is a genuine archived gemini-3.5-flash-lite evaluation from runs/pilot (zero fabricated live outputs). Pick an option to reveal the math proof!", chips: [["Inspect Failure Microscope", () => navigate("failure-lab")], ["Open Model Arena", () => navigate("model-arena")]] },
+    "future-lab": { name: "Future Tech Lab (VLA)", tip: "Slide Clearance Margin below 0 mm to watch ActuGlyph's VLA Safety Shield intercept hardware collisions and generate an automated recovery plan, or export RLHF/DPO pairs!", chips: [["Run PACER Studio", () => navigate("pacer-studio")], ["Export HF JSONL", () => navigate("dataset-hub")]] },
+    "dataset-hub": { name: "Dataset Workbench", tip: "All 789 tasks across 8 cohorts are generated & certified locally — no external dataset download required! Select v3.1-debiased (VNAS 1.0) to export BlindShield-clean JSONL.", chips: [["Download DPO Pairs", () => navigate("future-lab")], ["Evidence Explorer", () => navigate("evidence")]] },
+    evidence: { name: "Evidence Explorer", tip: "Click any node on the animated Evidence Graph 3.0 DAG to inspect its SHA-256 digest and semantic validity, or click Export Jury Dossier for a printable report.", chips: [["Export Jury Dossier", () => exportJuryDossier()], ["Start Jury Demo", () => openJuryMode()]] },
+  };
+
+  function botAnswer(q) {
+    const t = q.toLowerCase();
+    if (t.includes("vnas") || t.includes("shortcut")) return "Our ShortcutAudit caught an A=80/80 option-order shortcut in historical v3-clean and generated compositional-physics-v3.1-debiased (A:40/B:40, VNAS = 1.00, 0 BlindShield leaks).";
+    if (t.includes("vla") || t.includes("robot") || t.includes("shield")) return "The Embodied VLA Safety Shield sits between a robot policy and actuator, proving clearance with both Shapely & Exact SAT in <1 ms and outputting ALLOW_ACTUATION or INTERCEPT_AND_BLOCK + a recovery plan.";
+    if (t.includes("dpo") || t.includes("rlhf") || t.includes("train")) return "Open Future Tech Lab (VLA) to export mathematically verified (prompt, chosen, rejected) RLHF/DPO preference pairs JSONL directly from any certified cohort.";
+    if (t.includes("cache") || t.includes("fast") || t.includes("speed")) return "Our content-addressed geometry_hash proof cache delivers a measured ~10.8× local speedup (17,500+ warm tasks/sec) at 100% cache hit rate.";
+    if (t.includes("dataset") || t.includes("data")) return "No external dataset is needed! ActuGlyph locally certifies 789 tasks across 8 cohorts (fixed-320, structural-generalization, comp-v1/v2/v3-clean/v3.1-debiased, smoke, pilot) and generates unlimited new worlds on demand.";
+    if (t.includes("s09") || t.includes("human")) return "Human Visual Validation (S09) is explicitly marked DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING, with a fresh blind cohort ready in Human Review Lab.";
+    if (t.includes("theme") || t.includes("color") || t.includes("rgb")) { applyTheme("rgb"); return "Switched you to Spectrum RGB! You can pick any of the 5 color palettes anytime from the top bar or Home hero."; }
+    if (t.includes("3d") || t.includes("twin")) { navigate("twinlab"); return "Opened TwinLab 3D! Drag to orbit, pick components, and press Play to inspect verified motion."; }
+    return "ActuGlyph combines two isolated geometric engines (Shapely + Exact Fraction/SAT), BlindShield 8-channel isolation, PACER failure discovery, 789 verified tasks, and an Embodied VLA Safety Shield. Try asking about VNAS, VLA Shield, DPO pairs, datasets, or themes!";
+  }
+
+  function syncActuBotContext(viewId) {
+    const lbl = document.getElementById("agBotContextLbl");
+    const body = document.getElementById("agBotBody");
+    const ctx = BOT_CONTEXTS[viewId] || { name: viewId, tip: "Explore verified geometry, interactive diagrams, and dual-engine proofs in this module.", chips: [["Home Dashboard", () => navigate("overview")], ["Future Tech Lab", () => navigate("future-lab")], ["Start Jury Demo", () => openJuryMode()]] };
+    if (lbl) lbl.textContent = `Context: ${ctx.name}`;
+    if (!body) return;
+    body.innerHTML = `
+      <div class="ag-bot-msg"><strong>${esc(ctx.name)}:</strong> ${esc(ctx.tip)}</div>
+      <div class="ag-bot-chips">${ctx.chips.map((c, i) => `<button type="button" class="ag-bot-chip" data-bchip="${i}">${esc(c[0])}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-bchip]").forEach((b, i) => b.onclick = () => ctx.chips[i][1]());
+  }
+
+  function initActuBot() {
+    const fab = document.getElementById("agBotFab");
+    const drawer = document.getElementById("agBotDrawer");
+    const closeBtn = document.getElementById("agBotClose");
+    const inp = document.getElementById("agBotInput");
+    const sendBtn = document.getElementById("agBotSend");
+    const body = document.getElementById("agBotBody");
+    if (!fab || !drawer) return;
+    fab.onclick = () => {
+      drawer.classList.toggle("open");
+      if (drawer.classList.contains("open")) { syncActuBotContext(state.view); inp?.focus(); }
+    };
+    if (closeBtn) closeBtn.onclick = () => drawer.classList.remove("open");
+    const submitQ = () => {
+      const q = (inp?.value || "").trim();
+      if (!q) return;
+      inp.value = "";
+      body.insertAdjacentHTML("beforeend", `<div class="ag-bot-msg user">${esc(q)}</div>`);
+      body.insertAdjacentHTML("beforeend", `<div class="ag-bot-msg">${esc(botAnswer(q))}</div>`);
+      body.scrollTop = body.scrollHeight;
+    };
+    if (sendBtn) sendBtn.onclick = submitQ;
+    if (inp) inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); submitQ(); } };
+  }
+
   async function boot() {
     loadPrefs();
     renderSidebar();
+    initActuBot();
     document.getElementById("themeSelect").onchange = e => { applyTheme(e.target.value); toast(`Theme: ${e.target.value}`); };
     document.getElementById("cmdTrigger").onclick = openCmdPalette;
     document.getElementById("modeToggleBtn").onclick = () => { applyUiMode(state.uiMode === "guided" ? "advanced" : "guided"); toast(`Mode: ${state.uiMode}`); };

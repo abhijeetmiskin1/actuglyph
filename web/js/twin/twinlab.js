@@ -25,23 +25,24 @@ window.AGTwinLabUI = (() => {
     let motionSteps = [{ type: "execute_world_action", parameters: {} }];
 
     el.innerHTML = `
-      <div class="page-header">
+      <section class="ag-tab-hero tone-emerald">
         <div>
-          <h1 class="page-title">Spatial Intelligence &amp; Active Perception Studio</h1>
+          <span class="sci-badge sci-feasible" style="margin-bottom:6px;">3D CAD WORKBENCH · DUAL-ENGINE CERTIFIED</span>
+          <h1 class="page-title" style="font-size:23px;">Spatial Intelligence &amp; Active Perception Studio</h1>
           <p class="page-subtitle">Unified 3D Twin · Constraint Studio · PathForge 2.0 · Robust Twin · ViewForge Multiview · Motion Composer</p>
         </div>
         <div class="header-actions">
-          <select id="tlTpl" class="select" style="width:150px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
-          <input id="tlSeed" class="input mono" type="number" value="42" style="width:72px;" aria-label="Seed"/>
-          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:64px;" title="Signed margin (mm)" aria-label="Signed margin"/>
-          <button class="btn btn-primary btn-sm" id="tlCreateBtn">Load Twin</button>
+          <select id="tlTpl" class="select" style="width:146px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option><option value="service_assembly">service_assembly</option></select>
+          <input id="tlSeed" class="input mono" type="number" value="42" style="width:68px;" aria-label="Seed"/>
+          <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:60px;" title="Signed margin (mm)" aria-label="Signed margin"/>
+          <button class="btn btn-emerald btn-sm" id="tlCreateBtn">Load Twin</button>
           <button class="btn btn-outline btn-sm" id="tlUndoBtn" disabled>Undo</button>
           <button class="btn btn-outline btn-sm" id="tlRedoBtn" disabled>Redo</button>
-          <button class="btn btn-secondary btn-sm" id="tlExportGltf" disabled>glTF</button>
-          <button class="btn btn-secondary btn-sm" id="tlExportGlb" disabled>GLB</button>
-          <button class="btn btn-outline btn-sm" id="tlSaveExp" disabled>Save Exp</button>
+          <button class="btn btn-violet btn-sm" id="tlExportGltf" disabled>glTF</button>
+          <button class="btn btn-cyan btn-sm" id="tlExportGlb" disabled>GLB</button>
+          <button class="btn btn-amber btn-sm" id="tlSaveExp" disabled>Save Exp</button>
         </div>
-      </div>
+      </section>
 
       <div id="tlGuidanceBar" class="panel" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
         <span><strong>Next Recommended Action:</strong> <span id="tlGuidanceTxt">Load a physical twin to begin.</span></span>
@@ -663,16 +664,20 @@ window.AGTwinLabUI = (() => {
     let lastDiffData = null;
 
     el.innerHTML = `
-      <div class="page-header">
-        <div><h1 class="page-title">TwinCompare 2.0 — Counterfactual 3D Comparison</h1><p class="page-subtitle">Synchronized dual 3D viewers with Ghost Overlay and separated Physical / Appearance / Verification diffs</p></div>
+      <section class="ag-tab-hero tone-cyan">
+        <div>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">COUNTERFACTUAL 3D DIFF ENGINE</span>
+          <h1 class="page-title" style="font-size:23px;">TwinCompare 2.0 — Counterfactual 3D Comparison</h1>
+          <p class="page-subtitle">Synchronized dual 3D viewers with Ghost Overlay and separated Physical / Appearance / Verification diffs</p>
+        </div>
         <div class="header-actions">
-          <select id="tcTpl" class="select" style="width:155px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option></select>
+          <select id="tcTpl" class="select" style="width:150px;"><option value="battery_bay">battery_bay</option><option value="motor_cradle">motor_cradle</option><option value="tool_station">tool_station</option></select>
           <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input id="tcSync" type="checkbox" checked/> Sync Cams</label>
           <label style="font-size:12px;display:flex;align-items:center;gap:4px;"><input id="tcGhost" type="checkbox"/> Ghost Overlay</label>
-          <button class="btn btn-primary btn-sm" id="tcRunBtn">Compare</button>
-          <button class="btn btn-outline btn-sm" id="tcCert3dBtn">Certified 3D Check</button>
+          <button class="btn btn-gradient btn-sm" id="tcRunBtn">Compare</button>
+          <button class="btn btn-emerald btn-sm" id="tcCert3dBtn">Certified 3D Check</button>
         </div>
-      </div>
+      </section>
       <div class="grid-2">
         <section class="panel"><div class="panel-head"><h2 class="panel-title">World A (Feasible +6 mm)</h2><span class="sci-badge sci-feasible" id="tcBadgeA">—</span></div><div class="canvas-stage"><canvas id="tcCanvasA" width="520" height="340" style="width:100%;height:320px;"></canvas></div></section>
         <section class="panel"><div class="panel-head"><h2 class="panel-title">World B (Blocked -6 mm)</h2><span class="sci-badge sci-blocked" id="tcBadgeB">—</span></div><div class="canvas-stage"><canvas id="tcCanvasB" width="520" height="340" style="width:100%;height:320px;"></canvas></div></section>

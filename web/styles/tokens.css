@@ -1,8 +1,9 @@
-/* ActuGlyph Research Studio Pro — Shared Design Tokens */
+/* ActuGlyph Research Studio Pro — Shared Design Tokens (v1.5.0-rc.22) */
 :root {
   /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-  --font-mono: "SFMono-Regular", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
 
   /* Spacing scale */
   --sp-1: 4px;
@@ -16,35 +17,35 @@
   --sp-12: 48px;
 
   /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 
   /* Motion */
-  --motion-fast: 100ms;
-  --motion-normal: 180ms;
-  --motion-medium: 240ms;
-  --motion-slow: 320ms;
+  --motion-fast: 110ms;
+  --motion-normal: 200ms;
+  --motion-medium: 280ms;
+  --motion-slow: 420ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Theme-invariant Scientific Semantic Colors (NEVER altered in meaning by theme) */
-  --sci-feasible: #15803D;
-  --sci-feasible-bg: rgba(21, 128, 61, 0.12);
-  --sci-blocked: #DC2626;
-  --sci-blocked-bg: rgba(220, 38, 38, 0.12);
-  --sci-uncertain: #B45309;
-  --sci-uncertain-bg: rgba(180, 83, 9, 0.13);
-  --sci-info: #1D4ED8;
-  --sci-info-bg: rgba(29, 78, 216, 0.12);
+  --sci-feasible: #059669;
+  --sci-feasible-bg: rgba(16, 185, 129, 0.12);
+  --sci-blocked: #E11D48;
+  --sci-blocked-bg: rgba(244, 63, 94, 0.12);
+  --sci-uncertain: #D97706;
+  --sci-uncertain-bg: rgba(245, 158, 11, 0.13);
+  --sci-info: #2563EB;
+  --sci-info-bg: rgba(37, 99, 235, 0.12);
   --sci-untested: #64748B;
   --sci-untested-bg: rgba(100, 116, 139, 0.14);
 
   /* Layout */
-  --topbar-h: 54px;
+  --topbar-h: 56px;
   --statusbar-h: 32px;
-  --sidebar-w: 244px;
+  --sidebar-w: 246px;
   --sidebar-collapsed-w: 64px;
 }
 
@@ -52,14 +53,14 @@
 [data-theme="gold"],
 [data-theme="classic"],
 [data-theme="rgb"] {
-  --sci-feasible: #4ADE80;
-  --sci-feasible-bg: rgba(74, 222, 128, 0.14);
-  --sci-blocked: #F87171;
-  --sci-blocked-bg: rgba(248, 113, 113, 0.15);
+  --sci-feasible: #34D399;
+  --sci-feasible-bg: rgba(52, 211, 153, 0.15);
+  --sci-blocked: #FB7185;
+  --sci-blocked-bg: rgba(251, 113, 133, 0.16);
   --sci-uncertain: #FBBF24;
-  --sci-uncertain-bg: rgba(251, 191, 36, 0.15);
+  --sci-uncertain-bg: rgba(251, 191, 36, 0.16);
   --sci-info: #60A5FA;
-  --sci-info-bg: rgba(96, 165, 250, 0.15);
+  --sci-info-bg: rgba(96, 165, 250, 0.16);
   --sci-untested: #94A3B8;
   --sci-untested-bg: rgba(148, 163, 184, 0.16);
 }

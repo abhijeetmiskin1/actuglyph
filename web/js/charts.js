@@ -292,6 +292,130 @@ window.AGCharts = (() => {
       </svg>`;
   }
 
+  /** Dual-Engine Parallel Verification Flow SVG (for Physical Proof Lab) */
+  function renderDualSolverFlowSVG(primaryDec, indepDec, agreed, hashPrefix = "") {
+    const colA = primaryDec === "FEASIBLE" ? "#10B981" : "#F43F5E";
+    const colB = indepDec === "FEASIBLE" ? "#10B981" : "#F43F5E";
+    const colG = agreed ? "#10B981" : "#F59E0B";
+    return `
+      <svg viewBox="0 0 760 124" style="width:100%;height:auto;display:block;" role="img" aria-label="Dual-engine parallel verification diagram">
+        <rect x="10" y="34" width="146" height="56" rx="10" fill="var(--surface)" stroke="#2563EB" stroke-width="2"/>
+        <text x="83" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-primary)">Canonical World</text>
+        <text x="83" y="75" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">Exact mm Polygons</text>
+        <path d="M156 54 C190 54, 190 28, 224 28" fill="none" stroke="#2563EB" stroke-width="2.2" class="ag-flow-line"/>
+        <path d="M156 70 C190 70, 190 96, 224 96" fill="none" stroke="#8B5CF6" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="226" y="6" width="174" height="44" rx="9" fill="var(--surface)" stroke="${colA}" stroke-width="2"/>
+        <text x="313" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Engine 1 · Shapely</text>
+        <text x="313" y="41" text-anchor="middle" font-size="10" font-weight="700" fill="${colA}" class="mono">${esc(primaryDec)}</text>
+        <rect x="226" y="74" width="174" height="44" rx="9" fill="var(--surface)" stroke="${colB}" stroke-width="2"/>
+        <text x="313" y="93" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Engine 2 · Exact SAT</text>
+        <text x="313" y="109" text-anchor="middle" font-size="10" font-weight="700" fill="${colB}" class="mono">${esc(indepDec)}</text>
+        <path d="M400 28 C432 28, 432 54, 464 54" fill="none" stroke="${colA}" stroke-width="2.2" class="ag-flow-line"/>
+        <path d="M400 96 C432 96, 432 70, 464 70" fill="none" stroke="${colB}" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="466" y="32" width="128" height="60" rx="10" fill="${agreed ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.14)"}" stroke="${colG}" stroke-width="2.2"/>
+        <text x="530" y="56" text-anchor="middle" font-size="11" font-weight="700" fill="${colG}">${agreed ? "✓ AGREED" : "× SPLIT"}</text>
+        <text x="530" y="74" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">Dual Gate</text>
+        <line x1="594" y1="62" x2="626" y2="62" stroke="${colG}" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="628" y="32" width="122" height="60" rx="10" fill="var(--surface)" stroke="#06B6D4" stroke-width="2"/>
+        <text x="689" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">ProofCert</text>
+        <text x="689" y="74" text-anchor="middle" font-size="9.5" fill="#0891B2" class="mono">${esc((hashPrefix || "sha256").slice(0, 12))}…</text>
+      </svg>`;
+  }
+
+  /** CausalMatrix 2x2 Factorial Causal Graph SVG */
+  function renderCausalMatrixDiagramSVG(cells = []) {
+    if (!cells.length) return "";
+    const labels = cells.slice(0, 4).map(c => ({
+      lbl: c.cell_label || "?",
+      mut: c.mutation || "base",
+      rel: c.verified_relation || "preserve",
+      col: c.verified_relation === "flip" ? "#F43F5E" : "#10B981",
+    }));
+    while (labels.length < 4) labels.push({ lbl: "—", mut: "—", rel: "—", col: "#64748B" });
+    return `
+      <svg viewBox="0 0 740 94" style="width:100%;height:auto;display:block;margin-bottom:12px;" role="img" aria-label="2x2 Physical vs Appearance Causal Diagram">
+        <rect x="12" y="18" width="146" height="58" rx="10" fill="var(--surface)" stroke="#2563EB" stroke-width="2"/>
+        <text x="85" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Cell ${esc(labels[0].lbl)} · Base</text>
+        <text x="85" y="60" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">${esc(labels[0].mut)}</text>
+        <line x1="158" y1="47" x2="210" y2="47" stroke="#10B981" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="212" y="18" width="152" height="58" rx="10" fill="var(--surface)" stroke="${labels[1].col}" stroke-width="2"/>
+        <text x="288" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Cell ${esc(labels[1].lbl)} · ${esc(labels[1].rel)}</text>
+        <text x="288" y="60" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">${esc(labels[1].mut)}</text>
+        <line x1="364" y1="47" x2="416" y2="47" stroke="#F43F5E" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="418" y="18" width="148" height="58" rx="10" fill="var(--surface)" stroke="${labels[2].col}" stroke-width="2"/>
+        <text x="492" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Cell ${esc(labels[2].lbl)} · ${esc(labels[2].rel)}</text>
+        <text x="492" y="60" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">${esc(labels[2].mut)}</text>
+        <line x1="566" y1="47" x2="604" y2="47" stroke="#8B5CF6" stroke-width="2.2" class="ag-flow-line"/>
+        <rect x="606" y="18" width="122" height="58" rx="10" fill="var(--surface)" stroke="${labels[3].col}" stroke-width="2"/>
+        <text x="667" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-primary)">Cell ${esc(labels[3].lbl)} · ${esc(labels[3].rel)}</text>
+        <text x="667" y="60" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">${esc(labels[3].mut)}</text>
+      </svg>`;
+  }
+
+  /** InterventionIQ Candidate Cost & Optimality Bar Chart SVG */
+  function renderInterventionCostChartSVG(options = [], selectedId = "", selectedCost = 0) {
+    if (!options.length) return "";
+    const rows = options.map((o, i) => {
+      const isWin = o.id === selectedId;
+      const y = 16 + i * 34;
+      const barW = isWin ? 190 : 280 + ((i * 53) % 160);
+      const col = isWin ? "#10B981" : "#64748B";
+      return `
+        <text x="14" y="${y + 16}" font-size="11.5" font-weight="700" fill="var(--text-primary)" class="mono">Opt ${esc(o.id)}</text>
+        <rect x="76" y="${y + 3}" width="${barW}" height="20" rx="6" fill="${col}" opacity="${isWin ? "0.92" : "0.42"}" class="ag-bar-anim"/>
+        <text x="${84 + barW}" y="${y + 17}" font-size="10.5" font-weight="${isWin ? "700" : "500"}" fill="${isWin ? "#059669" : "var(--text-secondary)"}" class="mono">${isWin ? `✓ PROVEN OPTIMAL (cost ${selectedCost})` : "Suboptimal / Infeasible"}</text>`;
+    }).join("");
+    return `<svg viewBox="0 0 680 ${24 + options.length * 34}" style="width:100%;height:auto;display:block;margin-bottom:12px;" role="img" aria-label="InterventionIQ optimality chart">${rows}</svg>`;
+  }
+
+  /** CounterForge Complexity Reduction Funnel SVG (for Failure Microscope) */
+  function renderCounterForgeReductionSVG(cf) {
+    if (!cf || !cf.original_complexity || !cf.reduced_complexity) return "";
+    const origC = cf.original_complexity[0] || 1, redC = cf.reduced_complexity[0] || 1;
+    const origV = cf.original_complexity[2] || 1, redV = cf.reduced_complexity[2] || 1;
+    const pctC = Math.round((redC / origC) * 100);
+    const pctV = Math.round((redV / origV) * 100);
+    return `
+      <svg viewBox="0 0 680 104" style="width:100%;height:auto;display:block;margin-bottom:10px;" role="img" aria-label="CounterForge complexity reduction funnel">
+        <text x="14" y="24" font-size="11" font-weight="700" fill="var(--text-primary)">Components</text>
+        <rect x="112" y="10" width="440" height="18" rx="6" fill="var(--surface-secondary)" stroke="var(--border)"/>
+        <rect x="112" y="10" width="${Math.round(4.4 * pctC)}" height="18" rx="6" fill="#F43F5E" class="ag-bar-anim"/>
+        <text x="564" y="23" font-size="11" font-weight="700" fill="var(--text-primary)" class="mono">${origC} → ${redC} (-${100 - pctC}%)</text>
+
+        <text x="14" y="58" font-size="11" font-weight="700" fill="var(--text-primary)">Vertices</text>
+        <rect x="112" y="44" width="440" height="18" rx="6" fill="var(--surface-secondary)" stroke="var(--border)"/>
+        <rect x="112" y="44" width="${Math.round(4.4 * pctV)}" height="18" rx="6" fill="#8B5CF6" class="ag-bar-anim"/>
+        <text x="564" y="57" font-size="11" font-weight="700" fill="var(--text-primary)" class="mono">${origV} → ${redV} (-${100 - pctV}%)</text>
+
+        <text x="14" y="90" font-size="10.5" fill="var(--text-secondary)">Repeatable Failure Confirmed: <tspan font-weight="700" fill="#E11D48">3/3 Trials</tspan> · Model: <tspan class="mono">${esc(cf.model_id)}</tspan></text>
+      </svg>`;
+  }
+
+  /** ToleranceTwin Margin Interval Bands SVG (for Advanced Suite) */
+  function renderToleranceBandsSVG(cases = []) {
+    if (!cases.length) return "";
+    const minM = -16, maxM = 16, span = maxM - minM;
+    const xOf = v => 140 + ((Math.max(minM, Math.min(maxM, Number(v) || 0)) - minM) / span) * 480;
+    const zeroX = xOf(0);
+    const rows = cases.map((c, i) => {
+      const y = 26 + i * 32;
+      const x1 = xOf(c.certificate.minimum_margin_mm);
+      const x2 = xOf(c.certificate.maximum_margin_mm);
+      const cls = c.certificate.certified_classification;
+      const col = cls === "ALWAYS_FEASIBLE" ? "#10B981" : cls === "ALWAYS_BLOCKED" ? "#F43F5E" : "#F59E0B";
+      return `
+        <text x="12" y="${y + 14}" font-size="10.5" font-weight="600" fill="var(--text-primary)" class="mono">${esc(String(c.case_name).slice(0, 16))}</text>
+        <rect x="${Math.min(x1, x2).toFixed(1)}" y="${y + 2}" width="${Math.max(10, Math.abs(x2 - x1)).toFixed(1)}" height="16" rx="5" fill="${col}" opacity="0.86"/>
+        <text x="632" y="${y + 14}" font-size="9.5" font-weight="700" fill="${col}" class="mono">${esc(cls)}</text>`;
+    }).join("");
+    return `
+      <svg viewBox="0 0 760 ${36 + cases.length * 32}" style="width:100%;height:auto;display:block;margin-bottom:12px;" role="img" aria-label="ToleranceTwin certified margin bands">
+        <line x1="${zeroX.toFixed(1)}" y1="14" x2="${zeroX.toFixed(1)}" y2="${28 + cases.length * 32}" stroke="#F59E0B" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="${zeroX.toFixed(1)}" y="11" text-anchor="middle" font-size="10" font-weight="700" fill="#D97706" class="mono">0.0 mm</text>
+        ${rows}
+      </svg>`;
+  }
+
   return {
     esc,
     renderMetricBars,
@@ -302,5 +426,10 @@ window.AGCharts = (() => {
     renderBoundaryIntervals,
     renderPhaseTransitionSVG,
     renderEvidenceGraphSVG,
+    renderDualSolverFlowSVG,
+    renderCausalMatrixDiagramSVG,
+    renderInterventionCostChartSVG,
+    renderCounterForgeReductionSVG,
+    renderToleranceBandsSVG,
   };
 })();

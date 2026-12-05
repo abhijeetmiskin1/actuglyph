@@ -14,9 +14,9 @@
       } catch(e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles/tokens.css?v=21"/>
-  <link rel="stylesheet" href="/static/styles/themes.css?v=21"/>
-  <link rel="stylesheet" href="/static/styles/studio.css?v=21"/>
+  <link rel="stylesheet" href="/static/styles/tokens.css?v=22"/>
+  <link rel="stylesheet" href="/static/styles/themes.css?v=22"/>
+  <link rel="stylesheet" href="/static/styles/studio.css?v=22"/>
 </head>
 <body>
   <div class="app-shell">
@@ -61,7 +61,7 @@
         <span>Datasets: fixed-320 · comp-v1 · comp-v2 · comp-v3-clean · comp-v3.1-debiased · multiview</span>
       </div>
       <div class="statusbar-items">
-        <span class="mono" id="sbVersion">v1.5.0-rc.21</span>
+        <span class="mono" id="sbVersion">v1.5.0-rc.22</span>
       </div>
     </footer>
   </div>
@@ -142,10 +142,48 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/js/icons.js?v=21"></script>
-  <script src="/static/js/charts.js?v=21"></script>
-  <script src="/static/js/twin/viewer3d.js?v=21"></script>
-  <script src="/static/js/twin/twinlab.js?v=21"></script>
-  <script src="/static/js/app.js?v=21"></script>
+  <!-- Ambient Background Aurora Orbs (GPU-composited, pointer-events:none) -->
+  <div class="ag-bg-orbs" aria-hidden="true">
+    <div class="ag-orb ag-orb-1"></div>
+    <div class="ag-orb ag-orb-2"></div>
+    <div class="ag-orb ag-orb-3"></div>
+  </div>
+
+  <!-- Floating Interactive ActuBot Research Copilot -->
+  <button class="ag-bot-fab" id="agBotFab" aria-label="Open ActuBot Research Copilot" title="ActuBot — Context-Aware Physical AI Copilot">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="8" width="18" height="11" rx="4"/>
+      <path d="M12 8V4"/>
+      <circle cx="12" cy="3" r="1.3" fill="currentColor"/>
+      <circle cx="9" cy="13.5" r="1.4" fill="currentColor"/>
+      <circle cx="15" cy="13.5" r="1.4" fill="currentColor"/>
+      <path d="M9.5 16.5c1.3.9 3.7.9 5 0"/>
+    </svg>
+    <span class="ag-bot-badge" aria-hidden="true"></span>
+  </button>
+
+  <aside class="ag-bot-drawer" id="agBotDrawer" role="dialog" aria-label="ActuBot Physical AI Copilot">
+    <div class="ag-bot-head">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.2);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;">AI</span>
+        <div>
+          <div style="font-weight:700;font-size:13.5px;line-height:1.15;">ActuBot Copilot</div>
+          <div style="font-size:10.5px;opacity:0.88;" id="agBotContextLbl">Context: Home &amp; Overview</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="agBotClose" style="color:#fff;padding:3px 7px;" aria-label="Close ActuBot">✕</button>
+    </div>
+    <div class="ag-bot-body" id="agBotBody"></div>
+    <div class="ag-bot-foot">
+      <input id="agBotInput" class="input" placeholder="Ask about dual-engine, VNAS, VLA, datasets…" style="padding:6px 9px;font-size:12px;"/>
+      <button class="btn btn-gradient btn-sm" id="agBotSend">Ask</button>
+    </div>
+  </aside>
+
+  <script src="/static/js/icons.js?v=22"></script>
+  <script src="/static/js/charts.js?v=22"></script>
+  <script src="/static/js/twin/viewer3d.js?v=22"></script>
+  <script src="/static/js/twin/twinlab.js?v=22"></script>
+  <script src="/static/js/app.js?v=22"></script>
 </body>
 </html>
