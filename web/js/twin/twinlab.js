@@ -76,6 +76,8 @@ window.AGTwinLabUI = (() => {
             <label><input id="tlLabels" type="checkbox" checked/> 3D Labels</label>
             <label><input id="tlDims" type="checkbox" checked/> Calipers</label>
             <label><input id="tlGoalGhost" type="checkbox" checked/> Goal Ghost</label>
+            <label><input id="tlLasers" type="checkbox" checked/> Gap Lasers</label>
+            <label><input id="tlCbfRing" type="checkbox" checked/> CBF Ring</label>
           </div>
           <label class="field-label">3D Stage Lighting</label>
           <select id="tlStageMode" class="select" style="width:100%;margin-bottom:6px;" aria-label="3D Stage Mode">
@@ -103,9 +105,12 @@ window.AGTwinLabUI = (() => {
               <button class="btn btn-ghost btn-sm" id="tlFitSel">Fit Sel</button>
               <button class="btn btn-ghost btn-sm" id="tlIsolateBtn">Isolate</button>
               <button class="btn btn-ghost btn-sm" id="tlProjBtn">Ortho/Persp</button>
+              <button class="btn btn-ghost btn-sm" id="tlZoomIn" title="Zoom in (+)">+</button>
+              <button class="btn btn-ghost btn-sm" id="tlZoomOut" title="Zoom out (-)">-</button>
               <button class="btn btn-ghost btn-sm" id="tlAutoOrbit" title="Toggle 360° turntable auto-orbit">Auto-Orbit</button>
               <button class="btn btn-ghost btn-sm" id="tlResetCam" title="Reset 3D camera (R)">Reset</button>
               <button class="btn btn-ghost btn-sm" id="tlSnapPng" title="Save HiDPI 3D PNG snapshot">Snap PNG</button>
+              <button class="btn btn-ghost btn-sm" id="tlFull3d" title="Fullscreen 3D viewport">Full 3D</button>
               <button class="btn btn-ghost btn-sm" id="tlBookmarkBtn">Save Cam</button>
             </div>
             <span class="mono muted" id="tlRevBadge" style="font-size:11px;">Rev —</span>
@@ -128,6 +133,13 @@ window.AGTwinLabUI = (() => {
             <select id="tlSpeed" class="select" style="width:70px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
             <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:100px;" aria-label="Playback scrubber"/>
             <span class="mono muted" id="tlPlayLbl" style="font-size:11px;">t=0.00</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11.5px;">
+            <span class="muted" style="font-weight:600;">Live Clearance Morph:</span>
+            <input id="tlMorphSlider" type="range" min="-12" max="16" step="2" value="6" style="flex:1;min-width:110px;" aria-label="Live clearance margin morph"/>
+            <span class="mono" id="tlMorphVal" style="min-width:52px;font-weight:700;">+6 mm</span>
+            <button class="btn btn-rose btn-sm" id="tlQuickFlip" title="Instantly flip between FEASIBLE (+6 mm) and BLOCKED (-6 mm)">Flip FEAS ⇄ BLKD</button>
+            <button class="btn btn-violet btn-sm" id="tlQuickRecolor" title="Apply appearance-only mutation (preserves geometry_hash)">Recolor (Invariant)</button>
           </div>
         </section>
 
@@ -620,7 +632,51 @@ window.AGTwinLabUI = (() => {
     document.getElementById("tlLabels").onchange = e => activeViewer.setShowLabels(e.target.checked);
     document.getElementById("tlDims").onchange = e => activeViewer.setShowDimensions(e.target.checked);
     document.getElementById("tlGoalGhost").onchange = e => activeViewer.setShowGoalGhost(e.target.checked);
+    document.getElementById("tlLasers").onchange = e => activeViewer.setShowClearanceLasers(e.target.checked);
+    document.getElementById("tlCbfRing").onchange = e => activeViewer.setShowCbfEnvelope(e.target.checked);
     document.getElementById("tlStageMode").onchange = e => { activeViewer.setStageMode(e.target.value); toast(`3D Stage: ${e.target.value}`); };
+    document.getElementById("tlZoomIn").onclick = () => activeViewer.zoomBy(-36);
+    document.getElementById("tlZoomOut").onclick = () => activeViewer.zoomBy(36);
+    document.getElementById("tlFull3d").onclick = () => {
+      const wrap = document.getElementById("tl3dWrap");
+      if (!document.fullscreenElement) wrap?.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+    const morphSl = document.getElementById("tlMorphSlider");
+    const morphLbl = document.getElementById("tlMorphVal");
+    morphSl.oninput = () => {
+      const v = parseFloat(morphSl.value);
+      morphLbl.textContent = `${v >= 0 ? "+" : ""}${v} mm`;
+    };
+    morphSl.onchange = async () => {
+      const v = parseFloat(morphSl.value);
+      document.getElementById("tlMargin").value = String(v);
+      await loadNewTwin();
+      toast(`Morphed twin to ${v >= 0 ? "+" : ""}${v} mm (${sess?.twin_scene?.verification_summary?.independent_decision || "—"})`);
+    };
+    document.getElementById("tlQuickFlip").onclick = async () => {
+      const cur = parseFloat(document.getElementById("tlMargin").value) || 6;
+      const next = cur >= 0 ? -6 : 6;
+      document.getElementById("tlMargin").value = String(next);
+      morphSl.value = String(next);
+      morphLbl.textContent = `${next >= 0 ? "+" : ""}${next} mm`;
+      await loadNewTwin();
+      toast(`Flipped to ${next >= 0 ? "+" : ""}${next} mm → ${sess?.twin_scene?.verification_summary?.independent_decision || "—"}`);
+    };
+    let recIdx = 1;
+    document.getElementById("tlQuickRecolor").onclick = async () => {
+      if (!sess) return;
+      recIdx = (recIdx % 3) + 1;
+      try {
+        sess = await api(`/v1/twin/scenes/${sess.session_id}/edit`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ expected_revision: sess.scene_revision, operator: "recolor", parameters: { palette_index: recIdx } }),
+        });
+        activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
+        renderTreeAndRightPanel();
+        toast(`Appearance mutation applied (geometry_hash preserved · Rev ${sess.scene_revision})`);
+      } catch (e) { toast(`Recolor note: ${e.message}`); }
+    };
     const applyClip = () => activeViewer.setClip(document.getElementById("tlClipAxis").value, document.getElementById("tlClipVal").value);
     document.getElementById("tlClipAxis").onchange = applyClip;
     document.getElementById("tlClipVal").oninput = applyClip;

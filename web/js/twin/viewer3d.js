@@ -105,6 +105,8 @@ window.AGTwinViewer3D = (() => {
       showLabels: true,
       showDimensions: true,
       showGoalGhost: true,
+      showClearanceLasers: true,
+      showCbfEnvelope: true,
       autoOrbit: false,
       orbitRafId: null,
       orbitLastTs: 0,
@@ -788,6 +790,101 @@ window.AGTwinViewer3D = (() => {
       state.perf.renderCount = 0;
     }
 
+    function drawCbfSafetyEnvelope(w, h, isDark, floorY) {
+      if (!state.showCbfEnvelope || !state.scene) return;
+      const tgt = state.scene.components.find(c => c.role === "target" || c.movable) || state.scene.components[0];
+      if (!tgt || state.hiddenIds.has(tgt.component_id)) return;
+      const { pos } = effectiveTransform(tgt);
+      const { wx, dz } = compDims(tgt);
+      const rx = wx * 0.5 + 16;
+      const rz = dz * 0.5 + 16;
+      const yPlane = floorY !== null ? floorY + 0.6 : pos[1];
+      const isFeas = state.scene?.verification_summary?.independent_decision !== "BLOCKED";
+      const ringCol = isFeas ? "#06B6D4" : "#F43F5E";
+      const pts = [];
+      const segs = 40;
+      for (let i = 0; i <= segs; i++) {
+        const a = (Math.PI * 2 * i) / segs;
+        const p = projectPoint(pos[0] + Math.cos(a) * rx, yPlane, pos[2] + Math.sin(a) * rz, w, h);
+        if (!p.clipped) pts.push(p);
+      }
+      if (pts.length < 6) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].sx, pts[0].sy);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].sx, pts[i].sy);
+      ctx.closePath();
+      ctx.fillStyle = isFeas ? "rgba(6, 182, 212, 0.08)" : "rgba(244, 63, 94, 0.10)";
+      ctx.fill();
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function drawClearanceLasers(w, h, isDark) {
+      if (!state.showClearanceLasers || !state.scene) return;
+      const tgt = state.scene.components.find(c => c.role === "target" || c.movable) || state.scene.components[0];
+      if (!tgt || state.hiddenIds.has(tgt.component_id)) return;
+      const tTf = effectiveTransform(tgt);
+      const tD = compDims(tgt);
+      const fixed = state.scene.components.filter(c => c.component_id !== tgt.component_id && !state.hiddenIds.has(c.component_id));
+      if (!fixed.length) return;
+
+      const candidates = fixed.map(obs => {
+        const oTf = effectiveTransform(obs);
+        const oD = compDims(obs);
+        const dx = oTf.pos[0] - tTf.pos[0];
+        const dz = oTf.pos[2] - tTf.pos[2];
+        const gapX = Math.abs(dx) - (tD.wx / 2 + oD.wx / 2);
+        const gapZ = Math.abs(dz) - (tD.dz / 2 + oD.dz / 2);
+        const signedGap = Math.max(gapX, gapZ);
+        const centerDist = Math.hypot(dx, dz);
+        return { obs, oTf, oD, dx, dz, gapX, gapZ, signedGap, centerDist };
+      }).sort((a, b) => a.signedGap - b.signedGap).slice(0, 2);
+
+      ctx.save();
+      ctx.font = "700 9.5px ui-monospace, Menlo, monospace";
+      for (const item of candidates) {
+        const useX = item.gapX >= item.gapZ;
+        const signX = item.dx >= 0 ? 1 : -1;
+        const signZ = item.dz >= 0 ? 1 : -1;
+        const yMid = tTf.pos[1] + 2;
+        const pA3 = useX
+          ? [tTf.pos[0] + signX * (tD.wx / 2), yMid, tTf.pos[2]]
+          : [tTf.pos[0], yMid, tTf.pos[2] + signZ * (tD.dz / 2)];
+        const pB3 = useX
+          ? [item.oTf.pos[0] - signX * (item.oD.wx / 2), yMid, tTf.pos[2]]
+          : [tTf.pos[0], yMid, item.oTf.pos[2] - signZ * (item.oD.dz / 2)];
+        const pA = projectPoint(pA3[0], pA3[1], pA3[2], w, h);
+        const pB = projectPoint(pB3[0], pB3[1], pB3[2], w, h);
+        if (pA.clipped || pB.clipped) continue;
+        const isClear = item.signedGap > 0.05;
+        const col = isClear ? "#10B981" : "#F43F5E";
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(pA.sx, pA.sy); ctx.lineTo(pB.sx, pB.sy); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(pA.sx, pA.sy, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pB.sx, pB.sy, 3, 0, Math.PI * 2); ctx.fill();
+        const mx = (pA.sx + pB.sx) / 2, my = (pA.sy + pB.sy) / 2 - 8;
+        const lbl = `${item.signedGap >= 0 ? "+" : ""}${item.signedGap.toFixed(1)} mm`;
+        const lw = ctx.measureText(lbl).width + 10;
+        ctx.fillStyle = isDark ? "rgba(15,23,42,0.88)" : "rgba(255,255,255,0.94)";
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(mx - lw / 2, my - 8, lw, 15, 4);
+        else ctx.rect(mx - lw / 2, my - 8, lw, 15);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isClear ? (isDark ? "#6EE7B7" : "#047857") : (isDark ? "#FDA4AF" : "#BE123C");
+        ctx.fillText(lbl, mx - lw / 2 + 5, my + 3);
+      }
+      ctx.restore();
+    }
+
     function render() {
       if (state.disposed || !ctx) return;
       const tStart = performance.now();
@@ -881,7 +978,9 @@ window.AGTwinViewer3D = (() => {
       }
       drawPath(state.pathCert, "#10B981", false, w, h);
       drawPath(state.altPathCert, "#F59E0B", true, w, h);
+      drawCbfSafetyEnvelope(w, h, isDark, floorY);
       drawGoalGhostAndMotionCorridor(w, h, isDark);
+      drawClearanceLasers(w, h, isDark);
       drawDimensionCalipers(w, h, isDark);
       drawComponentCalloutLabels(w, h, isDark);
 
@@ -1161,6 +1260,9 @@ window.AGTwinViewer3D = (() => {
       setShowLabels(v) { state.showLabels = Boolean(v); scheduleRender(); },
       setShowDimensions(v) { state.showDimensions = Boolean(v); scheduleRender(); },
       setShowGoalGhost(v) { state.showGoalGhost = Boolean(v); scheduleRender(); },
+      setShowClearanceLasers(v) { state.showClearanceLasers = Boolean(v); scheduleRender(); },
+      setShowCbfEnvelope(v) { state.showCbfEnvelope = Boolean(v); scheduleRender(); },
+      zoomBy(deltaMm) { cancelCameraTween(); state.distance = Math.max(90, Math.min(900, state.distance + Number(deltaMm || 0))); scheduleRender(); emitCamera(); },
       setAutoOrbit(v) {
         if (v && !prefersReducedMotion()) {
           state.autoOrbit = true;
