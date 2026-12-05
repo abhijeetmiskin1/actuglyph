@@ -364,6 +364,8 @@ def create_twin_scene(req: TwinCreateRequest) -> Dict[str, Any]:
     entry = _evaluate_entry(world, question, revision=1, viewer_role=req.viewer_role)
     sid = f"twin-{world.world_id}-{uuid.uuid4().hex[:6]}"
     _TWIN_SESSIONS[sid] = {"history": [entry], "cursor": 0}
+    while len(_TWIN_SESSIONS) > 64:
+        _TWIN_SESSIONS.pop(next(iter(_TWIN_SESSIONS)), None)
     return _serialize_session(sid, _TWIN_SESSIONS[sid])
 
 
@@ -1647,3 +1649,48 @@ def future_perf_benchmark_route(iterations: int = Query(default=12, ge=4, le=24)
     from actuglyph.twin.future_tech import run_verification_efficiency_benchmark
 
     return run_verification_efficiency_benchmark(iterations=iterations)
+
+
+class PhysPRMRequest(BaseModel):
+    scenario: Dict[str, Any]
+    predicted_steps: Dict[str, Any]
+
+
+@router.post("/mechanoproof/verify")
+def mechanoproof_verify_route(
+    clearance_mm: float = Query(default=2.0),
+    peg_width_mm: float = Query(default=48.0),
+    insertion_depth_mm: float = Query(default=12.0),
+    friction_mu: float = Query(default=0.50),
+    tilt_deg: float = Query(default=14.0),
+    cantilever_overhang_mm: float = Query(default=18.0),
+    support_half_width_mm: float = Query(default=35.0),
+) -> Dict[str, Any]:
+    from actuglyph.twin.mechanoproof import verify_multiphysics_scenario
+
+    try:
+        return verify_multiphysics_scenario(
+            clearance_mm=clearance_mm,
+            peg_width_mm=peg_width_mm,
+            insertion_depth_mm=insertion_depth_mm,
+            friction_mu=friction_mu,
+            tilt_deg=tilt_deg,
+            cantilever_overhang_mm=cantilever_overhang_mm,
+            support_half_width_mm=support_half_width_mm,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/mechanoproof/prm-score")
+def mechanoproof_prm_score_route(req: PhysPRMRequest) -> Dict[str, Any]:
+    from actuglyph.twin.mechanoproof import evaluate_phys_prm_trace
+
+    return evaluate_phys_prm_trace(req.scenario, req.predicted_steps)
+
+
+@router.get("/mechanoproof/baseline-comparison")
+def mechanoproof_baseline_comparison_route() -> Dict[str, Any]:
+    from actuglyph.twin.mechanoproof import run_baseline_v15_vs_v16_comparison
+
+    return run_baseline_v15_vs_v16_comparison()

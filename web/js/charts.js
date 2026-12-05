@@ -416,6 +416,38 @@ window.AGCharts = (() => {
       </svg>`;
   }
 
+  /** MechanoProof Dual-Panel SVG: Static CoM Support Polygon + Friction-Cone Wedging Diagram */
+  function renderMechanoProofSVG(res) {
+    if (!res || !res.stability || !res.jamming) return "";
+    const st = res.stability, jm = res.jamming;
+    const stCol = st.decision === "STABLE" ? "#10B981" : "#F43F5E";
+    const jmCol = jm.decision === "SLIDE_CLEAR" ? "#10B981" : "#F43F5E";
+    const sMin = st.support_polygon_mm[0], sMax = st.support_polygon_mm[1];
+    const comX = Math.max(-75, Math.min(75, Number(st.center_of_mass_mm) || 0));
+    const comPx = 180 + (comX / 75) * 120;
+    const baseL = 180 + (sMin / 75) * 120;
+    const baseW = ((sMax - sMin) / 75) * 120;
+    const depthPct = Math.min(1, jm.insertion_depth_mm / Math.max(1, jm.critical_wedging_depth_mm * 1.4));
+    const critPct = Math.min(1, jm.critical_wedging_depth_mm / Math.max(1, jm.critical_wedging_depth_mm * 1.4));
+    return `
+      <svg viewBox="0 0 740 132" style="width:100%;height:auto;display:block;margin-bottom:10px;" role="img" aria-label="MechanoProof CoM stability and friction-cone wedging diagram">
+        <rect x="8" y="8" width="350" height="116" rx="12" fill="var(--surface)" stroke="${stCol}" stroke-width="2"/>
+        <text x="22" y="28" font-size="11.5" font-weight="700" fill="var(--text-primary)">Static CoM Stability · <tspan fill="${stCol}">${esc(st.decision)}</tspan></text>
+        <rect x="${baseL.toFixed(1)}" y="76" width="${Math.max(24, baseW).toFixed(1)}" height="16" rx="4" fill="rgba(37,99,235,0.22)" stroke="#2563EB" stroke-width="1.8"/>
+        <line x1="${comPx.toFixed(1)}" y1="42" x2="${comPx.toFixed(1)}" y2="98" stroke="${stCol}" stroke-width="2.5" stroke-dasharray="4 3"/>
+        <circle cx="${comPx.toFixed(1)}" cy="54" r="8" fill="${stCol}" stroke="var(--surface)" stroke-width="2"/>
+        <text x="22" y="114" font-size="10" fill="var(--text-secondary)" class="mono">CoM=${st.center_of_mass_mm}mm · Support=[${sMin}, ${sMax}]mm · Margin=${st.stability_margin_mm}mm</text>
+
+        <rect x="382" y="8" width="350" height="116" rx="12" fill="var(--surface)" stroke="${jmCol}" stroke-width="2"/>
+        <text x="396" y="28" font-size="11.5" font-weight="700" fill="var(--text-primary)">Friction-Cone Wedging · <tspan fill="${jmCol}">${esc(jm.decision)}</tspan></text>
+        <rect x="396" y="54" width="318" height="22" rx="6" fill="var(--surface-secondary)" stroke="var(--border)"/>
+        <rect x="396" y="54" width="${Math.max(12, depthPct * 318).toFixed(1)}" height="22" rx="6" fill="${jmCol}" opacity="0.85" class="ag-bar-anim"/>
+        <line x1="${(396 + critPct * 318).toFixed(1)}" y1="44" x2="${(396 + critPct * 318).toFixed(1)}" y2="86" stroke="#F59E0B" stroke-width="2.4" stroke-dasharray="4 3"/>
+        <text x="${(396 + critPct * 318).toFixed(1)}" y="41" text-anchor="middle" font-size="9.5" font-weight="700" fill="#D97706" class="mono">Crit μ·d=${jm.critical_wedging_depth_mm}mm</text>
+        <text x="396" y="114" font-size="10" fill="var(--text-secondary)" class="mono">Clear=${jm.clearance_mm}mm · Depth=${jm.insertion_depth_mm}mm · μ=${jm.friction_mu} · Tilt=${jm.tilt_deg}°</text>
+      </svg>`;
+  }
+
   return {
     esc,
     renderMetricBars,
@@ -431,5 +463,6 @@ window.AGCharts = (() => {
     renderInterventionCostChartSVG,
     renderCounterForgeReductionSVG,
     renderToleranceBandsSVG,
+    renderMechanoProofSVG,
   };
 })();

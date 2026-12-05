@@ -26,16 +26,20 @@ from actuglyph.geometry import solve_action
 from actuglyph.verifier import check_agreement, verify_action
 from actuglyph.worlds import TEMPLATE_REGISTRY
 
-# Content-addressed in-process proof cache keyed by (geometry_hash, action_id)
-_PROOF_CACHE: Dict[str, Dict[str, Any]] = {}
+from collections import OrderedDict
+
+# Bounded LRU content-addressed in-process proof cache keyed by (geometry_hash, action_id)
+MAX_PROOF_CACHE_ENTRIES = 2048
+_PROOF_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 
 
 def cached_dual_engine_verify(world, action_id: str) -> Dict[str, Any]:
-    """Verify a world action using content-addressed geometry_hash caching."""
+    """Verify a world action using bounded LRU content-addressed geometry_hash caching."""
     ghash = world.geometry_hash()
     cache_key = f"{ghash}:{action_id}"
     cached = _PROOF_CACHE.get(cache_key)
     if cached is not None:
+        _PROOF_CACHE.move_to_end(cache_key)
         return {**cached, "cache_hit": True}
 
     p_res = solve_action(world, action_id)
@@ -51,6 +55,8 @@ def cached_dual_engine_verify(world, action_id: str) -> Dict[str, Any]:
         "cache_hit": False,
     }
     _PROOF_CACHE[cache_key] = rec
+    while len(_PROOF_CACHE) > MAX_PROOF_CACHE_ENTRIES:
+        _PROOF_CACHE.popitem(last=False)
     return rec
 
 

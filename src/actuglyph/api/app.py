@@ -53,7 +53,16 @@ if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
 _SCENES: Dict[str, Dict[str, Any]] = {}
+_MAX_SCENES = 64
 _JOBS: Dict[str, Dict[str, Any]] = {}
+_CACHED_GIT_HEAD: Optional[str] = None
+
+
+def _store_scene(scene_id: str, bundle: Dict[str, Any]) -> None:
+    _SCENES[scene_id] = bundle
+    while len(_SCENES) > _MAX_SCENES:
+        oldest = next(iter(_SCENES))
+        _SCENES.pop(oldest, None)
 
 
 class SceneCreateRequest(BaseModel):
@@ -115,10 +124,16 @@ def _safe_id(value: str) -> str:
 
 
 def _git_short_head() -> str:
+    global _CACHED_GIT_HEAD
+    if _CACHED_GIT_HEAD is not None:
+        return _CACHED_GIT_HEAD
     try:
-        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT), text=True).strip()
+        _CACHED_GIT_HEAD = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT), text=True
+        ).strip()
     except Exception:
-        return "unknown"
+        _CACHED_GIT_HEAD = "unknown"
+    return _CACHED_GIT_HEAD
 
 
 def _solve_render_scene(world, question) -> Dict[str, Any]:
@@ -204,7 +219,7 @@ def create_scene(req: SceneCreateRequest) -> Dict[str, Any]:
     world, question = gen_fn(req.seed) if req.template == "service_assembly" else gen_fn(req.seed, target_margin_mm=req.target_margin_mm)
     bundle = _solve_render_scene(world, question)
     scene_id = world.world_id
-    _SCENES[scene_id] = bundle
+    _store_scene(scene_id, bundle)
     return {
         "scene_id": scene_id,
         "template": req.template,

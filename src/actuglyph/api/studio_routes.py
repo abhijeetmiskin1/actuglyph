@@ -134,6 +134,22 @@ def studio_overview() -> Dict[str, Any]:
     }
 
 
+_DIVERSITY_CACHE: Dict[str, tuple[int, Dict[str, Any]]] = {}
+
+
+def _cached_diversity(name: str, d: Path) -> Dict[str, Any]:
+    priv = d / "private" / "tasks.jsonl"
+    if not priv.exists():
+        return {}
+    mtime_ns = priv.stat().st_mtime_ns
+    hit = _DIVERSITY_CACHE.get(name)
+    if hit is not None and hit[0] == mtime_ns:
+        return hit[1]
+    div = audit_structural_diversity(d)
+    _DIVERSITY_CACHE[name] = (mtime_ns, div)
+    return div
+
+
 @router.get("/v1/studio/datasets")
 def studio_datasets() -> Dict[str, Any]:
     items = []
@@ -143,7 +159,7 @@ def studio_datasets() -> Dict[str, Any]:
         if not mpath.exists():
             continue
         m = json.loads(mpath.read_text(encoding="utf-8"))
-        div = audit_structural_diversity(d) if (d / "private" / "tasks.jsonl").exists() else {}
+        div = _cached_diversity(name, d)
         items.append(
             {
                 "name": name,
