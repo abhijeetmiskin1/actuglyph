@@ -1,0 +1,47 @@
+{
+  "actuglyph_version": "1.5.0",
+  "cohort_count": 8,
+  "cohorts": [
+    "smoke",
+    "pilot",
+    "fixed-320",
+    "structural-generalization",
+    "compositional-physics-v1",
+    "compositional-physics-v2",
+    "compositional-physics-v3-clean",
+    "compositional-physics-v3.1-debiased"
+  ],
+  "generated_at_utc": "2026-12-05T15:14:08Z",
+  "human_validation_s09": "DEFERRED_BY_OWNER \u2014 HUMAN_VALIDATION_PENDING",
+  "phase_transition_sweep": {
+    "all_dual_engine_agreed": true,
+    "bracket_mm": [
+      -1.11,
+      1.11
+    ],
+    "steps": 10
+  },
+  "proof_cache_benchmark": {
+    "benchmark_type": "LIVE_LOCAL_DUAL_ENGINE_EFFICIENCY",
+    "cache_hit_rate": 1.0,
+    "cold_ms_per_task": 0.57,
+    "cold_tasks_per_sec": 1742.2,
+    "cold_total_ms": 6.89,
+    "measured_speedup_x": 10.0,
+    "tasks_evaluated": 12,
+    "unique_topologies_cached": 4,
+    "warm_ms_per_task": 0.057,
+    "warm_tasks_per_sec": 17436.6,
+    "warm_total_ms": 0.69
+  },
+  "rlhf_dpo_export": {
+    "cohort": "compositional-physics-v3.1-debiased",
+    "jsonl_sha256": "eb8fac7001227143e6f04692c7888de0f51cb2f4d5490d8b92b688511a0735e5",
+    "pair_count": 80
+  },
+  "total_verified_tasks": 789,
+  "vla_safety_shield": {
+    "allowed_case": "ALLOW_ACTUATION",
+    "blocked_case": "INTERCEPT_AND_BLOCK"
+  }
+}
