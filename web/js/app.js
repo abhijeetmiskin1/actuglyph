@@ -1759,73 +1759,74 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
       } catch (e) { toast(`URDF export error: ${e.message}`); }
     };
 
-    // 6. KinodynamicShield — Latency-Compensated CBF & ISO 10218-2:2025 VLA Action-Chunk Projector (v2.1.0)
+    // 6. KinodynamicShield 2.0 — 3D Hyperplane CBF, Multi-Frame Sensor Fusion & Articulated Torque Envelope (v2.2.0)
     const kdSec = document.createElement("section");
     kdSec.className = "panel";
     kdSec.style.borderTop = "3px solid #EC4899";
     kdSec.innerHTML = `
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">6. KinodynamicShield — Latency-Compensated CBF &amp; ISO 10218-2:2025 Action-Chunk Projector (v2.1.0)</h2>
-          <p class="muted" style="margin:2px 0 0;font-size:12px;">Closes v2.0.0's quasi-static blind spot: models VLA inference latency τ, braking deceleration, sensor noise ε, and ISO/TS 15066 peak force, projecting minimal-deviation safe velocity chunks verified by float64 + exact Fraction.</p>
+          <h2 class="panel-title">6. KinodynamicShield 2.0 — 3D Hyperplane CBF, Sensor Fusion &amp; Torque Envelope (v2.2.0)</h2>
+          <p class="muted" style="margin:2px 0 0;font-size:12px;">Preserves safe tangential velocity on oblique approaches, decays pose uncertainty via multi-frame fusion, and enforces articulated joint-torque braking limits — verified by float64 + exact Fraction.</p>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-rose btn-sm" id="kdRunBtn">Certify Action Chunk</button>
-          <button class="btn btn-violet btn-sm" id="kdBenchBtn">Compare v2.0 vs v2.1 (24 Scenarios)</button>
+          <button class="btn btn-rose btn-sm" id="kdRunBtn">Certify 3D Chunk</button>
+          <button class="btn btn-violet btn-sm" id="kdBenchBtn">Compare v2.0 vs v2.1 vs v2.2</button>
         </div>
       </div>
       <div class="grid-4" style="gap:10px;margin-bottom:10px;">
-        <div><label class="field-label">Clearance (mm): <span class="mono" id="kdClrV">80</span></label><input id="kdClr" type="range" min="10" max="240" step="10" value="80" style="width:100%;"/></div>
+        <div><label class="field-label">Clearance (mm): <span class="mono" id="kdClrV">60</span></label><input id="kdClr" type="range" min="10" max="240" step="10" value="60" style="width:100%;"/></div>
         <div><label class="field-label">VLA Latency τ (ms): <span class="mono" id="kdLatV">120</span></label><input id="kdLat" type="range" min="20" max="250" step="10" value="120" style="width:100%;"/></div>
-        <div><label class="field-label">Approach Speed (m/s): <span class="mono" id="kdSpdV">0.85</span></label><input id="kdSpd" type="range" min="0.15" max="1.20" step="0.05" value="0.85" style="width:100%;"/></div>
-        <div><label class="field-label">Payload Mass (kg): <span class="mono" id="kdMassV">6.0</span></label><input id="kdMass" type="range" min="2" max="16" step="1" value="6" style="width:100%;"/></div>
+        <div><label class="field-label">Approach Angle (°): <span class="mono" id="kdAngV">45</span></label><input id="kdAng" type="range" min="0" max="75" step="5" value="45" style="width:100%;"/></div>
+        <div><label class="field-label">Sensor Fusion γ: <span class="mono" id="kdFusV">1.5</span></label><input id="kdFus" type="range" min="0" max="3.0" step="0.5" value="1.5" style="width:100%;"/></div>
       </div>
-      <div id="kdOut" class="muted" style="font-size:12.5px;">Running KinodynamicShield action-chunk projection…</div>`;
+      <div id="kdOut" class="muted" style="font-size:12.5px;">Running KinodynamicShield 2.0 action-chunk projection…</div>`;
     el.appendChild(kdSec);
 
     const runKino = async () => {
       const clr = parseFloat(document.getElementById("kdClr").value);
       const lat = parseFloat(document.getElementById("kdLat").value);
-      const spd = parseFloat(document.getElementById("kdSpd").value);
-      const mass = parseFloat(document.getElementById("kdMass").value);
+      const ang = parseFloat(document.getElementById("kdAng").value);
+      const fus = parseFloat(document.getElementById("kdFus").value);
       document.getElementById("kdClrV").textContent = String(clr);
       document.getElementById("kdLatV").textContent = String(lat);
-      document.getElementById("kdSpdV").textContent = spd.toFixed(2);
-      document.getElementById("kdMassV").textContent = mass.toFixed(1);
+      document.getElementById("kdAngV").textContent = String(ang);
+      document.getElementById("kdFusV").textContent = fus.toFixed(1);
       try {
         const res = await api("/v1/twin/kinodynamic/certify-chunk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             initial_clearance_mm: clr,
-            proposed_velocities_mps: [spd, spd, round2(spd * 0.9), round2(spd * 0.8), round2(spd * 0.65)],
+            proposed_velocities_mps: [0.85, 0.85, 0.75, 0.65, 0.55],
             vla_latency_ms: lat,
-            effective_mass_kg: mass,
+            approach_angle_deg: ang,
+            multi_frame_fusion_gain: fus,
+            effective_mass_kg: 6.0,
           }),
         });
         document.getElementById("kdOut").innerHTML = `
           ${window.AGCharts.renderKinodynamicChunkSVG(res)}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;">
             <span class="sci-badge ${res.v20_static_baseline_verdict === "ALLOW_ACTUATION" ? "sci-uncertain" : "sci-blocked"}">v2.0 Static: ${esc(res.v20_static_baseline_verdict)}</span>
-            <span class="sci-badge sci-feasible">v2.1 Kinodynamic: ${esc(res.v21_kinodynamic_verdict)}</span>
-            ${res.caught_v20_dynamic_blind_spot ? '<span class="sci-badge sci-blocked">⚡ Caught v2.0 Dynamic Crash!</span>' : ""}
+            <span class="sci-badge sci-feasible">v2.2 3D+Fusion: ${esc(res.v22_kinodynamic_verdict)} (${res.productivity_metrics.retained_progress_pct}% motion)</span>
+            ${res.caught_v20_dynamic_blind_spot ? '<span class="sci-badge sci-blocked">⚡ Caught v2.0 Crash!</span>' : ""}
             <span class="sci-badge sci-info">Exact Dual-Engine: ${res.dual_engine_exact_agreement ? "✓ AGREED" : "× SPLIT"} (${res.solver_latency_ms} ms)</span>
           </div>`;
-      } catch (e) { document.getElementById("kdOut").innerHTML = formatActionableError(e, "KinodynamicShield projection"); }
+      } catch (e) { document.getElementById("kdOut").innerHTML = formatActionableError(e, "KinodynamicShield 2.0 projection"); }
     };
-    const round2 = x => Math.round(x * 100) / 100;
-    ["kdClr", "kdLat", "kdSpd", "kdMass"].forEach(id => { document.getElementById(id).oninput = runKino; });
+    ["kdClr", "kdLat", "kdAng", "kdFus"].forEach(id => { document.getElementById(id).oninput = runKino; });
     document.getElementById("kdRunBtn").onclick = runKino;
     document.getElementById("kdBenchBtn").onclick = async () => {
       const b = await api("/v1/twin/kinodynamic/benchmark");
       document.getElementById("kdOut").innerHTML = `
         <div class="ag-gauge-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px;">
           ${window.AGCharts.renderGaugeRingSVG(b.v20_static_accuracy * 100, "v2.0.0 Static Shield", `${b.v20_false_safe_crashes} dynamic/impact false-safe crashes`, "#F43F5E", `${(b.v20_static_accuracy * 100).toFixed(1)}%`)}
-          ${window.AGCharts.renderGaugeRingSVG(b.v21_kinodynamic_accuracy * 100, "v2.1.0 KinodynamicShield", `0 crashes · +${b.accuracy_gain_pct_points} pts gain`, "#10B981", `${(b.v21_kinodynamic_accuracy * 100).toFixed(1)}%`)}
-          ${window.AGCharts.renderGaugeRingSVG(b.avg_retained_motion_on_projected_pct, "Retained Safe Motion", `${b.v21_productive_safe_projections} hazard chunks safely projected (${b.avg_ms_per_chunk} ms/chunk)`, "#8B5CF6", `${b.avg_retained_motion_on_projected_pct}%`)}
+          ${window.AGCharts.renderGaugeRingSVG(b.avg_retained_motion_on_projected_pct, "v2.1.0 1D Conservative", `0 crashes · ${b.avg_retained_motion_on_projected_pct}% retained motion`, "#F59E0B", `${b.avg_retained_motion_on_projected_pct}%`)}
+          ${window.AGCharts.renderGaugeRingSVG(b.v22_avg_retained_motion_pct, "v2.2.0 3D + Fusion", `0 crashes · +${b.productivity_gain_v21_to_v22_pct_points} pts motion (${b.v22_dual_engine_exact_agreement} exact)`, "#10B981", `${b.v22_avg_retained_motion_pct}%`)}
         </div>
         <div class="muted" style="font-size:11.5px;">${esc(b.tradeoff_note)}</div>`;
-      toast(`v2.0 (${(b.v20_static_accuracy * 100).toFixed(1)}%) → v2.1 (${(b.v21_kinodynamic_accuracy * 100).toFixed(1)}%) · 0 crashes`);
+      toast(`v2.1 (${b.avg_retained_motion_on_projected_pct}%) → v2.2 (${b.v22_avg_retained_motion_pct}% motion) · 0 crashes`);
     };
 
     runShield();

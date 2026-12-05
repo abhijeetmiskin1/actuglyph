@@ -1743,6 +1743,10 @@ class KinodynamicChunkRequest(BaseModel):
     iso_max_force_n: float = 140.0
     sensor_uncertainty_mm: float = 8.0
     min_safety_buffer_mm: float = 5.0
+    approach_angle_deg: float = 0.0
+    multi_frame_fusion_gain: float = 0.0
+    joint_torque_limit_nm: float = 65.0
+    lever_arm_m: float = 0.45
 
 
 @router.post("/kinodynamic/certify-chunk")

@@ -104,7 +104,10 @@ def list_mcp_tools() -> List[Dict[str, Any]]:
                     "max_decel_mps2": {"type": "number", "default": 2.5},
                     "effective_mass_kg": {"type": "number", "default": 6.0},
                     "iso_max_force_n": {"type": "number", "default": 140.0},
-                    "sensor_uncertainty_mm": {"type": "number", "default": 8.0}
+                    "sensor_uncertainty_mm": {"type": "number", "default": 8.0},
+                    "approach_angle_deg": {"type": "number", "default": 45.0},
+                    "multi_frame_fusion_gain": {"type": "number", "default": 1.5},
+                    "joint_torque_limit_nm": {"type": "number", "default": 65.0}
                 }
             }
         },
@@ -149,6 +152,9 @@ _TOOL_DISPATCH: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
         effective_mass_kg=float(a.get("effective_mass_kg", 6.0)),
         iso_max_force_n=float(a.get("iso_max_force_n", 140.0)),
         sensor_uncertainty_mm=float(a.get("sensor_uncertainty_mm", 8.0)),
+        approach_angle_deg=float(a.get("approach_angle_deg", 0.0)),
+        multi_frame_fusion_gain=float(a.get("multi_frame_fusion_gain", 0.0)),
+        joint_torque_limit_nm=float(a.get("joint_torque_limit_nm", 65.0)),
     ),
 }
 
