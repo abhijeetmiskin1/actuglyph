@@ -40,6 +40,7 @@ window.AGTwinLabUI = (() => {
           <button class="btn btn-outline btn-sm" id="tlRedoBtn" disabled>Redo</button>
           <button class="btn btn-violet btn-sm" id="tlExportGltf" disabled>glTF</button>
           <button class="btn btn-cyan btn-sm" id="tlExportGlb" disabled>GLB</button>
+          <button class="btn btn-emerald btn-sm" id="tlExportUrdf" disabled title="Export certified ROS 2 / Gazebo / Isaac Sim URDF XML">URDF</button>
           <button class="btn btn-amber btn-sm" id="tlSaveExp" disabled>Save Exp</button>
         </div>
       </section>
@@ -564,6 +565,7 @@ window.AGTwinLabUI = (() => {
       document.getElementById("tlRedoBtn").disabled = !sess.can_redo;
       document.getElementById("tlExportGltf").disabled = false;
       document.getElementById("tlExportGlb").disabled = false;
+      document.getElementById("tlExportUrdf").disabled = false;
       document.getElementById("tlSaveExp").disabled = false;
       document.getElementById("tl2dImg").src = sess.fallback_2d_data_url;
 
@@ -647,6 +649,12 @@ window.AGTwinLabUI = (() => {
       const blob = new Blob([bin], { type: "model/gltf-binary" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${sess.twin_scene.scene_id}.glb`; a.click();
       toast(`Exported GLB 2.0 (${exp.sidecar_manifest.glb_byte_length} bytes)`);
+    };
+    document.getElementById("tlExportUrdf").onclick = async () => {
+      const exp = await api(`/v1/twin/scenes/${sess.session_id}/export/urdf`);
+      const blob = new Blob([exp.urdf_xml], { type: "application/xml" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${sess.twin_scene.scene_id}.urdf`; a.click();
+      toast(`Exported ROS 2 / Isaac URDF (${exp.link_count} links, meters, sha256=${exp.urdf_sha256.slice(0, 10)}…)`);
     };
     document.getElementById("tlSaveExp").onclick = async () => {
       const rec = await api("/v1/twin/experiments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `${sess.twin_scene.template} rev ${sess.scene_revision}`, scene_id: sess.session_id }) });

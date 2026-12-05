@@ -1696,6 +1696,69 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
       toast(`Baseline comparison: v1.5 (${(cmp.v15_kinematics_only_accuracy * 100).toFixed(0)}%) → v1.6 (${(cmp.v16_mechanoproof_accuracy * 100).toFixed(0)}%)`);
     };
 
+    // 5. Agentic MCP Physics Oracle Server & ROS 2 / URDF Sim-to-Real Bridge (v2.0.0)
+    const mcpSec = document.createElement("section");
+    mcpSec.className = "panel";
+    mcpSec.style.borderTop = "3px solid #06B6D4";
+    mcpSec.innerHTML = `
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">5. Agentic MCP Physics Oracle Server &amp; ROS 2 / Isaac URDF Bridge (v2.0.0)</h2>
+          <p class="muted" style="margin:2px 0 0;font-size:12px;">Connect Claude, Cursor, Gemini, or any MCP-compatible AI agent directly to ActuGlyph's deterministic physics solvers, or export certified URDF XML for ROS 2 / Gazebo / MuJoCo / NVIDIA Isaac Sim.</p>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-cyan btn-sm" id="mcpCopyCfgBtn">Copy MCP Config JSON</button>
+          <button class="btn btn-emerald btn-sm" id="mcpExportUrdfBtn">Export Certified URDF XML</button>
+        </div>
+      </div>
+      <div id="mcpBridgeOut" class="muted" style="font-size:12.5px;">Loading live MCP Physics Oracle tool catalog…</div>`;
+    el.appendChild(mcpSec);
+
+    let cachedMcpCfg = null;
+    (async () => {
+      try {
+        const cat = await api("/v1/twin/mcp/tools");
+        cachedMcpCfg = cat.client_config_snippet;
+        document.getElementById("mcpBridgeOut").innerHTML = `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <span class="sci-badge sci-feasible">✓ MCP ${esc(cat.protocol_version)} Ready</span>
+            <span class="sci-badge sci-info">${cat.tool_count} Deterministic Physics Tools</span>
+            <span class="sci-badge">Server: ${esc(cat.server_name)}</span>
+          </div>
+          <div class="table-wrap" style="margin-bottom:10px;"><table class="data-table"><thead><tr><th>MCP Tool Name</th><th>Deterministic Physics Capability</th></tr></thead><tbody>
+            ${(cat.tools || []).map(t => `<tr><td class="mono"><strong>${esc(t.name)}</strong></td><td>${esc(t.description)}</td></tr>`).join("")}
+          </tbody></table></div>
+          <pre class="code-box" style="max-height:130px;">${esc(JSON.stringify(cat.client_config_snippet, null, 2))}</pre>`;
+      } catch (e) {
+        const out = document.getElementById("mcpBridgeOut");
+        if (out) out.innerHTML = formatActionableError(e, "loading MCP tool catalog");
+      }
+    })();
+
+    document.getElementById("mcpCopyCfgBtn").onclick = async () => {
+      if (!cachedMcpCfg) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(cachedMcpCfg, null, 2));
+        toast("Copied MCP server config JSON to clipboard");
+      } catch (_) {
+        toast("MCP config JSON displayed below");
+      }
+    };
+    document.getElementById("mcpExportUrdfBtn").onclick = async () => {
+      try {
+        const tpl = document.getElementById("ftTpl").value;
+        const mg = parseFloat(mRange.value);
+        const sess = await api("/v1/twin/scenes", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ template: tpl, seed: 42, target_margin_mm: mg }),
+        });
+        const exp = await api(`/v1/twin/scenes/${sess.session_id}/export/urdf`);
+        const blob = new Blob([exp.urdf_xml], { type: "application/xml" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${exp.scene_id}.urdf`; a.click();
+        toast(`Exported certified URDF XML (${exp.link_count} links, meters, sha256=${exp.urdf_sha256.slice(0, 10)}…)`);
+      } catch (e) { toast(`URDF export error: ${e.message}`); }
+    };
+
     runShield();
     runMechano();
   }

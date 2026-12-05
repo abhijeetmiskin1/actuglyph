@@ -1694,3 +1694,39 @@ def mechanoproof_baseline_comparison_route() -> Dict[str, Any]:
     from actuglyph.twin.mechanoproof import run_baseline_v15_vs_v16_comparison
 
     return run_baseline_v15_vs_v16_comparison()
+
+
+@router.get("/mcp/tools")
+def mcp_tools_catalog_route() -> Dict[str, Any]:
+    from actuglyph.mcp_server import MCP_PROTOCOL_VERSION, list_mcp_tools
+
+    tools = list_mcp_tools()
+    return {
+        "protocol_version": MCP_PROTOCOL_VERSION,
+        "server_name": "actuglyph-physics-oracle",
+        "actuglyph_version": __version__,
+        "tool_count": len(tools),
+        "tools": tools,
+        "client_config_snippet": {
+            "mcpServers": {
+                "actuglyph-physics-oracle": {
+                    "command": str((REPO_ROOT / ".venv" / "bin" / "python").resolve()),
+                    "args": ["-m", "actuglyph.mcp_server"],
+                }
+            }
+        },
+    }
+
+
+@router.get("/scenes/{session_id}/export/urdf")
+def export_twin_urdf_route(session_id: str) -> Dict[str, Any]:
+    from actuglyph.twin.urdf_export import export_twin_to_urdf
+
+    sid = _safe_id(session_id)
+    if sid not in _TWIN_SESSIONS:
+        raise HTTPException(status_code=404, detail="Twin session not found")
+    cur = _TWIN_SESSIONS[sid]["history"][_TWIN_SESSIONS[sid]["cursor"]]
+    try:
+        return export_twin_to_urdf(cur["twin"])
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
