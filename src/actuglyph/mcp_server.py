@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, List
 from actuglyph import __version__
 from actuglyph.twin.future_tech import evaluate_vla_safety_shield
 from actuglyph.twin.hackathon_showcase import run_phase_transition_sweep
+from actuglyph.twin.kinodynamic_shield import certify_vla_action_chunk
 from actuglyph.twin.mechanoproof import (
     evaluate_phys_prm_trace,
     run_baseline_v15_vs_v16_comparison,
@@ -90,6 +91,23 @@ def list_mcp_tools() -> List[Dict[str, Any]]:
             "description": "Runs the 20-scenario quantitative benchmark comparing kinematics-only v1.5.0 vs multi-physics MechanoProof v1.6.0+.",
             "inputSchema": {"type": "object", "properties": {}},
         },
+        {
+            "name": "certify_vla_kinodynamic_chunk",
+            "description": "Dual-engine (float64 vs exact Fraction) latency-compensated Control Barrier Function (CBF) and ISO 10218-2:2025 SSM+PFL safe action-chunk projector for Vision-Language-Action (VLA) robots.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "initial_clearance_mm": {"type": "number", "default": 120.0},
+                    "proposed_velocities_mps": {"type": "array", "items": {"type": "number"}, "default": [0.85, 0.85, 0.75, 0.65, 0.5]},
+                    "chunk_dt_ms": {"type": "number", "default": 100.0},
+                    "vla_latency_ms": {"type": "number", "default": 120.0},
+                    "max_decel_mps2": {"type": "number", "default": 2.5},
+                    "effective_mass_kg": {"type": "number", "default": 6.0},
+                    "iso_max_force_n": {"type": "number", "default": 140.0},
+                    "sensor_uncertainty_mm": {"type": "number", "default": 8.0}
+                }
+            }
+        },
     ]
 
 
@@ -122,6 +140,16 @@ _TOOL_DISPATCH: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
         steps=int(a.get("steps", 10)),
     ),
     "compare_v15_vs_v16_baseline": lambda _: run_baseline_v15_vs_v16_comparison(),
+    "certify_vla_kinodynamic_chunk": lambda a: certify_vla_action_chunk(
+        initial_clearance_mm=float(a.get("initial_clearance_mm", 120.0)),
+        proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.85, 0.85, 0.75, 0.65, 0.5])],
+        chunk_dt_ms=float(a.get("chunk_dt_ms", 100.0)),
+        vla_latency_ms=float(a.get("vla_latency_ms", 120.0)),
+        max_decel_mps2=float(a.get("max_decel_mps2", 2.5)),
+        effective_mass_kg=float(a.get("effective_mass_kg", 6.0)),
+        iso_max_force_n=float(a.get("iso_max_force_n", 140.0)),
+        sensor_uncertainty_mm=float(a.get("sensor_uncertainty_mm", 8.0)),
+    ),
 }
 
 

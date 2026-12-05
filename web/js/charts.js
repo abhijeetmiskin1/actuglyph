@@ -448,6 +448,42 @@ window.AGCharts = (() => {
       </svg>`;
   }
 
+  /** KinodynamicShield v2.1.0 Dual-Bar SVG: Nominal VLA Action Chunk vs Projected Exact-CBF Safe Velocity */
+  function renderKinodynamicChunkSVG(res) {
+    if (!res || !res.steps || !res.steps.length) return "";
+    const steps = res.steps;
+    const maxV = Math.max(0.2, ...steps.map(s => Math.max(s.nominal_velocity_mps, s.projected_safe_velocity_mps))) * 1.15;
+    const w = 740, baseY = 112, maxH = 74, padL = 46;
+    const slotW = (w - padL - 24) / steps.length;
+    const bars = steps.map((s, i) => {
+      const x = padL + i * slotW + 8;
+      const bw = Math.max(14, Math.min(34, (slotW - 22) / 2));
+      const hNom = Math.max(3, (s.nominal_velocity_mps / maxV) * maxH);
+      const hSafe = Math.max(3, (s.projected_safe_velocity_mps / maxV) * maxH);
+      const nomCol = s.nominal_safe ? "#64748B" : "#F43F5E";
+      const safeCol = "#10B981";
+      return `
+        <g>
+          <rect x="${x.toFixed(1)}" y="${(baseY - hNom).toFixed(1)}" width="${bw.toFixed(1)}" height="${hNom.toFixed(1)}" rx="4" fill="${nomCol}" opacity="0.82">
+            <title>Step ${s.step} Nominal: ${s.nominal_velocity_mps} m/s (stop=${s.nominal_stopping_dist_mm}mm, F=${s.nominal_peak_force_n}N)</title>
+          </rect>
+          <rect x="${(x + bw + 4).toFixed(1)}" y="${(baseY - hSafe).toFixed(1)}" width="${bw.toFixed(1)}" height="${hSafe.toFixed(1)}" rx="4" fill="${safeCol}" opacity="0.92" class="ag-bar-anim">
+            <title>Step ${s.step} Certified Safe: ${s.projected_safe_velocity_mps} m/s (stop=${s.safe_stopping_dist_mm}mm, F=${s.safe_peak_force_n}N, ${esc(s.binding_constraint)})</title>
+          </rect>
+          <text x="${(x + bw + 2).toFixed(1)}" y="${baseY + 15}" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)" class="mono">t${s.step} (${s.remaining_clearance_mm}mm)</text>
+          <text x="${(x + bw + 2).toFixed(1)}" y="${(baseY - Math.max(hNom, hSafe) - 5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${safeCol}" class="mono">${s.projected_safe_velocity_mps}m/s</text>
+        </g>`;
+    }).join("");
+    return `
+      <svg viewBox="0 0 ${w} 142" style="width:100%;height:auto;display:block;margin-bottom:10px;" role="img" aria-label="KinodynamicShield nominal vs certified safe VLA action chunk">
+        <line x1="${padL}" y1="${baseY}" x2="${w - 16}" y2="${baseY}" stroke="var(--border)" stroke-width="1.5"/>
+        <text x="8" y="22" font-size="9.5" font-weight="700" fill="#F43F5E" class="mono">■ Nominal VLA (Unsafe)</text>
+        <text x="168" y="22" font-size="9.5" font-weight="700" fill="#10B981" class="mono">■ Certified Safe CBF Projection v*</text>
+        <text x="${w - 16}" y="22" text-anchor="end" font-size="9.5" fill="var(--text-secondary)" class="mono">Retained Travel: ${res.productivity_metrics.retained_progress_pct}%</text>
+        ${bars}
+      </svg>`;
+  }
+
   return {
     esc,
     renderMetricBars,
@@ -464,5 +500,6 @@ window.AGCharts = (() => {
     renderCounterForgeReductionSVG,
     renderToleranceBandsSVG,
     renderMechanoProofSVG,
+    renderKinodynamicChunkSVG,
   };
 })();

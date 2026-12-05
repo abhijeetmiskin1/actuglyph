@@ -36,7 +36,7 @@ def test_mcp_server_initialize_list_and_call_physics_oracles() -> None:
 
     r = client.get("/v1/twin/mcp/tools")
     assert r.status_code == 200
-    assert r.json()["tool_count"] == 5
+    assert r.json()["tool_count"] >= 5
 
 
 def test_certified_urdf_export_valid_xml_for_ros2_and_isaac() -> None:

@@ -1730,3 +1730,33 @@ def export_twin_urdf_route(session_id: str) -> Dict[str, Any]:
         return export_twin_to_urdf(cur["twin"])
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
+
+
+class KinodynamicChunkRequest(BaseModel):
+    initial_clearance_mm: float = 120.0
+    proposed_velocities_mps: List[float] = Field(default_factory=lambda: [0.85, 0.85, 0.75, 0.65, 0.50])
+    chunk_dt_ms: float = 100.0
+    vla_latency_ms: float = 120.0
+    max_decel_mps2: float = 2.5
+    effective_mass_kg: float = 6.0
+    contact_stiffness_npm: float = 50_000.0
+    iso_max_force_n: float = 140.0
+    sensor_uncertainty_mm: float = 8.0
+    min_safety_buffer_mm: float = 5.0
+
+
+@router.post("/kinodynamic/certify-chunk")
+def kinodynamic_certify_chunk_route(req: KinodynamicChunkRequest) -> Dict[str, Any]:
+    from actuglyph.twin.kinodynamic_shield import certify_vla_action_chunk
+
+    try:
+        return certify_vla_action_chunk(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/kinodynamic/benchmark")
+def kinodynamic_benchmark_route() -> Dict[str, Any]:
+    from actuglyph.twin.kinodynamic_shield import run_v20_vs_v21_kinodynamic_benchmark
+
+    return run_v20_vs_v21_kinodynamic_benchmark()
