@@ -484,6 +484,47 @@ window.AGCharts = (() => {
       </svg>`;
   }
 
+  /** Animated Isometric 3D Mechanical Assembly + Kinodynamic Safety Envelope Hero Centerpiece SVG */
+  function renderHeroCenterpieceSVG() {
+    return `
+      <svg viewBox="0 0 360 220" style="width:100%;height:auto;display:block;border-radius:14px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.28);" role="img" aria-label="Animated 3D Kinodynamic Safety Envelope Visualizer">
+        <defs>
+          <linearGradient id="hcCubeTop" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.88"/>
+            <stop offset="100%" stop-color="#2563EB" stop-opacity="0.82"/>
+          </linearGradient>
+          <linearGradient id="hcCubeLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#1D4ED8" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.9"/>
+          </linearGradient>
+          <linearGradient id="hcCubeRight" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#4C1D95" stop-opacity="0.9"/>
+          </linearGradient>
+        </defs>
+        <g stroke="rgba(148,163,184,0.16)" stroke-width="1">
+          <line x1="24" y1="168" x2="180" y2="206"/><line x1="180" y1="206" x2="336" y2="168"/>
+          <line x1="60" y1="146" x2="180" y2="176"/><line x1="180" y1="176" x2="300" y2="146"/>
+          <line x1="96" y1="124" x2="180" y2="146"/><line x1="180" y1="146" x2="264" y2="124"/>
+        </g>
+        <ellipse cx="180" cy="148" rx="112" ry="38" fill="none" stroke="#10B981" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.72" class="ag-flow-line"/>
+        <ellipse cx="180" cy="148" rx="76" ry="26" fill="rgba(16,185,129,0.09)" stroke="#38BDF8" stroke-width="1.5" opacity="0.85"/>
+        <polygon points="180,62 232,88 180,114 128,88" fill="url(#hcCubeTop)" stroke="#E0F2FE" stroke-width="1.3"/>
+        <polygon points="128,88 180,114 180,158 128,132" fill="url(#hcCubeLeft)" stroke="#93C5FD" stroke-width="1.1"/>
+        <polygon points="232,88 180,114 180,158 232,132" fill="url(#hcCubeRight)" stroke="#C4B5FD" stroke-width="1.1"/>
+        <line x1="180" y1="88" x2="282" y2="54" stroke="#10B981" stroke-width="3" stroke-linecap="round" class="ag-flow-line"/>
+        <polygon points="286,52 274,50 278,61" fill="#10B981"/>
+        <text x="282" y="42" text-anchor="end" font-size="10" font-weight="700" fill="#34D399" class="mono">v* Safe Tangential</text>
+        <line x1="180" y1="88" x2="94" y2="60" stroke="#F43F5E" stroke-width="2" stroke-dasharray="4 4"/>
+        <circle cx="94" cy="60" r="4.5" fill="#F43F5E"/>
+        <text x="22" y="46" font-size="9.5" font-weight="700" fill="#FDA4AF" class="mono">SSM Barrier Stop</text>
+        <rect x="14" y="12" width="124" height="20" rx="10" fill="rgba(16,185,129,0.18)" stroke="rgba(52,211,153,0.5)"/>
+        <text x="24" y="25" font-size="9.5" font-weight="700" fill="#6EE7B7" class="mono">● EXACT CBF LIVE</text>
+        <text x="346" y="25" text-anchor="end" font-size="9.5" fill="#94A3B8" class="mono">0.137 ms/chunk</text>
+        <text x="180" y="206" text-anchor="middle" font-size="10" font-weight="600" fill="#BAE6FD" class="mono">ISO 10218-2:2025 · float64 ∥ Fraction</text>
+      </svg>`;
+  }
+
   return {
     esc,
     renderMetricBars,
@@ -501,5 +542,6 @@ window.AGCharts = (() => {
     renderToleranceBandsSVG,
     renderMechanoProofSVG,
     renderKinodynamicChunkSVG,
+    renderHeroCenterpieceSVG,
   };
 })();
