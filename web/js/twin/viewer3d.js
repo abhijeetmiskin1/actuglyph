@@ -1,13 +1,11 @@
-/* ActuGlyph Spatial Intelligence & Active Perception Studio — 3D Mechanical Renderer 2.0 (v1.5.0-rc.15)
+/* ActuGlyph Spatial Intelligence & Active Perception Studio — 3D Mechanical CAD Renderer 3.0 (v2.4.0)
  *
- * - Physical-truth motion playback: separates VERIFIED_CONTINUOUS_TRAJECTORY, COLLISION_WITNESS_PREVIEW,
- *   VERIFIED_DISCRETE_STATES (snaps instead of inventing unverified intermediate angles), and UNVERIFIED_VISUAL_APPROXIMATION
- * - Shortest-arc wraparound-safe angular interpolation for certified continuous rotations
- * - Dynamic scene-derived floor plane for elevation-faded contact shadows (distinguished from physical contact)
- * - Strict rAF lifecycle (stored renderRafId, tweenRafId, play rafId all cancelled on dispose/visibilitychange)
- * - Interruptible cubic ease-out camera tweens (auto-disabled under prefers-reduced-motion)
- * - Real-time frame-interval & draw-time telemetry (`getPerfStats()` / `resetPerfStats()`)
- * - Touch orbit/tap + keyboard navigation (Arrows, +/-, [/], R, Space) + sanitized hover HUD
+ * - 3-Point CAD Lighting (Key + Rim + Specular Sheen) & Studio / Blueprint Dark 3D Stage Modes
+ * - Swept-Volume Motion Corridor, Directional Chevrons, Goal Pose Ghost Silhouette & Collision Beacon
+ * - Live 3D Component Callout Labels with Leader Pins & Exact mm Dimension Calipers
+ * - Physical-truth motion playback (VERIFIED_CONTINUOUS_TRAJECTORY, COLLISION_WITNESS_PREVIEW, VERIFIED_DISCRETE_STATES)
+ * - Turntable Auto-Orbit, Double-Click Part Focus, Right/Shift-Drag Pan, HiDPI PNG Snapshot & Live Telemetry HUD
+ * - Strict rAF lifecycle (renderRafId, tweenRafId, play rafId, orbitRafId all cancelled on dispose/visibilitychange)
  */
 window.AGTwinViewer3D = (() => {
   const NEAR_PLANE = 12.0;
@@ -16,11 +14,11 @@ window.AGTwinViewer3D = (() => {
   const MAT_COLORS = {
     anodized_blue: [37, 99, 235],
     champagne_gold: [215, 181, 109],
-    brushed_steel: [148, 163, 184],
-    graphite_slate: [71, 85, 105],
-    dark_titanium: [51, 65, 85],
+    brushed_steel: [158, 174, 196],
+    graphite_slate: [76, 92, 114],
+    dark_titanium: [54, 70, 92],
     neutral_matte: [148, 163, 184],
-    neutral_silver: [168, 180, 196],
+    neutral_silver: [172, 186, 204],
   };
 
   function sanitizeLabel(s) {
@@ -103,6 +101,13 @@ window.AGTwinViewer3D = (() => {
       target: [160, 8, -120],
       projection: "perspective",
       displayMode: "shaded",
+      stageMode: "blueprint", // "blueprint" | "studio" | "auto"
+      showLabels: true,
+      showDimensions: true,
+      showGoalGhost: true,
+      autoOrbit: false,
+      orbitRafId: null,
+      orbitLastTs: 0,
       selectedId: null,
       hoveredId: null,
       hiddenIds: new Set(),
@@ -148,7 +153,7 @@ window.AGTwinViewer3D = (() => {
     if (canvas && canvas.setAttribute) {
       if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");
       if (!canvas.hasAttribute("role")) canvas.setAttribute("role", "img");
-      if (!canvas.hasAttribute("aria-label")) canvas.setAttribute("aria-label", "Interactive 3D mechanical twin viewport. Use arrow keys to orbit, plus and minus to zoom, brackets to cycle components, and space to toggle playback.");
+      if (!canvas.hasAttribute("aria-label")) canvas.setAttribute("aria-label", "Interactive 3D mechanical twin viewport. Drag to orbit, Shift-drag to pan, scroll to zoom, double-click to focus part, Space to play.");
     }
 
     function prefersReducedMotion() {
@@ -177,6 +182,27 @@ window.AGTwinViewer3D = (() => {
       }
     }
 
+    function stopAutoOrbit() {
+      state.autoOrbit = false;
+      if (state.orbitRafId) {
+        cancelAnimationFrame(state.orbitRafId);
+        state.orbitRafId = null;
+      }
+    }
+
+    function orbitTick(ts) {
+      if (!state.autoOrbit || state.disposed || prefersReducedMotion()) {
+        stopAutoOrbit();
+        return;
+      }
+      const dt = state.orbitLastTs ? Math.min(0.05, (ts - state.orbitLastTs) / 1000) : 0;
+      state.orbitLastTs = ts;
+      state.yaw += dt * 0.36;
+      render();
+      emitCamera();
+      state.orbitRafId = requestAnimationFrame(orbitTick);
+    }
+
     function animateCameraTo(goalCam, durationMs = 240) {
       cancelCameraTween();
       if (prefersReducedMotion() || durationMs <= 0) {
@@ -189,12 +215,7 @@ window.AGTwinViewer3D = (() => {
         emitCamera();
         return;
       }
-      const startCam = {
-        yaw: state.yaw,
-        pitch: state.pitch,
-        distance: state.distance,
-        target: [...state.target],
-      };
+      const startCam = { yaw: state.yaw, pitch: state.pitch, distance: state.distance, target: [...state.target] };
       if (goalCam.projection) state.projection = goalCam.projection;
       const t0 = performance.now();
       function step(now) {
@@ -211,11 +232,8 @@ window.AGTwinViewer3D = (() => {
         ];
         render();
         emitCamera();
-        if (u < 1) {
-          state.tweenRafId = requestAnimationFrame(step);
-        } else {
-          state.tweenRafId = null;
-        }
+        if (u < 1) state.tweenRafId = requestAnimationFrame(step);
+        else state.tweenRafId = null;
       }
       state.tweenRafId = requestAnimationFrame(step);
     }
@@ -273,9 +291,8 @@ window.AGTwinViewer3D = (() => {
         const b = camVerts[(i + 1) % n];
         const aIn = a.depth >= NEAR_PLANE;
         const bIn = b.depth >= NEAR_PLANE;
-        if (aIn && bIn) {
-          out.push(b);
-        } else if (aIn && !bIn) {
+        if (aIn && bIn) out.push(b);
+        else if (aIn && !bIn) {
           const t = (NEAR_PLANE - a.depth) / (b.depth - a.depth);
           out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), depth: NEAR_PLANE });
         } else if (!aIn && bIn) {
@@ -287,13 +304,18 @@ window.AGTwinViewer3D = (() => {
       return out;
     }
 
-    function boxCorners(comp, pos, angDeg) {
+    function compDims(comp) {
       const gp = comp.geometry_parameters || {};
       let wx = 24, dz = 24;
       if (comp.geometry_type === "rect") { wx = gp.width_mm || 24; dz = gp.height_mm || 24; }
       else if (comp.geometry_type === "circle") { wx = dz = 2 * (gp.radius_mm || 10); }
       else if (comp.geometry_type === "capsule") { wx = (gp.length_mm || 44) + 2 * (gp.radius_mm || 5); dz = 2 * (gp.radius_mm || 5); }
       const hy = Math.max(4, comp.height_interval_mm[1] - comp.height_interval_mm[0]);
+      return { wx, hy, dz };
+    }
+
+    function boxCorners(comp, pos, angDeg) {
+      const { wx, hy, dz } = compDims(comp);
       const hx = wx / 2, hh = hy / 2, hd = dz / 2;
       const rad = (angDeg || 0) * Math.PI / 180;
       const ca = Math.cos(rad), sa = Math.sin(rad);
@@ -308,8 +330,6 @@ window.AGTwinViewer3D = (() => {
       ]);
     }
 
-    // Physically truthful transform: interpolates ONLY when the motion contract certifies continuous motion;
-    // snaps to verified discrete states when only discrete poses are certified.
     function effectiveTransform(comp) {
       let pos = [...comp.position_mm];
       let ang = comp.orientation_deg || 0;
@@ -325,11 +345,7 @@ window.AGTwinViewer3D = (() => {
           ang = kfs[snapIdx].orientation_deg || 0;
         } else {
           const p0 = kfs[i0].position_mm, p1 = kfs[i1].position_mm;
-          pos = [
-            p0[0] + (p1[0] - p0[0]) * frac,
-            p0[1] + (p1[1] - p0[1]) * frac,
-            p0[2] + (p1[2] - p0[2]) * frac,
-          ];
+          pos = [p0[0] + (p1[0] - p0[0]) * frac, p0[1] + (p1[1] - p0[1]) * frac, p0[2] + (p1[2] - p0[2]) * frac];
           const a0 = kfs[i0].orientation_deg || 0, a1 = kfs[i1].orientation_deg || 0;
           ang = state.motionContract.allowAngleInterp ? lerpAngleDeg(a0, a1, frac) : a0;
         }
@@ -355,15 +371,12 @@ window.AGTwinViewer3D = (() => {
     }
 
     const FACE_IDX = [
-      [4, 5, 6, 7],
-      [1, 0, 3, 2],
-      [3, 7, 6, 2],
-      [0, 1, 5, 4],
-      [5, 1, 2, 6],
-      [0, 4, 7, 3],
+      [4, 5, 6, 7], [1, 0, 3, 2], [3, 7, 6, 2],
+      [0, 1, 5, 4], [5, 1, 2, 6], [0, 4, 7, 3],
     ];
 
-    const LIGHT_KEY = [0.45, 0.78, 0.43];
+    const LIGHT_KEY = [0.46, 0.78, 0.42];
+    const LIGHT_RIM = [-0.55, 0.42, -0.72];
 
     function faceLightingFactor(p0, p1, p2) {
       const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
@@ -374,8 +387,10 @@ window.AGTwinViewer3D = (() => {
       const len = Math.hypot(nx, ny, nz) || 1;
       nx /= len; ny /= len; nz /= len;
       const diff = Math.max(0, nx * LIGHT_KEY[0] + ny * LIGHT_KEY[1] + nz * LIGHT_KEY[2]);
+      const rim = Math.max(0, nx * LIGHT_RIM[0] + ny * LIGHT_RIM[1] + nz * LIGHT_RIM[2]);
       const hemi = 0.5 + 0.5 * ny;
-      return 0.60 + 0.32 * diff + 0.14 * hemi;
+      const spec = Math.pow(diff, 6) * 0.22;
+      return 0.52 + 0.36 * diff + 0.14 * hemi + 0.12 * rim + spec;
     }
 
     function collectSceneFaces(sceneObj, isGhost, viewW, viewH) {
@@ -394,9 +409,10 @@ window.AGTwinViewer3D = (() => {
 
         let baseRgb = MAT_COLORS[comp.material_hint] || MAT_COLORS.neutral_silver;
         if (isGhost) baseRgb = [100, 116, 139];
-        else if (state.selectedId === comp.component_id) baseRgb = [37, 99, 235];
-        else if (state.highlightChangedIds.has(comp.component_id)) baseRgb = [234, 88, 12];
-        else if (state.trace && state.trace.decision === "BLOCKED" && state.trace.obstacle_id === comp.component_id) baseRgb = [220, 38, 38];
+        else if (state.selectedId === comp.component_id) baseRgb = [56, 142, 255];
+        else if (state.highlightChangedIds.has(comp.component_id)) baseRgb = [245, 118, 22];
+        else if (state.trace && state.trace.decision === "BLOCKED" && state.trace.obstacle_id === comp.component_id) baseRgb = [235, 52, 72];
+        else if (comp.role === "target") baseRgb = [37, 112, 245];
 
         const isHovered = !isGhost && state.hoveredId === comp.component_id && state.selectedId !== comp.component_id;
 
@@ -410,7 +426,7 @@ window.AGTwinViewer3D = (() => {
 
           const avgDepth = poly2.reduce((s, p) => s + p.depth, 0) / poly2.length;
           const light = state.displayMode === "solid" ? 0.92 : faceLightingFactor(pts3[a], pts3[b], pts3[c]);
-          const boost = isHovered ? 1.10 : 1.0;
+          const boost = isHovered ? 1.14 : 1.0;
           out.push({
             compId: comp.component_id,
             isGhost,
@@ -455,36 +471,44 @@ window.AGTwinViewer3D = (() => {
       return out;
     }
 
-    function drawStudioBackdrop(w, h) {
+    function isDarkStage() {
+      if (state.stageMode === "blueprint") return true;
+      if (state.stageMode === "studio") return false;
       const theme = document.documentElement.getAttribute("data-theme") || "white";
-      const isDark = theme === "gold" || theme === "classic" || theme === "rgb";
-      const grad = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      return theme === "gold" || theme === "classic" || theme === "rgb";
+    }
+
+    function drawStudioBackdrop(w, h) {
+      const isDark = isDarkStage();
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.42, 24, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
       if (isDark) {
-        grad.addColorStop(0, "rgba(38, 49, 68, 0.42)");
-        grad.addColorStop(1, "rgba(11, 15, 25, 0.72)");
+        grad.addColorStop(0, "#172542");
+        grad.addColorStop(0.55, "#0F172A");
+        grad.addColorStop(1, "#070B16");
       } else {
         grad.addColorStop(0, "#FFFFFF");
-        grad.addColorStop(1, "#E8EEF6");
+        grad.addColorStop(0.65, "#EFF4FB");
+        grad.addColorStop(1, "#DCE6F4");
       }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       return isDark;
     }
 
-    // Dynamic scene-derived ground shadow (visual depth cue only; fades with elevation above floor)
     function drawContactShadows(w, h, isDark, floorY) {
       if (!state.scene || floorY === null || state.wireframe || state.displayMode === "wireframe") return;
-      const baseAlpha = isDark ? 0.26 : 0.08;
+      const baseAlpha = isDark ? 0.42 : 0.14;
       for (const comp of state.scene.components) {
         if (state.hiddenIds.has(comp.component_id)) continue;
         const { pos, ang } = effectiveTransform(comp);
         const hy = Math.max(4, comp.height_interval_mm[1] - comp.height_interval_mm[0]);
         const elev = Math.max(0, (pos[1] - hy / 2) - floorY);
-        if (elev > 80) continue; // Do not project misleading shadows for high floating components
-        const fade = Math.max(0.15, 1 - elev / 80);
+        if (elev > 80) continue;
+        const fade = Math.max(0.18, 1 - elev / 80);
         const pts3 = boxCorners(comp, pos, ang);
-        const shadowY = floorY + 0.15;
-        const baseCam = [pts3[0], pts3[1], pts3[5], pts3[4]].map(p => worldToCam(p[0], shadowY, p[2]));
+        // Slightly expanded soft contact shadow offset toward key light opposite
+        const shadowY = floorY + 0.12;
+        const baseCam = [pts3[0], pts3[1], pts3[5], pts3[4]].map(p => worldToCam(p[0] - 2.5, shadowY, p[2] - 2.5));
         const clipped = clipPolyNearPlane(baseCam);
         if (clipped.length < 3) continue;
         const poly2 = clipped.map(cp => projectCam(cp, w, h));
@@ -497,6 +521,198 @@ window.AGTwinViewer3D = (() => {
         ctx.closePath();
         ctx.fill();
       }
+    }
+
+    function drawGoalGhostAndMotionCorridor(w, h, isDark) {
+      if (!state.trace || !state.trace.keyframes || state.trace.keyframes.length < 2 || !state.scene) return;
+      const kfs = state.trace.keyframes;
+      const isFeas = state.trace.decision === "FEASIBLE";
+      const mainCol = isFeas ? "#10B981" : "#F43F5E";
+      const glowCol = isFeas ? "rgba(16, 185, 129, 0.22)" : "rgba(244, 63, 94, 0.24)";
+      const kpts = kfs.map(k => projectPoint(k.position_mm[0], k.position_mm[1], k.position_mm[2], w, h)).filter(p => !p.clipped);
+
+      if (kpts.length > 1) {
+        // Soft luminous corridor ribbon
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(kpts[0].sx, kpts[0].sy);
+        for (let i = 1; i < kpts.length; i++) ctx.lineTo(kpts[i].sx, kpts[i].sy);
+        ctx.strokeStyle = glowCol;
+        ctx.lineWidth = 12;
+        ctx.stroke();
+
+        // Crisp dashed trajectory centerline
+        ctx.strokeStyle = mainCol;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([7, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Directional arrowhead at midpoint and endpoint
+        const last = kpts[kpts.length - 1];
+        const prev = kpts[kpts.length - 2];
+        const ang = Math.atan2(last.sy - prev.sy, last.sx - prev.sx);
+        ctx.fillStyle = mainCol;
+        ctx.beginPath();
+        ctx.moveTo(last.sx, last.sy);
+        ctx.lineTo(last.sx - 11 * Math.cos(ang - 0.42), last.sy - 11 * Math.sin(ang - 0.42));
+        ctx.lineTo(last.sx - 11 * Math.cos(ang + 0.42), last.sy - 11 * Math.sin(ang + 0.42));
+        ctx.closePath();
+        ctx.fill();
+
+        // Start & end beacons
+        ctx.beginPath();
+        ctx.arc(kpts[0].sx, kpts[0].sy, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#38BDF8";
+        ctx.fill();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        if (!isFeas) {
+          // Collision witness beacon ring
+          ctx.beginPath();
+          ctx.arc(last.sx, last.sy, 11, 0, Math.PI * 2);
+          ctx.strokeStyle = "#F43F5E";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Goal pose translucent wireframe ghost of the moving component
+      if (state.showGoalGhost && state.playT < 0.92) {
+        const comp = state.scene.components.find(c => c.component_id === state.trace.component_id);
+        if (comp && !state.hiddenIds.has(comp.component_id)) {
+          const endKf = kfs[kfs.length - 1];
+          const corners = boxCorners(comp, endKf.position_mm, endKf.orientation_deg || 0);
+          const proj = corners.map(p => projectPoint(p[0], p[1], p[2], w, h));
+          if (proj.every(p => !p.clipped)) {
+            const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+            ctx.save();
+            ctx.strokeStyle = isFeas ? "rgba(16, 185, 129, 0.72)" : "rgba(244, 63, 94, 0.78)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 3]);
+            for (const [a, b] of edges) {
+              ctx.beginPath();
+              ctx.moveTo(proj[a].sx, proj[a].sy);
+              ctx.lineTo(proj[b].sx, proj[b].sy);
+              ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            // Ghost label
+            const topCenter = projectPoint(endKf.position_mm[0], endKf.position_mm[1] + compDims(comp).hy / 2 + 6, endKf.position_mm[2], w, h);
+            if (!topCenter.clipped) {
+              ctx.font = "700 9.5px ui-monospace, Menlo, monospace";
+              const gtxt = isFeas ? "GOAL POSE ✓" : "COLLISION WITNESS ×";
+              const gtw = ctx.measureText(gtxt).width + 10;
+              ctx.fillStyle = isFeas ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.25)";
+              ctx.strokeStyle = mainCol;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(topCenter.sx - gtw / 2, topCenter.sy - 14, gtw, 16, 4);
+              else ctx.rect(topCenter.sx - gtw / 2, topCenter.sy - 14, gtw, 16);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = isDark ? "#F8FAFC" : "#0F172A";
+              ctx.fillText(gtxt, topCenter.sx - gtw / 2 + 5, topCenter.sy - 3);
+            }
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    function drawDimensionCalipers(w, h, isDark) {
+      if (!state.showDimensions || !state.scene) return;
+      const comp = state.scene.components.find(c => c.component_id === state.selectedId)
+        || state.scene.components.find(c => c.role === "target")
+        || state.scene.components[0];
+      if (!comp || state.hiddenIds.has(comp.component_id)) return;
+      const { pos, ang } = effectiveTransform(comp);
+      const { wx, hy, dz } = compDims(comp);
+      const corners = boxCorners(comp, pos, ang);
+      // Bottom front edge (0->1) for Width (W), bottom side edge (1->5) for Depth (D)
+      const p0 = projectPoint(corners[0][0], corners[0][1] - 2, corners[0][2] - 8, w, h);
+      const p1 = projectPoint(corners[1][0], corners[1][1] - 2, corners[1][2] - 8, w, h);
+      const p5 = projectPoint(corners[5][0] + 8, corners[5][1] - 2, corners[5][2], w, h);
+      const p1s = projectPoint(corners[1][0] + 8, corners[1][1] - 2, corners[1][2], w, h);
+
+      ctx.save();
+      const dimCol = isDark ? "#38BDF8" : "#0284C7";
+      ctx.strokeStyle = dimCol;
+      ctx.fillStyle = dimCol;
+      ctx.lineWidth = 1.25;
+      ctx.font = "700 9.5px ui-monospace, Menlo, monospace";
+
+      if (!p0.clipped && !p1.clipped && Math.hypot(p1.sx - p0.sx, p1.sy - p0.sy) > 26) {
+        ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
+        const mx = (p0.sx + p1.sx) / 2, my = (p0.sy + p1.sy) / 2;
+        const lbl = `W ${Math.round(wx)} mm`;
+        const lw = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = isDark ? "rgba(15,23,42,0.85)" : "rgba(255,255,255,0.92)";
+        ctx.fillRect(mx - lw / 2, my - 7, lw, 14);
+        ctx.fillStyle = dimCol;
+        ctx.fillText(lbl, mx - lw / 2 + 4, my + 3);
+      }
+      if (!p1s.clipped && !p5.clipped && Math.hypot(p5.sx - p1s.sx, p5.sy - p1s.sy) > 24) {
+        ctx.beginPath(); ctx.moveTo(p1s.sx, p1s.sy); ctx.lineTo(p5.sx, p5.sy); ctx.stroke();
+        const mx = (p1s.sx + p5.sx) / 2, my = (p1s.sy + p5.sy) / 2;
+        const lbl = `D ${Math.round(dz)} mm · H ${Math.round(hy)} mm`;
+        const lw = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = isDark ? "rgba(15,23,42,0.85)" : "rgba(255,255,255,0.92)";
+        ctx.fillRect(mx - lw / 2, my - 7, lw, 14);
+        ctx.fillStyle = dimCol;
+        ctx.fillText(lbl, mx - lw / 2 + 4, my + 3);
+      }
+      ctx.restore();
+    }
+
+    function drawComponentCalloutLabels(w, h, isDark) {
+      if (!state.showLabels || !state.scene) return;
+      ctx.save();
+      ctx.font = "600 10px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
+      const placed = [];
+      for (const comp of state.scene.components) {
+        if (state.hiddenIds.has(comp.component_id)) continue;
+        const { pos } = effectiveTransform(comp);
+        const { hy } = compDims(comp);
+        const anchor = projectPoint(pos[0], pos[1] + hy / 2, pos[2], w, h);
+        if (anchor.clipped || anchor.sx < 20 || anchor.sx > w - 20 || anchor.sy < 44 || anchor.sy > h - 36) continue;
+        const isSel = state.selectedId === comp.component_id || state.hoveredId === comp.component_id;
+        const txt = sanitizeLabel(comp.label).slice(0, 22);
+        const tw = ctx.measureText(txt).width + 12;
+        const lx = Math.max(10, Math.min(w - tw - 10, anchor.sx - tw / 2));
+        const ly = anchor.sy - 26;
+        // Avoid overlapping labels (except selected/hovered)
+        if (!isSel && placed.some(b => Math.abs(b.x - lx) < tw * 0.85 && Math.abs(b.y - ly) < 18)) continue;
+        placed.push({ x: lx, y: ly });
+
+        // Leader pin
+        ctx.strokeStyle = isSel ? "#38BDF8" : (isDark ? "rgba(148,163,184,0.55)" : "rgba(71,85,105,0.45)");
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(anchor.sx, anchor.sy);
+        ctx.lineTo(anchor.sx, ly + 16);
+        ctx.stroke();
+
+        // Tag pill
+        ctx.fillStyle = isSel
+          ? (isDark ? "rgba(37, 99, 235, 0.92)" : "rgba(37, 99, 235, 0.92)")
+          : (isDark ? "rgba(15, 23, 42, 0.82)" : "rgba(255, 255, 255, 0.88)");
+        ctx.strokeStyle = isSel ? "#93C5FD" : (isDark ? "rgba(148, 163, 184, 0.32)" : "rgba(15, 23, 42, 0.16)");
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(lx, ly, tw, 17, 5);
+        else ctx.rect(lx, ly, tw, 17);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? "#FFFFFF" : (isDark ? "#E2E8F0" : "#0F172A");
+        ctx.fillText(txt, lx + 6, ly + 12);
+      }
+      ctx.restore();
     }
 
     function drawPath(cert, strokeColor, dashed, viewW, viewH) {
@@ -586,15 +802,18 @@ window.AGTwinViewer3D = (() => {
 
       if (state.showGrid && state.scene) {
         const cx = state.target[0], cz = state.target[2];
-        for (let g = -160; g <= 160; g += 20) {
-          const isMajor = g % 40 === 0;
-          ctx.strokeStyle = isDark
-            ? (isMajor ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.09)")
-            : (isMajor ? "rgba(71,85,105,0.20)" : "rgba(71,85,105,0.08)");
-          ctx.lineWidth = isMajor ? 1.05 : 0.7;
-          const p1 = projectPoint(cx + g, gridY, cz - 160, w, h), p2 = projectPoint(cx + g, gridY, cz + 160, w, h);
+        for (let g = -180; g <= 180; g += 20) {
+          const isAxis = g === 0;
+          const isMajor = g % 60 === 0;
+          ctx.strokeStyle = isAxis
+            ? (isDark ? "rgba(56,189,248,0.45)" : "rgba(37,99,235,0.32)")
+            : (isDark
+              ? (isMajor ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.08)")
+              : (isMajor ? "rgba(71,85,105,0.22)" : "rgba(71,85,105,0.08)"));
+          ctx.lineWidth = isAxis ? 1.4 : (isMajor ? 1.0 : 0.65);
+          const p1 = projectPoint(cx + g, gridY, cz - 180, w, h), p2 = projectPoint(cx + g, gridY, cz + 180, w, h);
           if (!p1.clipped && !p2.clipped) { ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke(); }
-          const q1 = projectPoint(cx - 160, gridY, cz + g, w, h), q2 = projectPoint(cx + 160, gridY, cz + g, w, h);
+          const q1 = projectPoint(cx - 180, gridY, cz + g, w, h), q2 = projectPoint(cx + 180, gridY, cz + g, w, h);
           if (!q1.clipped && !q2.clipped) { ctx.beginPath(); ctx.moveTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.stroke(); }
         }
       }
@@ -621,20 +840,20 @@ window.AGTwinViewer3D = (() => {
         for (let i = 1; i < f.poly.length; i++) ctx.lineTo(f.poly[i].sx, f.poly[i].sy);
         ctx.closePath();
         if (!isWire) {
-          const alpha = f.isEnvelope ? 0.16 : (f.isGhost ? 0.22 : (isXray ? 0.34 : 0.96));
+          const alpha = f.isEnvelope ? 0.16 : (f.isGhost ? 0.22 : (isXray ? 0.34 : 0.97));
           ctx.fillStyle = `rgba(${f.rgb[0]},${f.rgb[1]},${f.rgb[2]},${alpha})`;
           ctx.fill();
         }
         ctx.strokeStyle = f.isEnvelope
-          ? "rgba(217,119,6,0.78)"
+          ? "rgba(245,158,11,0.82)"
           : (f.isGhost
             ? "rgba(100,116,139,0.5)"
             : (state.selectedId === f.compId
-              ? "#2563EB"
+              ? "#60A5FA"
               : (f.isHovered
                 ? "#38BDF8"
-                : (isTech ? "rgba(15,23,42,0.9)" : (isDark ? "rgba(15,23,42,0.65)" : "rgba(15,23,42,0.38)")))));
-        ctx.lineWidth = state.selectedId === f.compId ? 2.2 : (f.isHovered ? 1.7 : (isTech ? 1.45 : 0.95));
+                : (isTech ? (isDark ? "rgba(226,232,240,0.85)" : "rgba(15,23,42,0.92)") : (isDark ? "rgba(226,232,240,0.22)" : "rgba(15,23,42,0.34)")))));
+        ctx.lineWidth = state.selectedId === f.compId ? 2.2 : (f.isHovered ? 1.8 : (isTech ? 1.45 : 0.9));
         if (f.isEnvelope) ctx.setLineDash([4, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
@@ -648,8 +867,8 @@ window.AGTwinViewer3D = (() => {
           const [bx, by, bz] = s.pos_mm;
           const pt = projectPoint(bx, bz, -by, w, h);
           if (pt.clipped) continue;
-          ctx.fillStyle = s.status === "FEASIBLE" ? "rgba(22,163,74,0.72)" : "rgba(220,38,38,0.60)";
-          ctx.beginPath(); ctx.arc(pt.sx, pt.sy, 2.7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = s.status === "FEASIBLE" ? "rgba(16,185,129,0.78)" : "rgba(244,63,94,0.68)";
+          ctx.beginPath(); ctx.arc(pt.sx, pt.sy, 2.8, 0, Math.PI * 2); ctx.fill();
         }
       }
 
@@ -661,42 +880,72 @@ window.AGTwinViewer3D = (() => {
         }
       }
       drawPath(state.pathCert, "#10B981", false, w, h);
-      drawPath(state.altPathCert, "#D97706", true, w, h);
+      drawPath(state.altPathCert, "#F59E0B", true, w, h);
+      drawGoalGhostAndMotionCorridor(w, h, isDark);
+      drawDimensionCalipers(w, h, isDark);
+      drawComponentCalloutLabels(w, h, isDark);
 
-      if (state.trace && state.trace.keyframes && state.trace.keyframes.length > 1) {
-        const kpts = state.trace.keyframes.map(k => projectPoint(k.position_mm[0], k.position_mm[1], k.position_mm[2], w, h)).filter(p => !p.clipped);
-        if (kpts.length > 1) {
-          ctx.beginPath(); ctx.moveTo(kpts[0].sx, kpts[0].sy);
-          for (let i = 1; i < kpts.length; i++) ctx.lineTo(kpts[i].sx, kpts[i].sy);
-          ctx.strokeStyle = state.trace.decision === "FEASIBLE" ? "#16A34A" : "#DC2626";
-          ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]);
-        }
-      }
-
-      // Floating sanitized HUD pill for hovered/selected component
+      // Top-Left Rich Selected/Hovered Part HUD Pill
       const hudId = state.hoveredId || state.selectedId;
       if (hudId && state.scene) {
         const hc = state.scene.components.find(c => c.component_id === hudId);
         if (hc) {
-          const txt = `${sanitizeLabel(hc.label)} · ${sanitizeLabel(hc.role)}`;
+          const { wx, hy, dz } = compDims(hc);
+          const txt = `${sanitizeLabel(hc.label)} · ${sanitizeLabel(hc.role)} · ${Math.round(wx)}×${Math.round(dz)}×${Math.round(hy)} mm`;
           ctx.font = "600 11px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
-          const tw = Math.min(w - 24, ctx.measureText(txt).width + 18);
-          ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.78)" : "rgba(255, 255, 255, 0.90)";
-          ctx.strokeStyle = isDark ? "rgba(148, 163, 184, 0.28)" : "rgba(15, 23, 42, 0.14)";
-          ctx.lineWidth = 1;
+          const tw = Math.min(w - 24, ctx.measureText(txt).width + 22);
+          ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.84)" : "rgba(255, 255, 255, 0.92)";
+          ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.42)" : "rgba(37, 99, 235, 0.28)";
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(12, 12, tw, 24, 6);
-          else ctx.rect(12, 12, tw, 24);
+          if (ctx.roundRect) ctx.roundRect(12, 12, tw, 26, 7);
+          else ctx.rect(12, 12, tw, 26);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = isDark ? "#F1F5F9" : "#0F172A";
-          ctx.fillText(txt, 21, 28);
+          ctx.fillText(txt, 22, 29);
         }
       }
 
-      // Orientation triad
+      // Top-Right Verdict & Certified Status Badge
+      const dec = state.scene?.verification_summary?.independent_decision || "";
+      if (dec) {
+        const isFeas = dec === "FEASIBLE";
+        const bTxt = isFeas ? "✓ DUAL-ENGINE FEASIBLE" : "× DUAL-ENGINE BLOCKED";
+        ctx.font = "700 10.5px ui-monospace, Menlo, monospace";
+        const bw = ctx.measureText(bTxt).width + 18;
+        ctx.fillStyle = isFeas ? "rgba(16, 185, 129, 0.20)" : "rgba(244, 63, 94, 0.22)";
+        ctx.strokeStyle = isFeas ? "#10B981" : "#F43F5E";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(w - bw - 12, 12, bw, 24, 999);
+        else ctx.rect(w - bw - 12, 12, bw, 24);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isFeas ? (isDark ? "#6EE7B7" : "#047857") : (isDark ? "#FDA4AF" : "#BE123C");
+        ctx.fillText(bTxt, w - bw - 3, 28);
+      }
+
+      // Bottom-Right Live Camera Telemetry Pill
+      const yawDeg = Math.round(((state.yaw * 180 / Math.PI) % 360 + 360) % 360);
+      const pitchDeg = Math.round(state.pitch * 180 / Math.PI);
+      const camTxt = `Yaw ${yawDeg}° · Pitch ${pitchDeg}° · Dist ${Math.round(state.distance)} mm · ${state.projection === "orthographic" ? "ORTHO" : "PERSP"}`;
+      ctx.font = "600 10px ui-monospace, Menlo, monospace";
+      const cw = ctx.measureText(camTxt).width + 16;
+      ctx.fillStyle = isDark ? "rgba(15, 23, 42, 0.78)" : "rgba(255, 255, 255, 0.86)";
+      ctx.strokeStyle = isDark ? "rgba(148, 163, 184, 0.25)" : "rgba(15, 23, 42, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(w - cw - 12, h - 32, cw, 22, 6);
+      else ctx.rect(w - cw - 12, h - 32, cw, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isDark ? "#CBD5E1" : "#334155";
+      ctx.fillText(camTxt, w - cw - 4, h - 18);
+
+      // Orientation Triad (bottom-left)
       const ox = 44, oy = h - 40;
-      const axes = [["X", [26, 0, 0], "#EF4444"], ["Y", [0, 26, 0], "#22C55E"], ["Z", [0, 0, 26], "#3B82F6"]];
+      const axes = [["X", [26, 0, 0], "#F87171"], ["Y", [0, 26, 0], "#34D399"], ["Z", [0, 0, 26], "#60A5FA"]];
       for (const [lbl, vec, col] of axes) {
         const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
         const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
@@ -704,9 +953,9 @@ window.AGTwinViewer3D = (() => {
         const z1 = vec[0] * sy + vec[2] * cy;
         const y2 = vec[1] * cp - z1 * sp;
         ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + x1, oy - y2);
-        ctx.strokeStyle = col; ctx.lineWidth = 2.1; ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
         ctx.fillStyle = col; ctx.font = "bold 11px monospace";
-        ctx.fillText(lbl, ox + x1 * 1.2 - 3, oy - y2 * 1.2 + 3);
+        ctx.fillText(lbl, ox + x1 * 1.22 - 3, oy - y2 * 1.22 + 3);
       }
 
       recordPerf(tStart, performance.now(), faces.length);
@@ -725,7 +974,6 @@ window.AGTwinViewer3D = (() => {
     function hitTest(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const px = clientX - rect.left, py = clientY - rect.top;
-      // hitRegions are pushed in back-to-front painter order, so reverse scan returns front-most face
       for (let i = state.hitRegions.length - 1; i >= 0; i--) {
         if (pointInPoly(px, py, state.hitRegions[i].poly)) return state.hitRegions[i].compId;
       }
@@ -738,6 +986,7 @@ window.AGTwinViewer3D = (() => {
 
     function onMouseDown(e) {
       cancelCameraTween();
+      stopAutoOrbit();
       state.dragging = true;
       state.didDrag = false;
       state.dragMode = e.shiftKey || e.button === 2 ? "pan" : "orbit";
@@ -771,20 +1020,23 @@ window.AGTwinViewer3D = (() => {
       }
     }
     function onMouseLeave() {
-      if (state.hoveredId !== null) {
-        state.hoveredId = null;
-        scheduleRender();
-      }
+      if (state.hoveredId !== null) { state.hoveredId = null; scheduleRender(); }
     }
     function onClick(e) {
       if (state.didDrag) return;
       const hit = hitTest(e.clientX, e.clientY);
-      if (hit) {
+      if (hit) { state.selectedId = hit; scheduleRender(); onSelect(state.selectedId); }
+    }
+    function onDblClick(e) {
+      const hit = hitTest(e.clientX, e.clientY);
+      if (hit && state.scene) {
         state.selectedId = hit;
-        scheduleRender();
-        onSelect(state.selectedId);
+        const comp = state.scene.components.find(c => c.component_id === hit);
+        if (comp) animateCameraTo({ yaw: state.yaw, pitch: state.pitch, distance: 185, target: [...comp.position_mm] });
+        onSelect(hit);
       }
     }
+    function onContextMenu(e) { e.preventDefault(); }
     function onWheel(e) {
       e.preventDefault();
       cancelCameraTween();
@@ -795,10 +1047,9 @@ window.AGTwinViewer3D = (() => {
     function onTouchStart(e) {
       if (!e.touches || e.touches.length !== 1) return;
       cancelCameraTween();
+      stopAutoOrbit();
       const t = e.touches[0];
-      state.dragging = true;
-      state.didDrag = false;
-      state.dragMode = "orbit";
+      state.dragging = true; state.didDrag = false; state.dragMode = "orbit";
       state.lastMouse = [t.clientX, t.clientY];
     }
     function onTouchMove(e) {
@@ -836,9 +1087,7 @@ window.AGTwinViewer3D = (() => {
         if (!ids.length) return;
         const cur = ids.indexOf(state.selectedId);
         const next = e.key === "]" ? (cur + 1) % ids.length : (cur <= 0 ? ids.length - 1 : cur - 1);
-        state.selectedId = ids[next];
-        scheduleRender();
-        onSelect(state.selectedId);
+        state.selectedId = ids[next]; scheduleRender(); onSelect(state.selectedId);
       } else if (e.key === "r" || e.key === "R") {
         e.preventDefault();
         if (state.scene && state.scene.camera_presets && state.scene.camera_presets[0]) {
@@ -854,6 +1103,7 @@ window.AGTwinViewer3D = (() => {
     function onVisibilityChange() {
       if (document.hidden) {
         if (state.playing) { state.playing = false; if (state.rafId) cancelAnimationFrame(state.rafId); state.rafId = null; }
+        stopAutoOrbit();
         cancelCameraTween();
       }
     }
@@ -865,6 +1115,8 @@ window.AGTwinViewer3D = (() => {
       window.addEventListener("mousemove", onMouseMove);
       window.addEventListener("mouseup", onMouseUp);
       canvas.addEventListener("click", onClick);
+      canvas.addEventListener("dblclick", onDblClick);
+      canvas.addEventListener("contextmenu", onContextMenu);
       canvas.addEventListener("wheel", onWheel, { passive: false });
       canvas.addEventListener("touchstart", onTouchStart, { passive: true });
       canvas.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -905,17 +1157,31 @@ window.AGTwinViewer3D = (() => {
       setPathOverlay(cert, showExplored = false, altCert = null) { state.pathCert = cert; state.altPathCert = altCert; state.showExploredSample = Boolean(showExplored); scheduleRender(); },
       setClearanceSlice(slice) { state.clearanceSlice = slice; scheduleRender(); },
       setDisplayMode(mode) { state.displayMode = mode; state.wireframe = mode === "wireframe"; state.xray = mode === "xray"; scheduleRender(); },
+      setStageMode(mode) { state.stageMode = mode; scheduleRender(); },
+      setShowLabels(v) { state.showLabels = Boolean(v); scheduleRender(); },
+      setShowDimensions(v) { state.showDimensions = Boolean(v); scheduleRender(); },
+      setShowGoalGhost(v) { state.showGoalGhost = Boolean(v); scheduleRender(); },
+      setAutoOrbit(v) {
+        if (v && !prefersReducedMotion()) {
+          state.autoOrbit = true;
+          state.orbitLastTs = 0;
+          if (!state.orbitRafId) state.orbitRafId = requestAnimationFrame(orbitTick);
+        } else {
+          stopAutoOrbit();
+        }
+      },
+      captureSnapshotDataUrl() { render(); return canvas.toDataURL("image/png"); },
       setCameraPreset(name) {
         if (!state.scene) return;
         const p = (state.scene.camera_presets || []).find(x => x.name === name);
         if (!p) return;
-        animateCameraTo({
-          yaw: p.yaw_deg * Math.PI / 180,
-          pitch: p.pitch_deg * Math.PI / 180,
-          distance: p.distance_mm,
-          target: [...p.target_mm],
-          projection: p.projection,
-        });
+        animateCameraTo({ yaw: p.yaw_deg * Math.PI / 180, pitch: p.pitch_deg * Math.PI / 180, distance: p.distance_mm, target: [...p.target_mm], projection: p.projection });
+      },
+      resetCamera() {
+        if (state.scene && state.scene.camera_presets && state.scene.camera_presets[0]) {
+          const p = state.scene.camera_presets[0];
+          animateCameraTo({ yaw: p.yaw_deg * Math.PI / 180, pitch: p.pitch_deg * Math.PI / 180, distance: p.distance_mm, target: [...p.target_mm], projection: p.projection });
+        }
       },
       fitSelected() {
         if (!state.scene || !state.selectedId) return;
@@ -954,6 +1220,7 @@ window.AGTwinViewer3D = (() => {
       render,
       dispose() {
         state.disposed = true; state.playing = false;
+        stopAutoOrbit();
         cancelCameraTween();
         if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
         if (state.renderRafId) { cancelAnimationFrame(state.renderRafId); state.renderRafId = null; }
@@ -965,6 +1232,8 @@ window.AGTwinViewer3D = (() => {
           window.removeEventListener("mousemove", onMouseMove);
           window.removeEventListener("mouseup", onMouseUp);
           canvas.removeEventListener("click", onClick);
+          canvas.removeEventListener("dblclick", onDblClick);
+          canvas.removeEventListener("contextmenu", onContextMenu);
           canvas.removeEventListener("wheel", onWheel);
           canvas.removeEventListener("touchstart", onTouchStart);
           canvas.removeEventListener("touchmove", onTouchMove);

@@ -71,9 +71,18 @@ window.AGTwinLabUI = (() => {
           </select>
           <label class="field-label">Exploded View: <span class="mono" id="tlExpVal">0%</span></label>
           <input id="tlExplode" type="range" min="0" max="100" value="0" style="width:100%;"/>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;font-size:12px;">
             <label><input id="tlGrid" type="checkbox" checked/> Grid</label>
+            <label><input id="tlLabels" type="checkbox" checked/> 3D Labels</label>
+            <label><input id="tlDims" type="checkbox" checked/> Calipers</label>
+            <label><input id="tlGoalGhost" type="checkbox" checked/> Goal Ghost</label>
           </div>
+          <label class="field-label">3D Stage Lighting</label>
+          <select id="tlStageMode" class="select" style="width:100%;margin-bottom:6px;" aria-label="3D Stage Mode">
+            <option value="blueprint" selected>Obsidian Blueprint (CAD Dark)</option>
+            <option value="studio">Studio Light (Clean White)</option>
+            <option value="auto">Match App Theme</option>
+          </select>
           <label class="field-label">Section Clipping</label>
           <div style="display:flex;gap:6px;">
             <select id="tlClipAxis" class="select" style="width:74px;" aria-label="Clip axis"><option value="none">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select>
@@ -94,6 +103,9 @@ window.AGTwinLabUI = (() => {
               <button class="btn btn-ghost btn-sm" id="tlFitSel">Fit Sel</button>
               <button class="btn btn-ghost btn-sm" id="tlIsolateBtn">Isolate</button>
               <button class="btn btn-ghost btn-sm" id="tlProjBtn">Ortho/Persp</button>
+              <button class="btn btn-ghost btn-sm" id="tlAutoOrbit" title="Toggle 360° turntable auto-orbit">Auto-Orbit</button>
+              <button class="btn btn-ghost btn-sm" id="tlResetCam" title="Reset 3D camera (R)">Reset</button>
+              <button class="btn btn-ghost btn-sm" id="tlSnapPng" title="Save HiDPI 3D PNG snapshot">Snap PNG</button>
               <button class="btn btn-ghost btn-sm" id="tlBookmarkBtn">Save Cam</button>
             </div>
             <span class="mono muted" id="tlRevBadge" style="font-size:11px;">Rev —</span>
@@ -112,6 +124,7 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-outline btn-sm" id="tlStepBack" aria-label="Step backward">-10%</button>
             <button class="btn btn-outline btn-sm" id="tlStepFwd" aria-label="Step forward">+10%</button>
             <button class="btn btn-outline btn-sm" id="tlResetPlay">Restart</button>
+            <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input id="tlLoopChk" type="checkbox"/> Loop</label>
             <select id="tlSpeed" class="select" style="width:70px;" aria-label="Playback speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
             <input id="tlPlaySlider" type="range" min="0" max="100" value="0" style="flex:1;min-width:100px;" aria-label="Playback scrubber"/>
             <span class="mono muted" id="tlPlayLbl" style="font-size:11px;">t=0.00</span>
@@ -604,6 +617,10 @@ window.AGTwinLabUI = (() => {
     document.getElementById("tlDisplayMode").onchange = e => activeViewer.setDisplayMode(e.target.value);
     document.getElementById("tlExplode").oninput = e => { document.getElementById("tlExpVal").textContent = `${e.target.value}%`; activeViewer.setExplode(parseInt(e.target.value, 10) / 100); };
     document.getElementById("tlGrid").onchange = e => activeViewer.setGrid(e.target.checked);
+    document.getElementById("tlLabels").onchange = e => activeViewer.setShowLabels(e.target.checked);
+    document.getElementById("tlDims").onchange = e => activeViewer.setShowDimensions(e.target.checked);
+    document.getElementById("tlGoalGhost").onchange = e => activeViewer.setShowGoalGhost(e.target.checked);
+    document.getElementById("tlStageMode").onchange = e => { activeViewer.setStageMode(e.target.value); toast(`3D Stage: ${e.target.value}`); };
     const applyClip = () => activeViewer.setClip(document.getElementById("tlClipAxis").value, document.getElementById("tlClipVal").value);
     document.getElementById("tlClipAxis").onchange = applyClip;
     document.getElementById("tlClipVal").oninput = applyClip;
@@ -612,6 +629,20 @@ window.AGTwinLabUI = (() => {
     el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderRightTab(); });
     document.getElementById("tlFitSel").onclick = () => activeViewer.fitSelected();
     document.getElementById("tlIsolateBtn").onclick = () => activeViewer.isolateSelected();
+    let autoOrbitOn = false;
+    document.getElementById("tlAutoOrbit").onclick = e => {
+      autoOrbitOn = !autoOrbitOn;
+      activeViewer.setAutoOrbit(autoOrbitOn);
+      e.currentTarget.classList.toggle("btn-primary", autoOrbitOn);
+      e.currentTarget.classList.toggle("btn-ghost", !autoOrbitOn);
+      toast(autoOrbitOn ? "360° Turntable Auto-Orbit ON" : "Auto-Orbit paused");
+    };
+    document.getElementById("tlResetCam").onclick = () => { activeViewer.resetCamera(); toast("Camera reset to default isometric"); };
+    document.getElementById("tlSnapPng").onclick = () => {
+      const url = activeViewer.captureSnapshotDataUrl();
+      const a = document.createElement("a"); a.href = url; a.download = `${sess?.twin_scene?.scene_id || "twinlab"}-3d.png`; a.click();
+      toast("Saved HiDPI 3D CAD snapshot PNG");
+    };
     let focusMode = false;
     document.getElementById("tlFocusBtn").onclick = () => {
       focusMode = !focusMode;
@@ -631,7 +662,7 @@ window.AGTwinLabUI = (() => {
       activeViewer.setPlayT(t);
       document.getElementById("tlPlayLbl").textContent = `t=${t.toFixed(2)}`;
     };
-    document.getElementById("tlPlay").onclick = () => activeViewer.play(parseFloat(document.getElementById("tlSpeed").value) || 1.0, false);
+    document.getElementById("tlPlay").onclick = () => activeViewer.play(parseFloat(document.getElementById("tlSpeed").value) || 1.0, Boolean(document.getElementById("tlLoopChk")?.checked));
     document.getElementById("tlPause").onclick = () => activeViewer.pause();
     document.getElementById("tlStepBack").onclick = () => stepTimeline(-10);
     document.getElementById("tlStepFwd").onclick = () => stepTimeline(10);
