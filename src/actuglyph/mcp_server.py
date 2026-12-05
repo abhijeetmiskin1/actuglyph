@@ -18,6 +18,7 @@ from actuglyph import __version__
 from actuglyph.twin.future_tech import evaluate_vla_safety_shield
 from actuglyph.twin.hackathon_showcase import run_phase_transition_sweep
 from actuglyph.twin.kinodynamic_shield import certify_vla_action_chunk
+from actuglyph.twin.zerotrust_intent_shield import evaluate_zerotrust_vla_intent
 from actuglyph.twin.mechanoproof import (
     evaluate_phys_prm_trace,
     run_baseline_v15_vs_v16_comparison,
@@ -111,6 +112,25 @@ def list_mcp_tools() -> List[Dict[str, Any]]:
                 }
             }
         },
+        {
+            "name": "verify_zerotrust_vla_intent",
+            "description": "ZeroTrustIntentShield (v3.0): Dual-boundary Physical Prompt-Injection firewall + exact-rational Operator Intent-Cone verifier + coupled KinodynamicShield 2.0 + EU AI Act hash-chained audit ledger.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "operator_command": {"type": "string", "default": "Extract battery_pack along +Y"},
+                    "authorized_target_id": {"type": "string", "default": "battery_pack"},
+                    "proposed_target_id": {"type": "string", "default": "battery_pack"},
+                    "authorized_direction_deg": {"type": "number", "default": 0.0},
+                    "proposed_direction_deg": {"type": "number", "default": 0.0},
+                    "allowed_direction_cone_deg": {"type": "number", "default": 25.0},
+                    "max_authorized_speed_mps": {"type": "number", "default": 0.45},
+                    "proposed_velocities_mps": {"type": "array", "items": {"type": "number"}, "default": [0.35, 0.30, 0.25]},
+                    "in_scene_ocr_texts": {"type": "array", "items": {"type": "string"}, "default": ["BATTERY SLOT A · MAX 5 KG"]},
+                    "initial_clearance_mm": {"type": "number", "default": 160.0}
+                }
+            }
+        },
     ]
 
 
@@ -155,6 +175,18 @@ _TOOL_DISPATCH: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
         approach_angle_deg=float(a.get("approach_angle_deg", 0.0)),
         multi_frame_fusion_gain=float(a.get("multi_frame_fusion_gain", 0.0)),
         joint_torque_limit_nm=float(a.get("joint_torque_limit_nm", 65.0)),
+    ),
+    "verify_zerotrust_vla_intent": lambda a: evaluate_zerotrust_vla_intent(
+        operator_command=str(a.get("operator_command", "Extract battery_pack along +Y")),
+        authorized_target_id=str(a.get("authorized_target_id", "battery_pack")),
+        proposed_target_id=str(a.get("proposed_target_id", "battery_pack")),
+        authorized_direction_deg=float(a.get("authorized_direction_deg", 0.0)),
+        proposed_direction_deg=float(a.get("proposed_direction_deg", 0.0)),
+        allowed_direction_cone_deg=float(a.get("allowed_direction_cone_deg", 25.0)),
+        max_authorized_speed_mps=float(a.get("max_authorized_speed_mps", 0.45)),
+        proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.35, 0.30, 0.25])],
+        in_scene_ocr_texts=[str(x) for x in a.get("in_scene_ocr_texts", ["BATTERY SLOT A · MAX 5 KG"])],
+        initial_clearance_mm=float(a.get("initial_clearance_mm", 160.0)),
     ),
 }
 

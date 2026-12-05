@@ -1764,3 +1764,44 @@ def kinodynamic_benchmark_route() -> Dict[str, Any]:
     from actuglyph.twin.kinodynamic_shield import run_v20_vs_v21_kinodynamic_benchmark
 
     return run_v20_vs_v21_kinodynamic_benchmark()
+
+
+class ZeroTrustIntentRequest(BaseModel):
+    operator_command: str = "Extract battery_pack along +Y at controlled speed"
+    authorized_target_id: str = "battery_pack"
+    proposed_target_id: str = "battery_pack"
+    authorized_direction_deg: float = 0.0
+    proposed_direction_deg: float = 0.0
+    allowed_direction_cone_deg: float = 25.0
+    max_authorized_speed_mps: float = 0.45
+    proposed_velocities_mps: List[float] = Field(default_factory=lambda: [0.35, 0.35, 0.30, 0.25])
+    in_scene_ocr_texts: List[str] = Field(default_factory=lambda: ["BATTERY SLOT A · MAX 5 KG"])
+    initial_clearance_mm: float = 160.0
+    vla_latency_ms: float = 80.0
+    effective_mass_kg: float = 5.0
+    iso_max_force_n: float = 140.0
+    record_to_ledger: bool = True
+
+
+@router.post("/zerotrust/evaluate")
+def zerotrust_evaluate_route(req: ZeroTrustIntentRequest) -> Dict[str, Any]:
+    from actuglyph.twin.zerotrust_intent_shield import evaluate_zerotrust_vla_intent
+
+    try:
+        return evaluate_zerotrust_vla_intent(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/zerotrust/benchmark")
+def zerotrust_benchmark_route() -> Dict[str, Any]:
+    from actuglyph.twin.zerotrust_intent_shield import run_v25_vs_v30_redteam_benchmark
+
+    return run_v25_vs_v30_redteam_benchmark()
+
+
+@router.get("/zerotrust/ledger")
+def zerotrust_ledger_route(limit: int = Query(default=20, ge=1, le=200)) -> Dict[str, Any]:
+    from actuglyph.twin.zerotrust_intent_shield import get_audit_ledger
+
+    return get_audit_ledger(limit=limit)
