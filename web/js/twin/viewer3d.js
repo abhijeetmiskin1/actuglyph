@@ -679,42 +679,53 @@ window.AGTwinViewer3D = (() => {
       ctx.restore();
     }
 
-    function drawComponentCalloutLabels(w, h, isDark) {
+    function drawComponentCalloutLabels(w, h, isDark, occupiedBoxes = []) {
       if (!state.showLabels || !state.scene) return;
       ctx.save();
       ctx.font = "600 10px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
-      const placed = [];
+      const placed = occupiedBoxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
+      const overlaps = (rx, ry, rw, rh) => placed.some(b =>
+        rx < b.x + b.w + 4 && rx + rw + 4 > b.x && ry < b.y + b.h + 3 && ry + rh + 3 > b.y
+      );
       for (const comp of state.scene.components) {
         if (state.hiddenIds.has(comp.component_id)) continue;
         const { pos } = effectiveTransform(comp);
-        const { hy } = compDims(comp);
-        const anchor = projectPoint(pos[0], pos[1] + hy / 2, pos[2], w, h);
+        const { wx, hy, dz } = compDims(comp);
+        const isFloorLike = /floor|base|plate|deck/i.test(comp.label || comp.component_id || "") || (wx > 140 && dz > 100 && hy <= 12);
+        const ax = isFloorLike ? pos[0] - wx * 0.36 : pos[0];
+        const az = isFloorLike ? pos[2] + dz * 0.34 : pos[2];
+        const anchor = projectPoint(ax, pos[1] + hy / 2, az, w, h);
         if (anchor.clipped || anchor.sx < 20 || anchor.sx > w - 20 || anchor.sy < 44 || anchor.sy > h - 36) continue;
         const isSel = state.selectedId === comp.component_id || state.hoveredId === comp.component_id;
         const txt = sanitizeLabel(comp.label).slice(0, 22);
         const tw = ctx.measureText(txt).width + 12;
+        const th = 17;
         const lx = Math.max(10, Math.min(w - tw - 10, anchor.sx - tw / 2));
-        const ly = anchor.sy - 26;
-        // Avoid overlapping labels (except selected/hovered)
-        if (!isSel && placed.some(b => Math.abs(b.x - lx) < tw * 0.85 && Math.abs(b.y - ly) < 18)) continue;
-        placed.push({ x: lx, y: ly });
+        let ly = anchor.sy - 26;
+        if (!isSel && overlaps(lx, ly, tw, th)) {
+          // Try nudging upward or downward once before skipping
+          if (ly - 20 > 38 && !overlaps(lx, ly - 20, tw, th)) ly -= 20;
+          else if (ly + 42 < h - 38 && !overlaps(lx, ly + 42, tw, th)) ly += 42;
+          else continue;
+        }
+        placed.push({ x: lx, y: ly, w: tw, h: th });
 
         // Leader pin
         ctx.strokeStyle = isSel ? "#38BDF8" : (isDark ? "rgba(148,163,184,0.55)" : "rgba(71,85,105,0.45)");
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(anchor.sx, anchor.sy);
-        ctx.lineTo(anchor.sx, ly + 16);
+        ctx.lineTo(anchor.sx, ly > anchor.sy ? ly : ly + th - 1);
         ctx.stroke();
 
         // Tag pill
         ctx.fillStyle = isSel
-          ? (isDark ? "rgba(37, 99, 235, 0.92)" : "rgba(37, 99, 235, 0.92)")
-          : (isDark ? "rgba(15, 23, 42, 0.82)" : "rgba(255, 255, 255, 0.88)");
-        ctx.strokeStyle = isSel ? "#93C5FD" : (isDark ? "rgba(148, 163, 184, 0.32)" : "rgba(15, 23, 42, 0.16)");
+          ? "rgba(37, 99, 235, 0.92)"
+          : (isDark ? "rgba(15, 23, 42, 0.84)" : "rgba(255, 255, 255, 0.90)");
+        ctx.strokeStyle = isSel ? "#93C5FD" : (isDark ? "rgba(148, 163, 184, 0.34)" : "rgba(15, 23, 42, 0.16)");
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(lx, ly, tw, 17, 5);
-        else ctx.rect(lx, ly, tw, 17);
+        if (ctx.roundRect) ctx.roundRect(lx, ly, tw, th, 5);
+        else ctx.rect(lx, ly, tw, th);
         ctx.fill();
         ctx.stroke();
 
@@ -832,13 +843,23 @@ window.AGTwinViewer3D = (() => {
     }
 
     function drawClearanceLasers(w, h, isDark) {
-      if (!state.showClearanceLasers || !state.scene) return;
+      const laserBoxes = [];
+      if (!state.showClearanceLasers || !state.scene) return laserBoxes;
       const tgt = state.scene.components.find(c => c.role === "target" || c.movable) || state.scene.components[0];
-      if (!tgt || state.hiddenIds.has(tgt.component_id)) return;
+      if (!tgt || state.hiddenIds.has(tgt.component_id)) return laserBoxes;
       const tTf = effectiveTransform(tgt);
       const tD = compDims(tgt);
-      const fixed = state.scene.components.filter(c => c.component_id !== tgt.component_id && !state.hiddenIds.has(c.component_id));
-      if (!fixed.length) return;
+      const allFixed = state.scene.components.filter(c => c.component_id !== tgt.component_id && !state.hiddenIds.has(c.component_id));
+      if (!allFixed.length) return laserBoxes;
+      // Prefer lateral obstacles overlapping target in vertical Y (excludes Floor/base slabs underneath target)
+      const lateralFixed = allFixed.filter(obs => {
+        const oTf = effectiveTransform(obs);
+        const oD = compDims(obs);
+        const isFloorLike = /floor|base|plate|deck/i.test(obs.label || obs.component_id || "");
+        const yOverlap = Math.abs(oTf.pos[1] - tTf.pos[1]) < (tD.hy / 2 + oD.hy / 2) - 0.1;
+        return !isFloorLike && yOverlap;
+      });
+      const fixed = lateralFixed.length ? lateralFixed : allFixed;
 
       const candidates = fixed.map(obs => {
         const oTf = effectiveTransform(obs);
@@ -879,17 +900,20 @@ window.AGTwinViewer3D = (() => {
         const mx = (pA.sx + pB.sx) / 2, my = (pA.sy + pB.sy) / 2 - 8;
         const lbl = `${item.signedGap >= 0 ? "+" : ""}${item.signedGap.toFixed(1)} mm`;
         const lw = ctx.measureText(lbl).width + 10;
+        const bx = mx - lw / 2, by = my - 8;
+        laserBoxes.push({ x: bx, y: by, w: lw, h: 15 });
         ctx.fillStyle = isDark ? "rgba(15,23,42,0.88)" : "rgba(255,255,255,0.94)";
         ctx.strokeStyle = col;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(mx - lw / 2, my - 8, lw, 15, 4);
-        else ctx.rect(mx - lw / 2, my - 8, lw, 15);
+        if (ctx.roundRect) ctx.roundRect(bx, by, lw, 15, 4);
+        else ctx.rect(bx, by, lw, 15);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = isClear ? (isDark ? "#6EE7B7" : "#047857") : (isDark ? "#FDA4AF" : "#BE123C");
-        ctx.fillText(lbl, mx - lw / 2 + 5, my + 3);
+        ctx.fillText(lbl, bx + 5, my + 3);
       }
       ctx.restore();
+      return laserBoxes;
     }
 
     function render() {
@@ -992,9 +1016,9 @@ window.AGTwinViewer3D = (() => {
       drawPath(state.altPathCert, "#F59E0B", true, w, h);
       drawCbfSafetyEnvelope(w, h, isDark, floorY);
       drawGoalGhostAndMotionCorridor(w, h, isDark);
-      drawClearanceLasers(w, h, isDark);
+      const laserBoxes = drawClearanceLasers(w, h, isDark);
       drawDimensionCalipers(w, h, isDark);
-      drawComponentCalloutLabels(w, h, isDark);
+      drawComponentCalloutLabels(w, h, isDark, laserBoxes);
 
       // Top-Left Rich Selected/Hovered Part HUD Pill
       const hudId = state.hoveredId || state.selectedId;

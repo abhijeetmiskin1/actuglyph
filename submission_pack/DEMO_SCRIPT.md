@@ -1,13 +1,13 @@
-# ActuGlyph v3.0.1 — Judge Submission Brief & Live Demo Script
+# ActuGlyph v3.0.2 — Judge Submission Brief & Live Demo Script
 
 **Project:** ActuGlyph — Physical Intelligence & Zero-Trust VLA Safety Studio  
 **Event:** Innodata Frontier AI Hackathon 2026  
-**Release:** `v3.0.1` (built on verified `v3.0.0` core; frozen official `v1.0.0` baseline preserved byte-for-byte)
+**Release:** `v3.0.2` (built on verified `v3.0.0` core; frozen official `v1.0.0` baseline preserved byte-for-byte)
 
 ## 1. 60-Second Executive Pitch
 > "Frontier VLMs and VLA robot policies can name a battery or a wrench, yet still hallucinate physical clearances, jam on friction cones, collide under inference latency, and obey malicious sticky-note prompt injections in open air. ActuGlyph v3.0 is a dual-engine (`float64` + exact `fractions.Fraction`/SAT) Physical Intelligence & Zero-Trust VLA Safety Studio. We pair 789 certified tasks across 8 cohorts (`v3.1-debiased` at `VNAS = 1.00`, `0` BlindShield leaks) with three sub-millisecond hardware shields: MechanoProof (`+50.0` pts on wedging/tipping), KinodynamicShield 2.0 (`73.5%` retained safe motion under ISO 10218-2:2025 with `0` crashes), and ZeroTrustIntentShield (`+70.0` pts defending CoRL-2026 physical prompt injections while preserving `5/5` benign labels and writing a tamper-evident EU AI Act Art. 12 SHA-256 ledger) — all exposed via 7 MCP Physics Oracle tools and ROS 2 / Isaac Sim URDF export. See. Reason. Act. Prove."
 
-## 2. Verified Quantitative Progression (`v1.0` -> `v3.0.1`)
+## 2. Verified Quantitative Progression (`v1.0` -> `v3.0.2`)
 
 | Capability / Benchmark | Baseline | ActuGlyph Upgraded | Verified Gain | Exact Agreement & Latency |
 | :--- | :--- | :--- | :--- | :--- |
@@ -27,11 +27,12 @@ cd /Users/abhijeetmiskin/AppData/Hack2s/actuglyph
 ```
 Open `http://127.0.0.1:8000`:
 
-1. **0:00–0:30 — Command Center & Live Telemetry (`Home & Overview`)**
+1. **0:00–0:30 — Command Center & World Lab 2D (`Home & Overview` → `World Lab 2D`)**
    - Show the Obsidian-Aurora hero with live 3D Kinodynamic CBF centerpiece, 3 Breakthrough KPI cards (`73.5% Safe Motion`, `+50.0 pts MechanoProof`, `100% ZeroTrust Hijack Defense`), and 6-stage clickable architecture pipeline.
+   - Jump into **World Lab 2D**, click **Quick Margin Presets** (`-6` / `0` / `+6 mm`), toggle **Reveal Proof Overlay** to contrast `BLIND PUBLIC VIEW` vs. `EVALUATOR WITNESS OVERLAY`, and click **Open in TwinLab 3D →** to transfer the exact parametric scene straight into 3D.
 2. **0:30–1:15 — Interactive 3D CAD Studio (`TwinLab 3D`)**
-   - Click **TwinLab 3D**. Orbit the Obsidian Blueprint CAD stage, click **Auto-Orbit**, and drag the **Live Parametric Clearance Morph Bar (`-12..+16 mm`)** across `0.0 mm` to show the **3D Clearance Gap Lasers** (`±X.X mm`) and **ISO 10218-2 CBF Safety Envelope Ring** flip live from emerald `FEASIBLE` to crimson `BLOCKED`.
-   - Click **Export URDF** to download a certified ROS 2 / Gazebo / MuJoCo / NVIDIA Isaac Sim `.urdf` file in meters.
+   - Orbit the Obsidian Blueprint CAD stage, click **Auto-Orbit**, drag the synced **Live Parametric Clearance Morph Bar (`-12..+16 mm`)** across `0.0 mm` to watch **3D Clearance Gap Lasers** (`±X.X mm`) and the **ISO 10218-2 CBF Safety Envelope Ring** flip live from emerald `FEASIBLE` to crimson `BLOCKED`.
+   - Click **CBF + ZeroTrust** for a live sub-millisecond hardware safety certification right on the 3D scene, then click **Export URDF** to download a certified ROS 2 / Gazebo / MuJoCo / NVIDIA Isaac Sim `.urdf` file in meters.
 3. **1:15–2:15 — Zero-Trust VLA Safety Stack (`Future Tech Lab (VLA)`)**
    - Click **Future Tech Lab (VLA)**.
    - In **Section 6 (KinodynamicShield 2.0)**, click **Compare v2.0 vs v2.1 vs v2.2** to show `14` static crashes eliminated and safe motion boosted from `21.2% → 73.5%`.
