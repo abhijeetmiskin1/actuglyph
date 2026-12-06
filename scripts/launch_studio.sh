@@ -9,7 +9,7 @@ HOST="${ACTUGLYPH_HOST:-127.0.0.1}"
 PORT="${ACTUGLYPH_PORT:-8000}"
 
 echo "============================================================"
-echo "  ActuGlyph v1.5.0 — Physical Intelligence Research Studio"
+echo "  ActuGlyph v3.2.0 — Physical Intelligence & VLA Safety Studio"
 echo "  Studio UI : http://${HOST}:${PORT}"
 echo "  API Docs  : http://${HOST}:${PORT}/docs"
 echo "  Press Ctrl+C to stop cleanly."

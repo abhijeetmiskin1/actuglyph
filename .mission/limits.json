@@ -1,8 +1,0 @@
-{
-  "max_runtime_seconds": 18000,
-  "max_consecutive_no_progress_cycles": 3,
-  "max_same_root_cause_repair_attempts": 3,
-  "max_transient_provider_retries": 3,
-  "max_full_final_acceptance_retries": 2,
-  "additional_paid_spend_authorized": false
-}
