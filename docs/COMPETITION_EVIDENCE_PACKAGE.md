@@ -4,7 +4,7 @@
 
 - **Submission deadline:** December 6, 2026, 11:59 PM IST (organizer email verified; login-gated portal submission remains owner-controlled `C06`).
 - **Protected Frozen Fallback (`v1.0.0`):** `actuglyph-v1.0.0.zip` (`81d7987`, SHA-256 `622e0c726e2874a979029a34ac15ff6e229d0fa9355c5a6fc50df54deb58d45b`) and `actuglyph-v1.0.0-jury-pack.zip` (`009ac1e`, SHA-256 `c429f2579c8ca3eb0e3a2ccb87c135773839743ecb6a93f836190545e5e2311a`) remain untouched byte-for-byte.
-- **Recommended Latest Candidate:** `v1.5.0-rc.14` (PACER 2.1 Independent Scientific Validation).
+- **Recommended Latest Candidate:** `v3.2.0` (see [`release/RELEASE_PROVENANCE.md`](release/RELEASE_PROVENANCE.md)). Historical PACER 2.1 evidence below was produced on the `v1.5.0-rc.*` line.
 
 ## 2. Core Differentiated Contribution (PACER 2.1)
 

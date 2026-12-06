@@ -16,12 +16,12 @@ Vision-language models can name the objects in an engineering drawing (*"battery
 
 ## The idea
 
-**Ground truth should be computed, not annotated.** ActuGlyph builds worlds where the correct answer is a geometric theorem — then proves it twice, with two algorithms that share no code.
+**Ground truth should be computed, not annotated.** ActuGlyph builds worlds where the correct answer is a geometric theorem — then proves it twice, with two algorithms that share no geometry code.
 
 ## What is implemented
 
 - **Procedural world generator** — four mechanical families (`battery_bay`, `motor_cradle`, `tool_station`, `service_assembly`) rendered to blind images plus parametric 3D scenes.
-- **Dual-engine verification** — a Shapely `float64` swept-volume solver and a *separate* exact `fractions.Fraction` / separating-axis verifier. The two packages (`geometry/` vs `verifier/`) never import each other; agreement yields a SHA-256 `ProofCertificate`.
+- **Dual-engine verification** — a Shapely `float64` swept-volume solver and a *separate* independent verifier: exact rational (`fractions.Fraction`) arithmetic and separating-axis checks for translation, and an independent analytic float-geometry construction for rotation. The two packages (`geometry/` vs `verifier/`) share the `domain` data model but **no geometry code**; agreement yields a SHA-256 `ProofCertificate`.
 - **Shortcut-resistant cohorts** — a cross-cohort audit rejects datasets where a text-only model could win by guessing (e.g. all answers "A").
 - **Evaluation probes** — physical-vs-appearance mutation pairs, boundary sweeps (`BoundaryAtlas`), minimum-cost interventions (`InterventionIQ`), viewpoint robustness (`ViewQuest`).
 - **Failure analysis** — `CounterForge` auto-reduces a repeatable model failure to a smaller counterexample.
@@ -43,7 +43,7 @@ Seed ──▶ World Generator ──▶ Blind image + hidden witness + 3D scene
                                   │
               ┌───────────────────┴───────────────────┐
               ▼                                        ▼
-   Primary solver (Shapely float64)      Independent verifier (exact Fraction/SAT)
+   Primary solver (Shapely float64)      Independent verifier (exact rational + analytic)
               └───────────────────┬───────────────────┘
                                   ▼
                  AGREE ──▶ SHA-256 ProofCertificate ──▶ public task
@@ -125,7 +125,7 @@ The exact count and result for this commit are recorded in [`docs/evaluation/REL
 
 ## Research evidence
 
-- **789 verified tasks across 8 cohorts** — the total is recorded in the committed [`verification/v1.5.0-final-summary.json`](verification/v1.5.0-final-summary.json). Which cohorts reproduce bit-for-bit with the current generator today is documented honestly in [`docs/evaluation/REPRODUCIBILITY.md`](docs/evaluation/REPRODUCIBILITY.md).
+- **344 tasks reproduce bit-for-bit** with the current generator (`fixed-320` + `pilot`). The larger **789-task total across 8 cohorts** is historical evidence recorded in the committed [`verification/v1.5.0-final-summary.json`](verification/v1.5.0-final-summary.json); the exact per-cohort reproduction and verification status is documented honestly in [`docs/evaluation/REPRODUCIBILITY.md`](docs/evaluation/REPRODUCIBILITY.md) (305 legacy tasks carry an older manifest schema that the current verifier cannot load).
 - **Shortcut audit** ([`verification/shortcut-audit-v1.5.0-rc.16.json`](verification/shortcut-audit-v1.5.0-rc.16.json)) classified most cohorts `STRONG_VISUAL_NECESSITY` and flagged one historical cohort as `SHORTCUT_RISK`; the finding and its debiased replacement are disclosed in the reproducibility guide.
 - **Archived pilot model results** live under [`submission_pack/evidence/`](submission_pack/evidence/) as historical evidence, clearly separated from the current build.
 

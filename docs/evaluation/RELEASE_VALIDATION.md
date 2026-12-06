@@ -32,6 +32,14 @@ real command and its real result. Nothing here is copied from historical accepta
 | Public-sample leakage guard | `python -m pytest tests/adversarial/test_public_sample_leakage.py` | `3 passed` | PASS |
 | Secret scan (gitleaks) | `gitleaks detect --redact -s .` | `62 commits scanned … no leaks found` | PASS |
 | Secret scan (git grep) | regex scan of tracked files + `git log -G` | 0 matches | PASS |
+| Clean-clone install + test | fresh `git archive` in tmp dir, `pip install -e .`, `pytest` | `132 passed, 22 skipped, 0 failed` | PASS |
+
+## Test counts explained
+
+- **Owner machine (pre-generated cohorts present in `runs/`):** `154 passed` — all cohort-dependent tests execute.
+- **Fresh clone / CI (cohorts absent):** `132 passed, 22 skipped` — the 22 tests that need pre-generated cohort data are skipped explicitly (never reported as passed). `tests/conftest.py` skips only an enumerated cohort-dependent set when no known cohort directory exists.
+
+This is deliberate: cohorts are gitignored and regenerated from seeds, so a clone cannot contain them. CI stays green because everything runnable runs; the skips are visible and honest.
 
 ## Not verified in this environment (disclosed, not claimed as pass)
 
