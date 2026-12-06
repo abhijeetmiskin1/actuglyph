@@ -41,7 +41,7 @@
   - **Reproducibility:** Streaming JSONL + SQLite + SHA-256 manifests (`35.4 tasks/s` gen, `429.1 tasks/s` verify, Docker verified).
 
 ## Slide 6 — Real Experimental Evidence
-- **Headline:** Live Evaluation on `gemini-3.5-flash-lite` (`runs/pilot`, N=24)
+- **Headline:** Live Evaluation on the archived pilot model (`runs/pilot`, N=24)
 - **Key Measured Numbers (zero mock data):**
   - Overall accuracy: **33.33%** (`44.44%` on 18 valid responses; 6 HTTP 429 rate-limited; 0 parse errors).
   - Physical Mutation Pair Accuracy (PMS): **8.33%** (`raw_flip_rate: 16.67%`).
@@ -56,7 +56,7 @@
   1. Generate fresh unseen mechanical scene + independent `ProofCertificate`.
   2. Flip physical constraint → certified verdict flips (`geometry_hash` changes).
   3. Run BoundaryAtlas (`5` queries on `M=81`) & InterventionIQ (`PROVEN_OPTIMAL`, cost `3.0`).
-  4. Inspect recorded `gemini-3.5-flash-lite` failure + CounterForge reduced scene (`ag-world-bb-2026001-r2`).
+  4. Inspect recorded the archived pilot model failure + CounterForge reduced scene (`ag-world-bb-2026001-r2`).
   5. Export reproducible ProofPack manifest.
 
 ## Slide 8 — Future Impact

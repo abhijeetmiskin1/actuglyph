@@ -1,38 +1,39 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-*.egg-info/
-dist/
-build/
-.pytest_cache/
-.hypothesis/
-
-# Local runs, mission metadata & secrets
+# --- Secrets & local environment ---
 .env
 .env.*
 !.env.example
-.gemini/
-.mission/
+
+# --- Generated benchmark cohorts (regenerate from manifests; do not commit images) ---
 runs/*
 !runs/.gitkeep
 
-# Archives & logs
-*.zip
-*.log
+# --- Build artifacts & caches ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.hypothesis/
+.venv/
+venv/
 
-# Node / Web
+# --- Web build output ---
 web/node_modules/
 web/dist/
 
-# OS / IDE
-.DS_Store
-*.swp
-*.sqlite3-journal
+# --- Archives & logs ---
+*.zip
+*.log
 
-# Internal agent/mission scaffolding (not part of the project)
+# --- Internal agent/mission scaffolding (not part of the project) ---
+.gemini/
+.mission/
 GEMINI.md
 CHECKSUMS.sha256
 verification/screenshots/
+
+# --- OS / IDE ---
+.DS_Store
+*.swp
+*.sqlite3-journal

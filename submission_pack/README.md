@@ -1,41 +1,36 @@
-# ActuGlyph v0.3.0 — Certified Physical Intelligence Lab
+# ActuGlyph v3.2.0 — Submission Package
 
 **See. Reason. Act. Prove.**  
 *Innodata Frontier AI Hackathon 2026 — Visual Task Factory*
 
-ActuGlyph turns parameterized mechanical worlds into independently verified visual reasoning experiments, measures how multimodal AI decisions respond to physical decision boundaries (**BoundaryAtlas**) and minimum-cost physical modifications (**InterventionIQ**), and investigates observed model failures via verified counterexample reduction (**CounterForge**) and controlled behavioral probes (**FaultTrace**).
+This folder holds the compact jury-facing evidence bundle. The root [`../README.md`](../README.md)
+is the authoritative product description.
 
-## Quickstart (macOS / Linux, Python 3.11+)
+## What is here
 
-```bash
-# 1. Inspect runtime & configured providers
-.venv/bin/python -m actuglyph doctor
+| Item | Purpose |
+|---|---|
+| `samples/public/` | 4 public tasks: image, question, options, task ID, image hash. **No answers.** |
+| `evidence/` | Archived historical pilot/evaluation artifacts (time-stamped, not current-build results). |
+| `CHECKSUMS.txt` | Checksums for the evidence files. |
 
-# 2. Generate a verified 12-family (48-task) smoke dataset across 3 mechanisms
-.venv/bin/python -m actuglyph generate --seed 42 --families 12 --out runs/smoke
+## Where the documents went
 
-# 3. Independently verify checksums, zero public leakage, and all 48 ProofCertificates
-.venv/bin/python -m actuglyph verify --dataset runs/smoke
+The submission and historical documents now live in a single canonical location,
+[`../docs/submission/`](../docs/submission/):
 
-# 4. Verify exact bit-for-bit reproduction from manifest
-.venv/bin/python -m actuglyph reproduce --manifest runs/smoke/manifest.json --out runs/reproduction
+- Current demo script: [`../docs/submission/DEMO_SCRIPT.md`](../docs/submission/DEMO_SCRIPT.md)
+- Historical research report, jury Q&A, presentation outline, acceptance matrix:
+  [`../docs/submission/`](../docs/submission/README.md)
 
-# 5. Run BoundaryAtlas (O(log M) monotonic + O(M) nonmonotonic physical decision boundaries)
-.venv/bin/python -m actuglyph boundary-atlas --seed 42 --out runs/boundary-atlas
+## Version note
 
-# 6. Run InterventionIQ (independently verified finite-domain minimum-cost intervention)
-.venv/bin/python -m actuglyph intervention-iq --seed 42 --out runs/intervention-iq
+Historical documents keep their original `v1.0.0` headers because they are historical records;
+they are **not** verification of the current `3.2.0` build. For current status use:
 
-# 7. Run ViewQuest (certified pixel-identical active observation case)
-.venv/bin/python -m actuglyph viewquest --seed 701 --out runs/viewquest
+- [`../docs/release/RELEASE_PROVENANCE.md`](../docs/release/RELEASE_PROVENANCE.md) — current version & provenance
+- [`../docs/evaluation/RELEASE_VALIDATION.md`](../docs/evaluation/RELEASE_VALIDATION.md) — current test result
+- [`../docs/evaluation/REPRODUCIBILITY.md`](../docs/evaluation/REPRODUCIBILITY.md) — reproduction procedure
 
-# 8. Export blind human-review sheet (zero ground-truth answers) & organizer JSONL
-.venv/bin/python -m actuglyph export-human-audit --dataset runs/smoke --out runs/human-audit/blind_review.jsonl
-.venv/bin/python -m actuglyph export-organizer --dataset runs/smoke --out runs/smoke/organizer_public.jsonl
-
-# 9. Evaluate an authorized multimodal model (requires GEMINI_API_KEY or OPENAI_API_KEY)
-.venv/bin/python -m actuglyph evaluate --dataset runs/smoke --adapter gemini:gemini-3.5-flash-lite --budget-requests 48
-
-# 10. Launch ActuGlyph Research Studio (FastAPI + interactive UI)
-.venv/bin/python -m actuglyph serve --host 127.0.0.1 --port 8000
-```
+Benchmark cohorts are regenerated from seeds or verified from manifests; only the small public
+sample is committed. No hidden answers, witnesses, or private proof images are published.

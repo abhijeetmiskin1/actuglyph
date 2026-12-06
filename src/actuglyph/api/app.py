@@ -45,6 +45,11 @@ from actuglyph.worlds import TEMPLATE_REGISTRY, build_viewquest_case, list_templ
 DATA_ROOT = Path(os.getenv("ACTUGLYPH_DATA_DIR", "runs")).resolve()
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO_ROOT / "web"
+if not WEB_DIR.exists():
+    # Installed non-editable wheel: files land under sysconfig data dir.
+    import sysconfig
+
+    WEB_DIR = Path(sysconfig.get_path("data")) / "share" / "actuglyph" / "web"
 
 app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab", version=__version__)
 app.include_router(studio_router)

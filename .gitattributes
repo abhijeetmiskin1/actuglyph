@@ -1,0 +1,17 @@
+# Normalize line endings so text diffs stay clean across platforms
+* text=auto eol=lf
+
+# Treat binaries explicitly (no EOL conversion, no textual diff)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.zip binary
+*.pyc binary
+
+# Keep generated/evidence JSON & JSONL as text with LF
+*.json text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.py text eol=lf

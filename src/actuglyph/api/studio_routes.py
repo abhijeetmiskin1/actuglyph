@@ -31,12 +31,14 @@ RUNS_DIR = REPO_ROOT / "runs"
 VER_DIR = REPO_ROOT / "verification"
 
 ALLOWED_EVIDENCE: Dict[str, Path] = {
-    "research_report": REPO_ROOT / "RESEARCH_REPORT.md",
-    "acceptance_matrix": REPO_ROOT / "ACCEPTANCE_MATRIX.md",
-    "submission_checklist": REPO_ROOT / "FINAL_SUBMISSION_CHECKLIST.md",
-    "presentation_outline": REPO_ROOT / "PRESENTATION_OUTLINE.md",
-    "demo_script": REPO_ROOT / "DEMO_SCRIPT.md",
-    "jury_qa": REPO_ROOT / "JURY_QA.md",
+    "research_report": REPO_ROOT / "docs" / "submission" / "RESEARCH_REPORT.md",
+    "acceptance_matrix": REPO_ROOT / "docs" / "submission" / "ACCEPTANCE_MATRIX_v1.0.0.md",
+    "submission_checklist": REPO_ROOT / "docs" / "submission" / "historical" / "FINAL_SUBMISSION_CHECKLIST_v1.0.0.md",
+    "presentation_outline": REPO_ROOT / "docs" / "submission" / "PRESENTATION_OUTLINE.md",
+    "demo_script": REPO_ROOT / "docs" / "submission" / "DEMO_SCRIPT.md",
+    "jury_qa": REPO_ROOT / "docs" / "submission" / "JURY_QA.md",
+    "release_validation": REPO_ROOT / "docs" / "evaluation" / "RELEASE_VALIDATION.md",
+    "release_provenance": REPO_ROOT / "docs" / "release" / "RELEASE_PROVENANCE.md",
     "v1_acceptance": VER_DIR / "v1.0.0-acceptance.json",
     "performance_baseline": VER_DIR / "performance-v1.0.0-rc.2.json",
     "live_failure_investigation": VER_DIR / "live-failure-investigation-v1.0.0.json",

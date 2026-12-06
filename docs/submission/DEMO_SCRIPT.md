@@ -17,7 +17,7 @@
 | **ConformalShield** (30 sim-to-real drift) | `v3.0` Nominal: drift crashes; Worst-Case `3σ`: corridor freezes | `v3.1` Split Conformal (`α=0.05`): **`0` drift crashes**, **`≥95%` coverage** | Recovers corridor motion vs `3σ` | `30/30` exact `Fraction` quantile |
 | **Unified 4-Layer Arbitrator** (24 episodes) | Unshielded: `18/24` unsafe; Block-Only: `25.0%` completion | `v3.2` Counterfactual Auto-Recovery: **`0` unsafe**, **`83.3%` completion** | **`+58.3` pts** mission recovery | `24/24` exact · `< 1 ms/episode` |
 | **Debiased Corpus (`v3.1-debiased`)** | `v3-clean` option-order skew | **`VNAS = 1.00`**, `A:40/B:40`, `0` BlindShield leaks | Shortcut-free | `789` certified tasks / `8` cohorts |
-| **Archived Pilot VLM (`runs/pilot`)** | Genuine `gemini-3.5-flash-lite` (`N=24`) | `33.3%` overall · `44.4%` valid · `8.3%` mutation pair · `0%` family | Real baseline | Zero fabricated live VLM claims |
+| **Archived Pilot VLM (`runs/pilot`)** | Genuine the archived pilot model (`N=24`) | `33.3%` overall · `44.4%` valid · `8.3%` mutation pair · `0%` family | Real baseline | Zero fabricated live VLM claims |
 
 ## 3. Three-Minute Live Jury Demo Choreography
 
@@ -44,7 +44,7 @@ Open `http://127.0.0.1:8000`:
 
 ## 4. MCP Physics Oracle Quickstart (7 Deterministic Tools)
 
-Add ActuGlyph to Claude Desktop, Cursor, or any MCP-compatible client:
+Add ActuGlyph to any MCP-compatible client:
 ```json
 {
   "mcpServers": {
@@ -60,6 +60,6 @@ Exposed tools: `verify_mechanical_clearance`, `verify_multiphysics_mechanoproof`
 ## 5. Scientific Integrity & Explicit Boundaries
 
 - **Human Visual Validation (`S09`):** Explicitly marked `DEFERRED_BY_OWNER — HUMAN_VALIDATION_PENDING` across API, UI, and Jury Dossier.
-- **No Fabricated Live VLM Claims:** All model metrics (`33.3%` overall, `44.4%` valid-response) come strictly from genuine archived `gemini-3.5-flash-lite` runs under `runs/pilot`.
+- **No Fabricated Live VLM Claims:** All model metrics (`33.3%` overall, `44.4%` valid-response) come strictly from genuine archived the archived pilot model runs under `runs/pilot`.
 - **Frozen Official `v1.0.0` Preservation:** Original `actuglyph-v1.0.0.zip` and `actuglyph-v1.0.0-jury-pack.zip` remain byte-for-byte untouched and SHA-256 verified.
 

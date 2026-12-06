@@ -80,7 +80,7 @@ def test_d18_api_routes_and_78_gate_matrix_integrity():
     assert r_auto.json()["autopilot_status"] == "PAUSED_AWAITING_AUTHORIZED_LIVE_INFERENCE"
 
     # Verify all 78 unique gate IDs exist in SPATIAL_ACCEPTANCE_MATRIX.md
-    matrix_txt = (Path(__file__).resolve().parents[2] / "SPATIAL_ACCEPTANCE_MATRIX.md").read_text(encoding="utf-8")
+    matrix_txt = (Path(__file__).resolve().parents[2] / "docs" / "submission" / "historical" / "SPATIAL_ACCEPTANCE_MATRIX.md").read_text(encoding="utf-8")
     rows = re.findall(r"^\|\s*\*\*([EPSCDN]\d{2}(?:–[EPSCDN]\d{2})?)\*\*\s*\|", matrix_txt, flags=re.M)
     expanded = []
     for gid in rows:
