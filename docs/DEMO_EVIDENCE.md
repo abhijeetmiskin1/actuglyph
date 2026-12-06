@@ -1,11 +1,12 @@
 # End-to-End Demo & Verification Evidence
 
 - **Recorded:** `2026-12-07` (`00:34–00:40 IST`)
-- **Status:** **`READY FOR SUBMISSION`** (10/10 live Harbor `v0.25.0` Docker trials passed with 0 exceptions)
 - **Machine-Readable Evidence:**
-  - `verification/harbor_v025_docker_evidence.json` (Live `harbor==0.25.0` + Docker container runs)
+  - `verification/harbor_v025_docker_evidence.json` (Live `harbor==0.25.0` + Docker container runs, cross-checked against all 10 raw `result.json` files)
   - `verification/factory_execution_evidence.json` (Isolated `local_worktree` + negative mutation + 2x reproducibility)
 - **Baseline:** `pallets/click` tag `8.5.1` (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`), 968 core / 2,433 full upstream tests passed.
+
+> **Important Clarification:** Harbor `nop` (`0.0`) and `oracle` (`1.0`) results verify **task specification, test suite, container environment, and reference solution correctness**. They do **not** represent ActuGlyph or LLM model benchmark performance.
 
 ## 1. Live Harbor `v0.25.0` Docker Container Verification (`10/10` Trials, `0` Exceptions)
 Installed via `uv tool install --python 3.12 "harbor==0.25.0"` and executed against real Linux Docker containers (`python:3.11-slim`, `environment_mode = "shared"`, `network_mode = "no-network"`):

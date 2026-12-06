@@ -17,10 +17,50 @@ def _git(repo_dir: Path, args: List[str]) -> str:
         cwd=str(repo_dir),
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=120,
         check=True,
     )
     return proc.stdout.strip()
+
+
+def ensure_click_baseline(
+    repo_root: Path,
+    click_dir: Optional[Path] = None,
+) -> Path:
+    """Provision the exact pinned pallets/click baseline commit from baselines/click_provenance.json."""
+    import os
+
+    env_override = os.getenv("ACTUGLYPH_CLICK_BASELINE_DIR")
+    resolved_click = (
+        click_dir
+        or (Path(env_override) if env_override else (repo_root / "baselines" / "click"))
+    ).resolve()
+    prov_file = repo_root / "baselines" / "click_provenance.json"
+    if not prov_file.exists():
+        raise FileNotFoundError(f"Provenance file missing: {prov_file}")
+
+    prov = json.loads(prov_file.read_text(encoding="utf-8"))
+    clone_url = prov.get("clone_url", "https://github.com/pallets/click.git")
+    base_commit = prov["base_commit"]
+
+    if (resolved_click / ".git").exists() and (resolved_click / "src" / "click").exists():
+        head = _git(resolved_click, ["rev-parse", "HEAD"])
+        if head == base_commit:
+            return resolved_click
+
+    resolved_click.mkdir(parents=True, exist_ok=True)
+    if not (resolved_click / ".git").exists():
+        _git(resolved_click, ["init"])
+        _git(resolved_click, ["remote", "add", "origin", clone_url])
+    _git(resolved_click, ["fetch", "--depth", "1", "origin", base_commit])
+    _git(resolved_click, ["checkout", "--detach", "FETCH_HEAD"])
+
+    actual = _git(resolved_click, ["rev-parse", "HEAD"])
+    if actual != base_commit:
+        raise RuntimeError(
+            f"Provisioned Click HEAD {actual} does not match pinned base_commit {base_commit}"
+        )
+    return resolved_click
 
 
 def load_or_inspect_provenance(
@@ -28,7 +68,13 @@ def load_or_inspect_provenance(
     click_dir: Optional[Path] = None,
 ) -> RepositoryProvenance:
     """Inspect the live local pallets/click git clone (or provenance file fallback)."""
-    resolved_click = (click_dir or (repo_root / "baselines" / "click")).resolve()
+    import os
+
+    env_override = os.getenv("ACTUGLYPH_CLICK_BASELINE_DIR")
+    resolved_click = (
+        click_dir
+        or (Path(env_override) if env_override else (repo_root / "baselines" / "click"))
+    ).resolve()
     prov_file = repo_root / "baselines" / "click_provenance.json"
 
     if (resolved_click / ".git").exists():

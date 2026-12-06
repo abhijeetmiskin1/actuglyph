@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 include-package-data = true
 
 [tool.setuptools.data-files]
-"share/actuglyph/web" = ["web/index.html"]
+"share/actuglyph/web" = ["web/index.html", "web/factory.html"]
 "share/actuglyph/web/js" = ["web/js/*.js"]
 "share/actuglyph/web/js/twin" = ["web/js/twin/*.js"]
 "share/actuglyph/web/styles" = ["web/styles/*.css"]

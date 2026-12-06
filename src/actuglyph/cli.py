@@ -376,10 +376,16 @@ def cmd_pacer_v21_suite(args: argparse.Namespace) -> int:
 
 def cmd_factory(args: argparse.Namespace) -> int:
     from actuglyph.task_factory import CodingTaskFactory, ExecutionBackend, ExecutionMode
+    from actuglyph.task_factory.repository_analyzer import ensure_click_baseline
 
     factory = CodingTaskFactory()
     action = args.factory_action
 
+    if action == "sync-baseline":
+        click_path = ensure_click_baseline(factory.repo_root)
+        prov = factory.runtime_status()["provenance"]
+        print(json.dumps({"synced": True, "path": str(click_path), "base_commit": prov["base_commit"], "click_version": prov["click_version"]}, indent=2, sort_keys=True))
+        return 0
     if action == "status":
         print(json.dumps(factory.runtime_status(), indent=2, sort_keys=True))
         return 0
@@ -588,7 +594,7 @@ def build_parser() -> argparse.ArgumentParser:
     pf = sub.add_parser("factory", help="Harbor v0.25.0 Coding Task Factory built on pallets/click")
     pf.add_argument(
         "factory_action",
-        choices=["status", "analyze", "candidates", "generate", "list", "validate", "execute", "reproduce", "export"],
+        choices=["sync-baseline", "status", "analyze", "candidates", "generate", "list", "validate", "execute", "reproduce", "export"],
     )
     pf.add_argument("--tasks", type=str, default="", help="Comma-separated task IDs for generate")
     pf.add_argument("--task-id", type=str, default="all", help="Task ID or 'all' for validate/execute/reproduce")

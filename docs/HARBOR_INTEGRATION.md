@@ -3,12 +3,14 @@
 ActuGlyph integrates the **Harbor `v0.25.0`** task format (`harbor==0.25.0`, canonical repo `https://github.com/harbor-framework/harbor`) for coding-task packaging, schema validation, and execution.
 
 ## 1. Pinned Version & Configuration
-- **Pinned package:** `harbor==0.25.0` (declared in `pyproject.toml` under `[project.optional-dependencies].factory`).
+- **Pinned package:** `harbor==0.25.0` (requires **Python `>=3.12`**; declared in `pyproject.toml` under `[project.optional-dependencies].factory`).
 - **Install on host:**
   ```bash
-  pip install "harbor==0.25.0"
-  # or
-  uv tool install "harbor==0.25.0"
+  uv tool install --python 3.12 "harbor==0.25.0"
+  ```
+- **Provision pinned `pallets/click` baseline on clean clones / CI:**
+  ```bash
+  python -m actuglyph factory sync-baseline
   ```
 
 ## 2. Task Directory Layout (`harbor_tasks/<task-id>/`)
