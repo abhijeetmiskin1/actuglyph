@@ -17,7 +17,7 @@ real command and its real result. Nothing here is copied from historical accepta
 
 | Check | Command | Result | Status |
 |---|---|---|---|
-| Test suite | `python -m pytest` | `154 passed, 1 warning in 11.23s` | PASS |
+| Test suite | `python -m pytest` | `156 passed, 1 warning` (owner machine, cohorts present) | PASS |
 | Import / CLI | `python -m actuglyph --help` | prints `ActuGlyph 3.2.0 ...` + subcommands | PASS |
 | Runtime health | `python -m actuglyph doctor` | JSON, `offline_factory_ready: true`, all deps present | PASS |
 | Generate (48-task smoke) | `python -m actuglyph generate --seed 42 --families 12 --out runs/ci-smoke` | 48 tasks, 0 rejected, 11 unique structures | PASS |
@@ -32,12 +32,12 @@ real command and its real result. Nothing here is copied from historical accepta
 | Public-sample leakage guard | `python -m pytest tests/adversarial/test_public_sample_leakage.py` | `3 passed` | PASS |
 | Secret scan (gitleaks) | `gitleaks detect --redact -s .` | `62 commits scanned … no leaks found` | PASS |
 | Secret scan (git grep) | regex scan of tracked files + `git log -G` | 0 matches | PASS |
-| Clean-clone install + test | fresh `git archive` in tmp dir, `pip install -e .`, `pytest` | `132 passed, 22 skipped, 0 failed` | PASS |
+| Clean-clone install + test | fresh `git archive` in tmp dir, `pip install -e .`, `pytest` | `134 passed, 22 skipped, 0 failed` | PASS |
 
 ## Test counts explained
 
-- **Owner machine (pre-generated cohorts present in `runs/`):** `154 passed` — all cohort-dependent tests execute.
-- **Fresh clone / CI (cohorts absent):** `132 passed, 22 skipped` — the 22 tests that need pre-generated cohort data are skipped explicitly (never reported as passed). `tests/conftest.py` skips only an enumerated cohort-dependent set when no known cohort directory exists.
+- **Owner machine (pre-generated cohorts present in `runs/`):** `156 passed` — all cohort-dependent tests execute.
+- **Fresh clone / CI (cohorts absent):** `134 passed, 22 skipped` — the 22 tests that need pre-generated cohort data are skipped explicitly (never reported as passed). `tests/conftest.py` skips only an enumerated cohort-dependent set when no known cohort directory exists.
 
 This is deliberate: cohorts are gitignored and regenerated from seeds, so a clone cannot contain them. CI stays green because everything runnable runs; the skips are visible and honest.
 
