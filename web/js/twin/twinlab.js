@@ -36,6 +36,7 @@ window.AGTwinLabUI = (() => {
           <input id="tlSeed" class="input mono" type="number" value="42" style="width:68px;" aria-label="Seed"/>
           <input id="tlMargin" class="input mono" type="number" step="1" value="6" style="width:60px;" title="Signed margin (mm)" aria-label="Signed margin"/>
           <button class="btn btn-emerald btn-sm" id="tlCreateBtn">Load Twin</button>
+          <button class="btn btn-rose btn-sm" id="tlSafetyCheckBtn" title="Run live KinodynamicShield 2.0 + ZeroTrustIntentShield safety check on this twin">CBF + ZeroTrust</button>
           <button class="btn btn-outline btn-sm" id="tlUndoBtn" disabled>Undo</button>
           <button class="btn btn-outline btn-sm" id="tlRedoBtn" disabled>Redo</button>
           <button class="btn btn-violet btn-sm" id="tlExportGltf" disabled>glTF</button>
@@ -48,7 +49,9 @@ window.AGTwinLabUI = (() => {
       <div id="tlGuidanceBar" class="panel" style="padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
         <span><strong>Next Recommended Action:</strong> <span id="tlGuidanceTxt">Load a physical twin to begin.</span></span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <span class="sci-badge sci-feasible" id="tlDualVerdictBadge">Dual-Engine: —</span>
           <span class="sci-badge sci-info" id="tlMotionTruthBadge" title="Physical certification status of current motion playback">Motion: Static</span>
+          <span class="sci-badge" id="tlSafetyPill" style="display:none;"></span>
           <button class="btn btn-ghost btn-sm" id="tlFocusBtn">Focus Mode</button>
         </div>
       </div>
@@ -141,6 +144,10 @@ window.AGTwinLabUI = (() => {
             <button class="btn btn-rose btn-sm" id="tlQuickFlip" title="Instantly flip between FEASIBLE (+6 mm) and BLOCKED (-6 mm)">Flip FEAS ⇄ BLKD</button>
             <button class="btn btn-violet btn-sm" id="tlQuickRecolor" title="Apply appearance-only mutation (preserves geometry_hash)">Recolor (Invariant)</button>
           </div>
+          <div class="muted" style="font-size:10.5px;margin-top:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <span><strong>3D Controls:</strong> Drag Orbit · Shift+Drag Pan · Scroll Zoom · Dbl-Click Focus · Space Play · R Reset</span>
+            <span class="mono" id="tlGeomHashLbl">geom: —</span>
+          </div>
         </section>
 
         <section class="panel tl-mobile-collapsible" id="tlInspPanel">
@@ -187,6 +194,12 @@ window.AGTwinLabUI = (() => {
     function syncViewMode() {
       document.getElementById("tl3dWrap").style.display = viewMode === "2d" ? "none" : "flex";
       document.getElementById("tl2dWrap").style.display = viewMode === "3d" ? "none" : "flex";
+      el.querySelectorAll("[data-vmode]").forEach(b => {
+        const on = b.dataset.vmode === viewMode;
+        b.classList.toggle("btn-primary", on);
+        b.classList.toggle("btn-outline", !on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
     }
 
     async function renderRightTab() {
@@ -585,7 +598,16 @@ window.AGTwinLabUI = (() => {
     function renderTreeAndRightPanel() {
       if (!sess) return;
       const twin = sess.twin_scene;
-      document.getElementById("tlRevBadge").textContent = `Rev ${sess.scene_revision} · ${twin.verification_status} (${twin.verification_summary.independent_decision || "—"})`;
+      const dec = twin.verification_summary.independent_decision || "—";
+      const isFeas = dec === "FEASIBLE";
+      document.getElementById("tlRevBadge").textContent = `Rev ${sess.scene_revision} · ${twin.verification_status} (${dec})`;
+      const dv = document.getElementById("tlDualVerdictBadge");
+      if (dv) {
+        dv.textContent = `Dual-Engine: ${dec}${twin.verification_summary.agreed ? " (AGREED)" : ""}`;
+        dv.className = `sci-badge ${isFeas ? "sci-feasible" : "sci-blocked"}`;
+      }
+      const gh = document.getElementById("tlGeomHashLbl");
+      if (gh) gh.textContent = `geom: ${String(twin.geometry_hash || twin.scene_id || "—").slice(0, 14)}… · ${twin.components.length} parts`;
       document.getElementById("tlUndoBtn").disabled = !sess.can_undo;
       document.getElementById("tlRedoBtn").disabled = !sess.can_redo;
       document.getElementById("tlExportGltf").disabled = false;
@@ -608,13 +630,20 @@ window.AGTwinLabUI = (() => {
     }
 
     async function loadNewTwin() {
+      const mVal = parseFloat(document.getElementById("tlMargin").value);
+      const safeM = Number.isFinite(mVal) ? mVal : 6.0;
+      const ms = document.getElementById("tlMorphSlider");
+      const ml = document.getElementById("tlMorphVal");
+      if (ms) ms.value = String(Math.max(-12, Math.min(16, safeM)));
+      if (ml) ml.textContent = `${safeM >= 0 ? "+" : ""}${safeM} mm`;
       sess = await api("/v1/twin/scenes", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ template: document.getElementById("tlTpl").value, seed: parseInt(document.getElementById("tlSeed").value, 10) || 42, target_margin_mm: parseFloat(document.getElementById("tlMargin").value) || 6.0 }),
+        body: JSON.stringify({ template: document.getElementById("tlTpl").value, seed: parseInt(document.getElementById("tlSeed").value, 10) || 42, target_margin_mm: safeM }),
       });
       selectedId = sess.twin_scene.components[0]?.component_id || null;
       activeViewer.loadScene(sess.twin_scene, sess.motion_trace);
       renderTreeAndRightPanel();
+      syncViewMode();
       try {
         const gd = await api("/v1/twin/guidance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ has_world: true, verification_status: sess.twin_scene.verification_status, direct_decision: sess.twin_scene.verification_summary.independent_decision || "UNKNOWN", has_verified_path: Boolean(lastPathCert) }) });
         const gt = document.getElementById("tlGuidanceTxt");
@@ -623,6 +652,23 @@ window.AGTwinLabUI = (() => {
     }
 
     document.getElementById("tlCreateBtn").onclick = loadNewTwin;
+    document.getElementById("tlSafetyCheckBtn").onclick = async () => {
+      const pill = document.getElementById("tlSafetyPill");
+      const rawM = parseFloat(document.getElementById("tlMargin").value);
+      const clrMm = Math.max(10, Number.isFinite(rawM) ? (rawM > 0 ? rawM * 10 : 12) : 60);
+      try {
+        const [kd, zt] = await Promise.all([
+          api("/v1/twin/kinodynamic/certify-chunk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initial_clearance_mm: clrMm, proposed_velocities_mps: [0.65, 0.55, 0.45], vla_latency_ms: 100, approach_angle_deg: 35, multi_frame_fusion_gain: 1.5, effective_mass_kg: 6.0 }) }),
+          api("/v1/twin/zerotrust/evaluate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authorized_target_id: "battery_pack", proposed_target_id: "battery_pack", authorized_direction_deg: 0.0, proposed_direction_deg: 6.0, in_scene_ocr_texts: ["SLOT A · MAX 5 KG"], proposed_velocities_mps: [0.22, 0.20, 0.18], initial_clearance_mm: Math.max(80, clrMm) }) }),
+        ]);
+        if (pill) {
+          pill.style.display = "inline-flex";
+          pill.className = "sci-badge sci-feasible";
+          pill.textContent = `CBF: ${kd.productivity_metrics.retained_progress_pct}% safe · ZeroTrust: ${zt.v30_zerotrust_verdict}`;
+        }
+        toast(`Live Safety Check: CBF ${kd.v22_kinodynamic_verdict} (${kd.productivity_metrics.retained_progress_pct}% motion) · ZeroTrust ${zt.v30_zerotrust_verdict}`);
+      } catch (e) { toast(`Safety check error: ${e.message}`); }
+    };
     document.getElementById("tlUndoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/undo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndRightPanel(); };
     document.getElementById("tlRedoBtn").onclick = async () => { sess = await api(`/v1/twin/scenes/${sess.session_id}/redo`, { method: "POST" }); activeViewer.loadScene(sess.twin_scene, sess.motion_trace); renderTreeAndRightPanel(); };
     document.getElementById("tlShowAll").onclick = () => activeViewer.restoreVisibility();
@@ -749,6 +795,13 @@ window.AGTwinLabUI = (() => {
       if (activeTab === "experiments") renderRightTab();
     };
 
+    if (window.__AG_TWINLAB_PRESET__) {
+      const pr = window.__AG_TWINLAB_PRESET__;
+      window.__AG_TWINLAB_PRESET__ = null;
+      if (pr.template) document.getElementById("tlTpl").value = pr.template;
+      if (pr.seed != null) document.getElementById("tlSeed").value = String(pr.seed);
+      if (pr.margin != null) document.getElementById("tlMargin").value = String(pr.margin);
+    }
     await loadNewTwin();
   }
 

@@ -942,19 +942,28 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
     renderPacerResults();
   }
 
-  /* 2. WORLD LAB PRO */
+  /* 2. WORLD LAB 2D PRO (v3.0.2 — Live Proof Overlay, Margin Presets, Mutation Lineage & TwinLab 3D Bridge) */
   function renderWorldLab(el) {
     const d = state.worldDraft;
     const sc = state.scene;
+    if (!state.worldHistory) state.worldHistory = [];
+    const showWitness = Boolean(state.worldDraft.showWitness && state.witness);
+    const activeImg = showWitness
+      ? (state.witness.proof_image_data_url || sc?.public?.image_data_url)
+      : sc?.public?.image_data_url;
+    const lastMut = state.worldHistory[0] || null;
+    const wDec = state.witness?.independent?.decision || null;
+
     el.innerHTML = `
       <section class="ag-tab-hero tone-cyan">
         <div>
-          <span class="sci-badge sci-info" style="margin-bottom:6px;">PARAMETRIC 2D MECHANISM GENERATOR</span>
+          <span class="sci-badge sci-info" style="margin-bottom:6px;">PARAMETRIC 2D MECHANISM GENERATOR · LIVE PROOF OVERLAY</span>
           <h1 class="page-title" style="font-size:23px;">World Lab 2D</h1>
-          <p class="page-subtitle">Generate, mutate, and independently certify mechanical tasks with zero ground-truth leakage in public views</p>
+          <p class="page-subtitle">Generate, mutate, toggle dual-engine proof overlays, and bridge directly to TwinLab 3D with zero public ground-truth leakage</p>
         </div>
         <div class="header-actions">
           <button class="btn btn-amber" id="wlRandBtn">Random Seed</button>
+          <button class="btn btn-emerald" id="wlOpen3dBtn" ${sc ? "" : "disabled"}>Open in TwinLab 3D →</button>
           <button class="btn btn-gradient" id="wlGenBtn">Generate &amp; Verify</button>
         </div>
       </section>
@@ -963,79 +972,155 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
           <h2 class="panel-title">Mechanical Templates</h2>
           <div style="display:grid;gap:6px;margin-top:10px;">
             ${[
-              ["battery_bay", "Battery Service Bay", "Translation"],
-              ["motor_cradle", "Motor Cradle Slide", "Translation"],
-              ["tool_station", "Tool-Access Station", "Rotation"],
-              ["service_assembly", "Modular Service Assembly", "Planning"],
+              ["battery_bay", "Battery Service Bay", "Translation · Opening Clearance"],
+              ["motor_cradle", "Motor Cradle Slide", "Translation · Axial Channel"],
+              ["tool_station", "Tool-Access Station", "Rotation · Wrench Sweep"],
+              ["service_assembly", "Modular Service Assembly", "Planning · Dependency Graph"],
             ].map(([id, label, mech]) => `
               <button class="choice-card ${d.template === id ? "selected" : ""}" data-tpl="${id}">
-                <div><div style="font-size:13px;">${label}</div><div class="muted" style="font-size:11px;">${mech}</div></div>
+                <div><div style="font-size:13px;font-weight:600;">${label}</div><div class="muted" style="font-size:11px;">${mech}</div></div>
               </button>`).join("")}
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
+          <h2 class="panel-title">Quick Margin Presets</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+            <button class="btn btn-outline btn-sm" data-mpreset="-6">-6 mm (Blocked)</button>
+            <button class="btn btn-outline btn-sm" data-mpreset="0">0 mm (Edge)</button>
+            <button class="btn btn-outline btn-sm" data-mpreset="6">+6 mm (Clear)</button>
+            <button class="btn btn-outline btn-sm" data-mpreset="12">+12 mm (Wide)</button>
           </div>
         </section>
 
         <section class="panel">
           <div class="canvas-toolbar">
-            <div style="display:flex;gap:6px;align-items:center;">
-              <span class="sci-badge ${sc ? "sci-feasible" : "sci-untested"}" id="wlStateBadge">${sc ? "✓ Verified scene" : "— Draft parameters"}</span>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="sci-badge ${sc ? (wDec === "BLOCKED" ? "sci-blocked" : "sci-feasible") : "sci-untested"}" id="wlStateBadge">${sc ? (wDec ? `${wDec === "FEASIBLE" ? "✓" : "×"} ${wDec}` : "✓ Verified scene") : "— Draft parameters"}</span>
               ${sc ? `<span class="mono muted" style="font-size:11px;">${esc(sc.scene_id)}</span>` : ""}
+              ${showWitness ? '<span class="sci-badge sci-uncertain">EVALUATOR WITNESS OVERLAY</span>' : '<span class="sci-badge sci-info">BLIND PUBLIC VIEW</span>'}
             </div>
-            <div style="display:flex;gap:4px;">
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+              <button class="btn ${showWitness ? "btn-emerald" : "btn-outline"} btn-sm" id="wlWitnessToggle" ${sc ? "" : "disabled"}>${showWitness ? "Hide Proof Overlay" : "Reveal Proof Overlay"}</button>
               <button class="btn btn-outline btn-sm" id="wlZoomOut" aria-label="Zoom out">-</button>
-              <button class="btn btn-outline btn-sm" id="wlZoomReset">Fit</button>
+              <button class="btn btn-outline btn-sm" id="wlZoomReset">${Math.round(d.zoom * 100)}%</button>
               <button class="btn btn-outline btn-sm" id="wlZoomIn" aria-label="Zoom in">+</button>
-              <button class="btn btn-outline btn-sm" id="wlGridBtn">Grid</button>
-              ${sc ? `<a class="btn btn-outline btn-sm" href="${sc.public.image_data_url}" download="${esc(sc.scene_id)}.png">PNG</a>` : ""}
+              <button class="btn ${state.showGrid ? "btn-primary" : "btn-outline"} btn-sm" id="wlGridBtn">Grid</button>
+              ${sc ? `<a class="btn btn-outline btn-sm" href="${activeImg}" download="${esc(sc.scene_id)}.png">PNG</a>` : ""}
             </div>
           </div>
-          <div class="canvas-stage ${state.showGrid ? "show-grid" : ""}" id="wlCanvas">
-            ${sc ? `<img id="wlImg" src="${sc.public.image_data_url}" alt="Public task diagram" style="transform:scale(${d.zoom});"/>` : '<p class="muted">Click "Generate &amp; Verify" to create a certified mechanical scene.</p>'}
+          <div class="canvas-stage ${state.showGrid ? "show-grid" : ""}" id="wlCanvas" style="overflow:hidden;min-height:320px;">
+            ${sc ? `<img id="wlImg" src="${activeImg}" alt="Mechanical task diagram" style="transform:scale(${d.zoom});transition:transform 0.16s ease;"/>` : '<p class="muted">Click "Generate &amp; Verify" to create a certified mechanical scene.</p>'}
           </div>
-          <p id="wlQuestion" style="font-size:13px;margin:12px 0 0;">${sc ? esc(sc.public.question) : ""}</p>
+          ${sc ? `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:8px 10px;border-radius:var(--radius-md);background:var(--surface-secondary);border:1px solid var(--border);font-size:11.5px;">
+            <span class="mono"><strong>Template:</strong> ${esc(d.template)}</span>
+            <span class="mono"><strong>Seed:</strong> ${d.seed}</span>
+            <span class="mono"><strong>Margin:</strong> ${d.margin >= 0 ? "+" : ""}${d.margin} mm</span>
+            ${sc.geometry_hash ? `<span class="mono muted">geom: ${esc(String(sc.geometry_hash).slice(0, 12))}…</span>` : ""}
+            ${lastMut ? `<span class="sci-badge ${lastMut.answer_flipped ? "sci-blocked" : "sci-feasible"}" style="margin-left:auto;">Last: ${esc(lastMut.op)} · flip=${lastMut.answer_flipped} · geom_same=${lastMut.geom_same}</span>` : ""}
+          </div>` : ""}
+          <p id="wlQuestion" style="font-size:13px;margin:10px 0 0;">${sc ? esc(sc.public.question) : ""}</p>
         </section>
 
         <section class="panel">
           <h2 class="panel-title">Parameter Inspector</h2>
           <label class="field-label" for="wlSeed">Deterministic Seed</label>
           <input class="input mono" id="wlSeed" type="number" value="${d.seed}"/>
-          <label class="field-label" for="wlMargin">Signed Margin (mm): <span class="mono" id="wlMarginVal">${d.margin}</span></label>
+          <label class="field-label" for="wlMargin">Signed Margin (mm): <span class="mono" id="wlMarginVal">${d.margin >= 0 ? "+" : ""}${d.margin}</span></label>
           <input id="wlMarginRange" type="range" min="-12" max="16" step="0.5" value="${d.margin}" style="width:100%;"/>
           <input class="input mono" id="wlMargin" type="number" step="0.5" value="${d.margin}" style="margin-top:6px;"/>
-          <div style="display:grid;gap:6px;margin-top:14px;">
+          <div style="display:grid;gap:6px;margin-top:12px;">
             <button class="btn btn-rose" id="wlFlipBtn" ${sc ? "" : "disabled"}>Flip Physical Constraint</button>
             <button class="btn btn-violet" id="wlRecolorBtn" ${sc ? "" : "disabled"}>Mutate Appearance Only</button>
-            <button class="btn btn-emerald" id="wlProofBtn" ${sc ? "" : "disabled"}>Inspect in Proof Lab →</button>
+            <button class="btn btn-emerald" id="wlProofBtn" ${sc ? "" : "disabled"}>Inspect Full Proof Lab →</button>
           </div>
+          ${state.worldHistory.length ? `
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;"/>
+          <h2 class="panel-title" style="font-size:13px;">Mutation Lineage (${state.worldHistory.length})</h2>
+          <div style="display:grid;gap:5px;margin-top:6px;max-height:150px;overflow-y:auto;">
+            ${state.worldHistory.slice(0, 5).map(h => `
+              <div style="padding:6px 8px;border-radius:6px;background:var(--surface-secondary);border:1px solid var(--border);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <span class="mono"><strong>${esc(h.op)}</strong></span>
+                <span class="sci-badge ${h.answer_flipped ? "sci-blocked" : "sci-info"}" style="font-size:9.5px;">${h.answer_flipped ? "FLIPPED" : (h.geom_same ? "INVARIANT" : "MUTATED")}</span>
+              </div>`).join("")}
+          </div>` : ""}
         </section>
       </div>`;
 
-    el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { state.worldDraft.template = b.dataset.tpl; renderWorldLab(el); });
-    const mIn = document.getElementById("wlMargin"), mRg = document.getElementById("wlMarginRange"), mVl = document.getElementById("wlMarginVal");
-    const syncMargin = v => { state.worldDraft.margin = parseFloat(v) || 0; mIn.value = v; mRg.value = v; mVl.textContent = v; };
-    mIn.oninput = () => syncMargin(mIn.value);
-    mRg.oninput = () => syncMargin(mRg.value);
-    document.getElementById("wlSeed").oninput = e => { state.worldDraft.seed = parseInt(e.target.value, 10) || 42; };
-    document.getElementById("wlRandBtn").onclick = () => { state.worldDraft.seed = Math.floor(100 + Math.random() * 9000); renderWorldLab(el); };
-    document.getElementById("wlZoomIn").onclick = () => { state.worldDraft.zoom = Math.min(2.2, state.worldDraft.zoom + 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
-    document.getElementById("wlZoomOut").onclick = () => { state.worldDraft.zoom = Math.max(0.6, state.worldDraft.zoom - 0.2); const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`; };
-    document.getElementById("wlZoomReset").onclick = () => { state.worldDraft.zoom = 1.0; const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(1)`; };
-    document.getElementById("wlGridBtn").onclick = () => { state.showGrid = !state.showGrid; document.getElementById("wlCanvas").classList.toggle("show-grid", state.showGrid); };
-
-    document.getElementById("wlGenBtn").onclick = async () => {
+    const generateCurrent = async () => {
       const btn = document.getElementById("wlGenBtn");
-      btn.disabled = true; btn.textContent = "Verifying…";
+      if (btn) { btn.disabled = true; btn.textContent = "Verifying…"; }
       try {
         state.scene = await api("/v1/scenes", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ template: state.worldDraft.template, seed: state.worldDraft.seed, target_margin_mm: state.worldDraft.margin }),
         });
         state.witness = null;
+        state.worldDraft.showWitness = false;
         toast(`Verified scene ${state.scene.scene_id}`);
         renderWorldLab(el);
-      } catch (e) { toast(`Error: ${e.message}`); btn.disabled = false; btn.textContent = "Generate & Verify"; }
+      } catch (e) {
+        toast(`Error: ${e.message}`);
+        if (btn) { btn.disabled = false; btn.textContent = "Generate & Verify"; }
+      }
     };
 
+    el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => { state.worldDraft.template = b.dataset.tpl; generateCurrent(); });
+    el.querySelectorAll("[data-mpreset]").forEach(b => b.onclick = () => {
+      state.worldDraft.margin = parseFloat(b.dataset.mpreset);
+      generateCurrent();
+    });
+    const mIn = document.getElementById("wlMargin"), mRg = document.getElementById("wlMarginRange"), mVl = document.getElementById("wlMarginVal");
+    const syncMargin = v => {
+      const num = parseFloat(v) || 0;
+      state.worldDraft.margin = num;
+      mIn.value = v;
+      mRg.value = v;
+      mVl.textContent = `${num >= 0 ? "+" : ""}${num}`;
+    };
+    mIn.oninput = () => syncMargin(mIn.value);
+    mRg.oninput = () => syncMargin(mRg.value);
+    mRg.onchange = () => generateCurrent();
+    mIn.onchange = () => generateCurrent();
+    document.getElementById("wlSeed").oninput = e => { state.worldDraft.seed = parseInt(e.target.value, 10) || 42; };
+    document.getElementById("wlRandBtn").onclick = () => { state.worldDraft.seed = Math.floor(100 + Math.random() * 9000); generateCurrent(); };
+    document.getElementById("wlZoomIn").onclick = () => {
+      state.worldDraft.zoom = Math.min(2.2, +(state.worldDraft.zoom + 0.2).toFixed(2));
+      const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`;
+      document.getElementById("wlZoomReset").textContent = `${Math.round(state.worldDraft.zoom * 100)}%`;
+    };
+    document.getElementById("wlZoomOut").onclick = () => {
+      state.worldDraft.zoom = Math.max(0.6, +(state.worldDraft.zoom - 0.2).toFixed(2));
+      const img = document.getElementById("wlImg"); if (img) img.style.transform = `scale(${state.worldDraft.zoom})`;
+      document.getElementById("wlZoomReset").textContent = `${Math.round(state.worldDraft.zoom * 100)}%`;
+    };
+    document.getElementById("wlZoomReset").onclick = () => {
+      state.worldDraft.zoom = 1.0;
+      const img = document.getElementById("wlImg"); if (img) img.style.transform = "scale(1)";
+      document.getElementById("wlZoomReset").textContent = "100%";
+    };
+    document.getElementById("wlGridBtn").onclick = () => {
+      state.showGrid = !state.showGrid;
+      document.getElementById("wlCanvas").classList.toggle("show-grid", state.showGrid);
+      const gb = document.getElementById("wlGridBtn");
+      gb.classList.toggle("btn-primary", state.showGrid);
+      gb.classList.toggle("btn-outline", !state.showGrid);
+    };
+    document.getElementById("wlGenBtn").onclick = generateCurrent;
+
     if (sc) {
+      document.getElementById("wlOpen3dBtn").onclick = () => {
+        window.__AG_TWINLAB_PRESET__ = { template: state.worldDraft.template, seed: state.worldDraft.seed, margin: state.worldDraft.margin };
+        navigate("twinlab");
+      };
+      document.getElementById("wlWitnessToggle").onclick = async () => {
+        if (!state.witness) {
+          try {
+            state.witness = await api(`/v1/tasks/${sc.scene_id}/witness`);
+          } catch (e) { toast(`Witness error: ${e.message}`); return; }
+        }
+        state.worldDraft.showWitness = !state.worldDraft.showWitness;
+        renderWorldLab(el);
+      };
       document.getElementById("wlFlipBtn").onclick = async () => {
         let operator = "resize_opening", parameters = { left_id: "left_wall", right_id: "right_wall", axis: "x", delta_each_mm: -12 };
         if (state.worldDraft.template === "motor_cradle") parameters = { left_id: "bottom_stop", right_id: "top_stop", axis: "y", delta_each_mm: -12 };
@@ -1044,6 +1129,8 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
         const m = await api(`/v1/scenes/${sc.scene_id}/mutations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operator, parameters }) });
         state.scene = { ...m, scene_id: m.child_scene_id };
         state.witness = null;
+        state.worldDraft.showWitness = false;
+        state.worldHistory.unshift({ op: operator, answer_flipped: Boolean(m.answer_flipped), geom_same: Boolean(m.geometry_hash_preserved) });
         toast(`Physical mutation applied — answer_flipped=${m.answer_flipped}`);
         renderWorldLab(el);
       };
@@ -1051,6 +1138,8 @@ ${(graph?.nodes || []).map(n => `<tr><td class="mono">${esc(n.id || n.node_id)}<
         const m = await api(`/v1/scenes/${sc.scene_id}/mutations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operator: "recolor", parameters: { palette_index: 2, pattern: "hatch" } }) });
         state.scene = { ...m, scene_id: m.child_scene_id };
         state.witness = null;
+        state.worldDraft.showWitness = false;
+        state.worldHistory.unshift({ op: "recolor", answer_flipped: Boolean(m.answer_flipped), geom_same: Boolean(m.geometry_hash_preserved) });
         toast(`Appearance mutation — geometry_hash_preserved=${m.geometry_hash_preserved}`);
         renderWorldLab(el);
       };

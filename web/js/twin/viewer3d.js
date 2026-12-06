@@ -574,9 +574,16 @@ window.AGTwinViewer3D = (() => {
         ctx.stroke();
 
         if (!isFeas) {
-          // Collision witness beacon ring
+          // Concentric collision witness beacon rings
           ctx.beginPath();
-          ctx.arc(last.sx, last.sy, 11, 0, Math.PI * 2);
+          ctx.arc(last.sx, last.sy, 15, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.42)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(last.sx, last.sy, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(244, 63, 94, 0.18)";
+          ctx.fill();
           ctx.strokeStyle = "#F43F5E";
           ctx.lineWidth = 2.2;
           ctx.stroke();
@@ -899,19 +906,24 @@ window.AGTwinViewer3D = (() => {
 
       if (state.showGrid && state.scene) {
         const cx = state.target[0], cz = state.target[2];
+        ctx.font = "600 9px ui-monospace, Menlo, monospace";
         for (let g = -180; g <= 180; g += 20) {
           const isAxis = g === 0;
           const isMajor = g % 60 === 0;
           ctx.strokeStyle = isAxis
-            ? (isDark ? "rgba(56,189,248,0.45)" : "rgba(37,99,235,0.32)")
+            ? (isDark ? "rgba(56,189,248,0.52)" : "rgba(37,99,235,0.36)")
             : (isDark
-              ? (isMajor ? "rgba(148,163,184,0.22)" : "rgba(148,163,184,0.08)")
-              : (isMajor ? "rgba(71,85,105,0.22)" : "rgba(71,85,105,0.08)"));
-          ctx.lineWidth = isAxis ? 1.4 : (isMajor ? 1.0 : 0.65);
+              ? (isMajor ? "rgba(148,163,184,0.24)" : "rgba(148,163,184,0.08)")
+              : (isMajor ? "rgba(71,85,105,0.24)" : "rgba(71,85,105,0.08)"));
+          ctx.lineWidth = isAxis ? 1.5 : (isMajor ? 1.0 : 0.65);
           const p1 = projectPoint(cx + g, gridY, cz - 180, w, h), p2 = projectPoint(cx + g, gridY, cz + 180, w, h);
           if (!p1.clipped && !p2.clipped) { ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke(); }
           const q1 = projectPoint(cx - 180, gridY, cz + g, w, h), q2 = projectPoint(cx + 180, gridY, cz + g, w, h);
           if (!q1.clipped && !q2.clipped) { ctx.beginPath(); ctx.moveTo(q1.sx, q1.sy); ctx.lineTo(q2.sx, q2.sy); ctx.stroke(); }
+          if (isMajor && g !== 0 && !p2.clipped && p2.sx > 30 && p2.sx < w - 30 && p2.sy > 30 && p2.sy < h - 30) {
+            ctx.fillStyle = isDark ? "rgba(148,163,184,0.55)" : "rgba(71,85,105,0.55)";
+            ctx.fillText(`${g > 0 ? "+" : ""}${g}`, p2.sx - 10, p2.sy + 10);
+          }
         }
       }
 
@@ -949,8 +961,8 @@ window.AGTwinViewer3D = (() => {
               ? "#60A5FA"
               : (f.isHovered
                 ? "#38BDF8"
-                : (isTech ? (isDark ? "rgba(226,232,240,0.85)" : "rgba(15,23,42,0.92)") : (isDark ? "rgba(226,232,240,0.22)" : "rgba(15,23,42,0.34)")))));
-        ctx.lineWidth = state.selectedId === f.compId ? 2.2 : (f.isHovered ? 1.8 : (isTech ? 1.45 : 0.9));
+                : (isTech ? (isDark ? "rgba(226,232,240,0.88)" : "rgba(15,23,42,0.92)") : (isDark ? "rgba(226,232,240,0.34)" : "rgba(15,23,42,0.36)")))));
+        ctx.lineWidth = state.selectedId === f.compId ? 2.3 : (f.isHovered ? 1.9 : (isTech ? 1.5 : 1.05));
         if (f.isEnvelope) ctx.setLineDash([4, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
