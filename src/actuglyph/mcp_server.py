@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List
 from actuglyph import __version__
 from actuglyph.twin.future_tech import evaluate_vla_safety_shield
 from actuglyph.twin.hackathon_showcase import run_phase_transition_sweep
-from actuglyph.twin.kinodynamic_shield import certify_vla_action_chunk
+from actuglyph.twin.kinodynamic_shield import certify_conformal_sim2real, certify_vla_action_chunk
 from actuglyph.twin.zerotrust_intent_shield import evaluate_zerotrust_vla_intent
 from actuglyph.twin.mechanoproof import (
     evaluate_phys_prm_trace,
@@ -131,6 +131,21 @@ def list_mcp_tools() -> List[Dict[str, Any]]:
                 }
             }
         },
+        {
+            "name": "certify_conformal_sim2real",
+            "description": "ConformalShield (v3.1): Distribution-free Split Conformal Prediction sim-to-real calibration shield with dual-engine (float64 || exact Fraction) finite-sample quantile certification coupled to ISO 10218-2:2025 CBF.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "nominal_clearance_mm": {"type": "number", "default": 42.0},
+                    "alpha": {"type": "number", "default": 0.05},
+                    "nominal_friction_mu": {"type": "number", "default": 0.48},
+                    "proposed_velocities_mps": {"type": "array", "items": {"type": "number"}, "default": [0.55, 0.55, 0.45, 0.35]},
+                    "vla_latency_ms": {"type": "number", "default": 90.0},
+                    "approach_angle_deg": {"type": "number", "default": 40.0}
+                }
+            }
+        },
     ]
 
 
@@ -187,6 +202,14 @@ _TOOL_DISPATCH: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
         proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.35, 0.30, 0.25])],
         in_scene_ocr_texts=[str(x) for x in a.get("in_scene_ocr_texts", ["BATTERY SLOT A · MAX 5 KG"])],
         initial_clearance_mm=float(a.get("initial_clearance_mm", 160.0)),
+    ),
+    "certify_conformal_sim2real": lambda a: certify_conformal_sim2real(
+        nominal_clearance_mm=float(a.get("nominal_clearance_mm", 42.0)),
+        alpha=float(a.get("alpha", 0.05)),
+        nominal_friction_mu=float(a.get("nominal_friction_mu", 0.48)),
+        proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.55, 0.55, 0.45, 0.35])],
+        vla_latency_ms=float(a.get("vla_latency_ms", 90.0)),
+        approach_angle_deg=float(a.get("approach_angle_deg", 40.0)),
     ),
 }
 

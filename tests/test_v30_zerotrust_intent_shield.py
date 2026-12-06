@@ -99,4 +99,39 @@ def test_eu_ai_act_hash_chained_ledger_tamper_detection_and_20_scenario_benchmar
     tools_resp = handle_mcp_request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     names = {t["name"] for t in tools_resp["result"]["tools"]}
     assert "verify_zerotrust_vla_intent" in names
-    assert len(names) == 7
+    assert "certify_conformal_sim2real" in names
+    assert len(names) == 8
+
+
+def test_v31_conformal_sim2real_shield_and_30_scenario_benchmark():
+    from actuglyph.twin.kinodynamic_shield import certify_conformal_sim2real, run_conformal_sim2real_benchmark
+
+    cert = certify_conformal_sim2real(nominal_clearance_mm=32.0, alpha=0.05)
+    assert cert["shield_version"] == "ACTUGLYPH_CONFORMAL_SHIELD_v3.1"
+    assert cert["distribution_free_coverage_guarantee"] == 0.95
+    assert cert["dual_engine_exact_agreement"] is True
+    assert cert["pose_conformal_calibration"]["dual_engine_exact_agreement"] is True
+    assert cert["certified_radii"]["conformal_pose_radius_mm"] == 11.5
+    assert len(cert["conformal_certificate_sha256"]) == 64
+
+    bench = run_conformal_sim2real_benchmark(alpha=0.05)
+    assert bench["total_scenarios"] == 30
+    assert bench["v30_nominal_drift_crashes"] >= 10
+    assert bench["v31_conformal_drift_crashes"] == 0
+    assert bench["v31_conformal_corridor_retained_motion_pct"] > bench["v30_worstcase_corridor_retained_motion_pct"]
+    assert bench["dual_engine_exact_agreement"] == "30/30"
+
+    client = TestClient(app)
+    r_c = client.post("/v1/twin/conformal/certify", json={"nominal_clearance_mm": 32.0, "alpha": 0.05})
+    assert r_c.status_code == 200
+    assert r_c.json()["dual_engine_exact_agreement"] is True
+
+    r_cb = client.get("/v1/twin/conformal/benchmark?alpha=0.05")
+    assert r_cb.status_code == 200
+    assert r_cb.json()["v31_conformal_drift_crashes"] == 0
+
+    mcp_call = handle_mcp_request({
+        "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "certify_conformal_sim2real", "arguments": {"nominal_clearance_mm": 32.0, "alpha": 0.05}},
+    })
+    assert mcp_call["result"]["structuredContent"]["dual_engine_exact_agreement"] is True

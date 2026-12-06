@@ -1805,3 +1805,40 @@ def zerotrust_ledger_route(limit: int = Query(default=20, ge=1, le=200)) -> Dict
     from actuglyph.twin.zerotrust_intent_shield import get_audit_ledger
 
     return get_audit_ledger(limit=limit)
+
+
+class ConformalSim2RealRequest(BaseModel):
+    nominal_clearance_mm: float = 42.0
+    calibration_pose_errors_mm: List[float] = Field(
+        default_factory=lambda: [1.1, 1.4, 1.8, 2.0, 2.3, 2.5, 2.8, 3.1, 3.4, 3.7, 4.0, 4.3, 4.7, 5.1, 5.6, 6.2, 6.9, 7.8, 9.2, 11.5]
+    )
+    alpha: float = 0.05
+    nominal_friction_mu: float = 0.48
+    calibration_friction_drops: List[float] = Field(
+        default_factory=lambda: [0.01, 0.01, 0.02, 0.02, 0.03, 0.03, 0.04, 0.04, 0.05, 0.05, 0.06, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11, 0.13, 0.15, 0.18]
+    )
+    proposed_velocities_mps: List[float] = Field(default_factory=lambda: [0.55, 0.55, 0.45, 0.35])
+    vla_latency_ms: float = 90.0
+    effective_mass_kg: float = 5.0
+    iso_max_force_n: float = 140.0
+    approach_angle_deg: float = 40.0
+
+
+@router.post("/conformal/certify")
+def conformal_certify_route(req: ConformalSim2RealRequest) -> Dict[str, Any]:
+    from actuglyph.twin.kinodynamic_shield import certify_conformal_sim2real
+
+    try:
+        return certify_conformal_sim2real(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/conformal/benchmark")
+def conformal_benchmark_route(alpha: float = Query(default=0.05, ge=0.01, le=0.30)) -> Dict[str, Any]:
+    from actuglyph.twin.kinodynamic_shield import run_conformal_sim2real_benchmark
+
+    try:
+        return run_conformal_sim2real_benchmark(alpha=alpha)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
