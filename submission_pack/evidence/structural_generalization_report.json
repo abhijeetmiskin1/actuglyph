@@ -1,0 +1,72 @@
+{
+  "accepted_tasks": 92,
+  "dataset_id": "actuglyph-structural-generalization-s3001",
+  "diversity_audit": {
+    "appearance_only_variations": 44,
+    "composed_multi_mechanism_tasks": 8,
+    "dataset_dir": "runs/structural-generalization",
+    "mechanism_counts": {
+      "dependency_planning": 40,
+      "rotational_clearance": 24,
+      "translational_feasibility": 28
+    },
+    "signature_inflation_from_auxiliary_components": 0,
+    "tasks_with_auxiliary_or_distractor_parts": 4,
+    "template_counts": {
+      "composed_wrench_and_extract": 8,
+      "dep_alternative_paths": 4,
+      "dep_branching_fanout": 4,
+      "dep_diamond_dag": 8,
+      "dep_dual_fasteners": 4,
+      "dep_linear_chain": 4,
+      "dep_state_dependent_access": 8,
+      "rot_cw_reverse_sweep": 4,
+      "rot_dual_post_corridor": 8,
+      "rot_early_post": 4,
+      "rot_long_bar_tool": 4,
+      "rot_mid_collision": 4,
+      "trans_asymmetric_baffle": 4,
+      "trans_lateral_channel": 4,
+      "trans_layer_clearance": 4,
+      "trans_offset_corridor": 8,
+      "trans_sequential_gates": 4,
+      "trans_short_blocked_alt": 4
+    },
+    "total_tasks": 92,
+    "unique_action_space_structures": 16,
+    "unique_core_physical_structures": 24,
+    "unique_dependency_graphs": 8,
+    "unique_full_structural_signatures": 24,
+    "unique_parameter_geometries": 36
+  },
+  "families": 23,
+  "manifest_sha256": "10afdda364eec3f6aca4c01a3f01251d5ad8f5810eb57d22e92a193991d3e971",
+  "mechanism_necessity_ablations": [
+    {
+      "ablation_a_decision": "FEASIBLE",
+      "ablation_a_name": "remove_rotational_blocker_post_p1",
+      "ablation_b_decision": "BLOCKED",
+      "ablation_b_name": "remove_fastener_release_dependency",
+      "both_mechanisms_necessary": true,
+      "classification": "VERIFIED_COMPOSITIONAL_NECESSARY",
+      "original_decision": "BLOCKED",
+      "seed": 3901,
+      "template": "composed_wrench_and_extract"
+    },
+    {
+      "ablation_a_decision": "FEASIBLE",
+      "ablation_a_name": "remove_rotational_blocker_post_p1",
+      "ablation_b_decision": "BLOCKED",
+      "ablation_b_name": "remove_fastener_release_dependency",
+      "both_mechanisms_necessary": true,
+      "classification": "VERIFIED_COMPOSITIONAL_NECESSARY",
+      "original_decision": "BLOCKED",
+      "seed": 3911,
+      "template": "composed_wrench_and_extract"
+    }
+  ],
+  "split_counts": {
+    "fixed_test": 72,
+    "held_out_confirmation": 20
+  }
+}

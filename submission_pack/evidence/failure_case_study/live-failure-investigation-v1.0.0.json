@@ -1,0 +1,119 @@
+{
+  "counterforge": {
+    "behavioral_profile": [],
+    "confirmation_outcomes": [],
+    "diagnostic_id": "cf-ag-5056434b5cc8",
+    "interventions": [],
+    "is_mock": false,
+    "kind": "counterforge_reduction",
+    "model_id": "gemini-3.5-flash-lite",
+    "original_complexity": [
+      5,
+      0,
+      20,
+      7
+    ],
+    "reduced_complexity": [
+      4,
+      0,
+      16,
+      6
+    ],
+    "reduced_task_id": "ag-world-bb-2026001-r2",
+    "reduction_steps": [
+      {
+        "accepted": false,
+        "op": "remove_component:left_wall",
+        "outcomes": [
+          true,
+          true,
+          true
+        ],
+        "reason": "failure_disappeared",
+        "step": 1
+      },
+      {
+        "accepted": true,
+        "complexity": [
+          4,
+          0,
+          16,
+          6
+        ],
+        "op": "remove_component:right_wall",
+        "outcomes": [
+          true,
+          false,
+          false
+        ],
+        "step": 2
+      }
+    ],
+    "repeat_outcomes": [
+      false,
+      false,
+      false
+    ],
+    "repeatable_failure_confirmed": true,
+    "requests_consumed": 9,
+    "source_task_id": "ag-5056434b5cc8",
+    "termination_reason": "request_budget_exhausted",
+    "timestamp_utc": "2026-12-02T13:13:59Z"
+  },
+  "faulttrace": {
+    "behavioral_profile": [
+      "Behavioral sensitivity to object identity clarification",
+      "Behavioral sensitivity to motion/clearance constraint clarification"
+    ],
+    "confirmation_outcomes": [],
+    "diagnostic_id": "ft-ag-5056434b5cc8",
+    "interventions": [
+      {
+        "evidence_class": "control",
+        "intervention": "matched_control",
+        "is_correct": false,
+        "parsed_answer": "B",
+        "transport_error": false
+      },
+      {
+        "evidence_class": "clarification",
+        "intervention": "object_identification",
+        "is_correct": true,
+        "parsed_answer": "A",
+        "transport_error": false
+      },
+      {
+        "evidence_class": "added_evidence",
+        "intervention": "measurement_evidence",
+        "is_correct": false,
+        "parsed_answer": "B",
+        "transport_error": false
+      },
+      {
+        "evidence_class": "clarification",
+        "intervention": "constraint_clarification",
+        "is_correct": true,
+        "parsed_answer": "A",
+        "transport_error": false
+      }
+    ],
+    "is_mock": false,
+    "kind": "faulttrace_probe",
+    "model_id": "gemini-3.5-flash-lite",
+    "original_complexity": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "reduced_complexity": null,
+    "reduced_task_id": null,
+    "reduction_steps": [],
+    "repeat_outcomes": [],
+    "repeatable_failure_confirmed": false,
+    "requests_consumed": 4,
+    "source_task_id": "ag-5056434b5cc8",
+    "termination_reason": "completed_probes",
+    "timestamp_utc": "2026-12-02T13:14:13Z"
+  }
+}

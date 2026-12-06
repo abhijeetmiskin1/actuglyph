@@ -23,7 +23,7 @@
 
 Launch the studio locally (zero network or API keys required):
 ```bash
-cd /Users/abhijeetmiskin/AppData/Hack2s/actuglyph
+cd actuglyph
 .venv/bin/uvicorn actuglyph.api.app:app --host 127.0.0.1 --port 8000
 ```
 Open `http://127.0.0.1:8000`:
@@ -49,7 +49,7 @@ Add ActuGlyph to Claude Desktop, Cursor, or any MCP-compatible client:
 {
   "mcpServers": {
     "actuglyph-physics-oracle": {
-      "command": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/.venv/bin/python",
+      "command": "/absolute/path/to/actuglyph/.venv/bin/python",
       "args": ["-m", "actuglyph", "mcp-server"]
     }
   }

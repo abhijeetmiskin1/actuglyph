@@ -4,7 +4,7 @@
     "deferred_requirements": [],
     "exit_status": 0,
     "failed_requirements": [],
-    "overall_acceptance_scope": "offline_engineering",
+    "overall_acceptance_scope": "host_browser",
     "passed_requirements": [
       "datasets_verified",
       "spatial_benchmark",
@@ -13,7 +13,8 @@
       "compositional_physics_v2",
       "compositional_physics_v3_clean",
       "blindshield_8_channels",
-      "evidence_graph_v3"
+      "evidence_graph_v3",
+      "browser_acceptance"
     ],
     "scope_passed": true,
     "selected_requirements": [
@@ -24,17 +25,18 @@
       "compositional_physics_v2",
       "compositional_physics_v3_clean",
       "blindshield_8_channels",
-      "evidence_graph_v3"
+      "evidence_graph_v3",
+      "browser_acceptance"
     ],
     "skipped_requirements": []
   },
-  "actuglyph_version": "1.5.0-rc.15",
-  "checked_at_utc": "2026-12-03T17:22:21Z",
+  "actuglyph_version": "3.2.0",
+  "checked_at_utc": "2026-12-06T16:32:51Z",
   "frontend_asset_hashes": {
-    "web/index.html": "7804103676c34b1a",
-    "web/js/app.js": "09ca616ba90f5a93",
-    "web/js/twin/twinlab.js": "d2eae4a3e32a8b58",
-    "web/js/twin/viewer3d.js": "f0fca1e978115036"
+    "web/index.html": "f5b9dd3eed081ce7",
+    "web/js/app.js": "94c6b5dbf6c3f816",
+    "web/js/twin/twinlab.js": "f578ef3cb20c7f48",
+    "web/js/twin/viewer3d.js": "c117e89d7ed40b54"
   },
   "gates": {
     "blindshield_8_channels": {

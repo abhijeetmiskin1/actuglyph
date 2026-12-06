@@ -31,3 +31,8 @@ web/dist/
 .DS_Store
 *.swp
 *.sqlite3-journal
+
+# Internal agent/mission scaffolding (not part of the project)
+GEMINI.md
+CHECKSUMS.sha256
+verification/screenshots/

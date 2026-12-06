@@ -106,7 +106,7 @@ These are **exploratory behavioral observations** from a single response per int
 
 ## 17. Reproduction Instructions
 ```bash
-cd /Users/abhijeetmiskin/AppData/Hack2s/actuglyph
+cd actuglyph
 .venv/bin/pytest tests -q
 .venv/bin/actuglyph verify --dataset runs/smoke
 .venv/bin/actuglyph verify --dataset runs/fixed-320

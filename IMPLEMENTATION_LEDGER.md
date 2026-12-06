@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Authoritative Repository | `/Users/abhijeetmiskin/AppData/Hack2s/actuglyph` |
+| Authoritative Repository | `actuglyph` |
 | Host Environment | macOS 26.3 (Apple Silicon ARM64, Python 3.11.18 `.venv`) |
 | Prior Local Baseline | `d8edc55` (Campaign 0 contracts) |
 | Release Target | `v0.3.0` |
@@ -12,7 +12,7 @@
 ### 1. Repository & Sandbox Provenance Reconciliation
 - **Evidence:** Local macOS repo was at `d8edc55` (Campaign 0 only); earlier v0.2.0 code had been written in an isolated Linux sandbox (`1295c32`).
 - **Root cause:** Subagent execution switched runtime to cloud sandbox without host mount.
-- **Chosen solution:** Built authoritative v0.3.0 directly in `/Users/abhijeetmiskin/AppData/Hack2s/actuglyph` on macOS, verified all tests and benchmarks directly on host `.venv`, and packaged `actuglyph-v0.3.0.zip` alongside the repo.
+- **Chosen solution:** Built authoritative v0.3.0 directly in `actuglyph` on macOS, verified all tests and benchmarks directly on host `.venv`, and packaged `actuglyph-v0.3.0.zip` alongside the repo.
 - **Verification:** `pytest tests -v`, `scripts/benchmark.py`, and all CLI commands exited 0 on macOS.
 
 ### 2. Geometry & Certificate Audit

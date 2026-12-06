@@ -23,65 +23,8 @@ from actuglyph.worlds import (
 )
 
 
-def _load_hook_module():
-    hook_path = Path(__file__).resolve().parents[2] / ".gemini" / "hooks" / "mission_continue.py"
-    spec = importlib.util.spec_from_file_location("mission_continue", hook_path)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
-
 
 class TestV1RC1Capabilities(unittest.TestCase):
-    def test_after_agent_hook_all_six_policy_cases(self):
-        hook = _load_hook_module()
-        now = datetime(2026, 12, 2, 7, 0, 0, tzinfo=timezone.utc)
-        future = (now + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        past = (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-        def setup_repo(td: Path, status="RUNNING", deadline=future, no_prog=0, tasks=None, stop_file=False):
-            m = td / ".mission"
-            m.mkdir(parents=True, exist_ok=True)
-            (m / "state.json").write_text(
-                json.dumps({"status": status, "deadline_at": deadline, "consecutive_no_progress_cycles": no_prog}),
-                encoding="utf-8",
-            )
-            (m / "tasks.json").write_text(
-                json.dumps({"tasks": tasks if tasks is not None else [{"id": "t1", "status": "PENDING", "description": "work"}]}),
-                encoding="utf-8",
-            )
-            (m / "limits.json").write_text(json.dumps({"max_consecutive_no_progress_cycles": 3}), encoding="utf-8")
-            if stop_file:
-                (m / "STOP").write_text("stop", encoding="utf-8")
-
-        with tempfile.TemporaryDirectory() as td_s:
-            td = Path(td_s)
-            # 1. Incomplete mission with executable work -> deny (continue)
-            setup_repo(td)
-            dec, _ = hook.evaluate_continuation(td, now_utc=now)
-            self.assertEqual(dec, "deny")
-
-            # 2. Completed mission -> allow
-            setup_repo(td, status="COMPLETE")
-            self.assertEqual(hook.evaluate_continuation(td, now_utc=now)[0], "allow")
-
-            # 3. Expired deadline -> allow
-            setup_repo(td, deadline=past)
-            self.assertEqual(hook.evaluate_continuation(td, now_utc=now)[0], "allow")
-
-            # 4. Owner STOP file -> allow
-            setup_repo(td, stop_file=True)
-            self.assertEqual(hook.evaluate_continuation(td, now_utc=now)[0], "allow")
-            (td / ".mission" / "STOP").unlink()
-
-            # 5. Approval-required pause -> allow
-            setup_repo(td)
-            self.assertEqual(hook.evaluate_continuation(td, hook_event={"stop_reason": "approval_required"}, now_utc=now)[0], "allow")
-
-            # 6. No-progress limit reached -> allow
-            setup_repo(td, no_prog=3)
-            self.assertEqual(hook.evaluate_continuation(td, now_utc=now)[0], "allow")
-
     def test_tolerance_twin_all_three_classifications(self):
         with tempfile.TemporaryDirectory() as td:
             suite = build_tolerance_twin_suite(seed=42, out_dir=Path(td))

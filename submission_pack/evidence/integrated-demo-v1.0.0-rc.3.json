@@ -1,0 +1,70 @@
+{
+  "actuglyph_version": "1.0.0-rc.3",
+  "all_executable_stages_passed": true,
+  "stages": {
+    "stage_10_export_proofpack": {
+      "accepted_tasks": 8,
+      "dataset_id": "actuglyph-fixed_test-s4242-f2",
+      "manifest_sha256": "f2366599589e7cc0e3b4a0c84383687287c8f74578d389169dcc637b6f7302c5",
+      "verified": true,
+      "verified_certificates": 8
+    },
+    "stage_1_generate": {
+      "image_sha256": "f6387a495de3ca30ab76fa84fe725155d092e47f0e1ce48d185cbf99af62642a",
+      "scene_id": "ag-world-bb-4242",
+      "validation": {
+        "agreed": true,
+        "certificate_valid": true,
+        "visual_passed": true
+      }
+    },
+    "stage_2_verify": {
+      "agreed": true,
+      "certificate_valid": true,
+      "independent_decision": "FEASIBLE",
+      "primary_decision": "FEASIBLE",
+      "reference_answer": "B"
+    },
+    "stage_3_evaluate": {
+      "real_model_evaluation_configured": false,
+      "status": "AWAITING_PROVIDER_CREDENTIALS"
+    },
+    "stage_4_intervene": {
+      "answer_flipped": true,
+      "child_scene_id": "ag-world-bb-4242-m-opening-568f81",
+      "geometry_hash_preserved": false,
+      "validation": {
+        "agreed": true,
+        "certificate_valid": true,
+        "visual_passed": true
+      }
+    },
+    "stage_5_map_boundary": {
+      "analytic_threshold_mm": 80.0,
+      "nonmonotonic_intervals": 3,
+      "queries_executed": 5
+    },
+    "stage_6_repair_intervention_iq": {
+      "optimality_status": "PROVEN_OPTIMAL",
+      "selected_candidate": "C",
+      "selected_cost": 3.0
+    },
+    "stage_7_observe_viewquest": {
+      "initial_image_identical": true,
+      "optimal_resolving_view": "shroud_removed_cutaway",
+      "optimal_view_cost": 2.0
+    },
+    "stage_8_compose_necessity": {
+      "ablation_a": "FEASIBLE",
+      "ablation_b": "BLOCKED",
+      "both_mechanisms_necessary": true,
+      "classification": "VERIFIED_COMPOSITIONAL_NECESSARY",
+      "original": "BLOCKED",
+      "template": "composed_wrench_and_extract"
+    },
+    "stage_9_investigate": {
+      "counterforge_faulttrace_skillforge_tested": true,
+      "live_model_failure_case_status": "AWAITING_REAL_MODEL_EVALUATION"
+    }
+  }
+}

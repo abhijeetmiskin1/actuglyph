@@ -17,7 +17,7 @@
 ## 3. Reproducible 3-Minute Live Jury Demonstration
 
 ```bash
-cd /Users/abhijeetmiskin/AppData/Hack2s/actuglyph
+cd actuglyph
 # 1. Verify offline engineering acceptance scope (exits 0)
 .venv/bin/python -m actuglyph accept --scope offline_engineering --strict
 

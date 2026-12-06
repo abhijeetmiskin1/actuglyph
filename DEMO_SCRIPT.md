@@ -29,7 +29,7 @@
 ## 4. Offline Demonstration Fallback (Zero Network Required)
 If Wi-Fi or API quotas are unavailable during judging, run everything locally in 10 seconds with zero network calls:
 ```bash
-cd /Users/abhijeetmiskin/AppData/Hack2s/actuglyph
+cd actuglyph
 .venv/bin/python scripts/demo_workflow.py
 .venv/bin/actuglyph verify --dataset runs/structural-generalization
 .venv/bin/actuglyph serve --host 127.0.0.1 --port 8000

@@ -15,7 +15,7 @@
 - **Allowed Tools (public listing):** Any programming language, provided model APIs, coding assistants.
 
 ## Unavailable Private Portal Requirements (Blocker Logged)
-The following items require authenticated access to the private participant portal and were not present locally in `/Users/abhijeetmiskin/AppData/Hack2s`:
+The following items require authenticated access to the private participant portal and were not present locally in the local workspace:
 - Exact official submission JSONL/JSON task schema
 - Mandatory organizer-provided model endpoints and API credentials
 - Official API credit/rate limits

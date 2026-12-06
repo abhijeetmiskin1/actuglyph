@@ -89,7 +89,7 @@ def expand_obstacle_cspace(
 ) -> Tuple[Tuple[Fraction, Fraction, Fraction], Tuple[Fraction, Fraction, Fraction]]:
     """Exact Minkowski-difference forbidden box for reference point `r` so `r + body` avoids `obs` + clearance."""
     validate_cuboid(obs)
-    f = lambda v: Fraction(str(round(float(v), 6)))
+    f = lambda v: Fraction(str(float(v)))
     c = f(clearance_mm)
     lo = (
         f(obs.cx) - f(obs.wx) / 2 - f(ext.x_max) - c,

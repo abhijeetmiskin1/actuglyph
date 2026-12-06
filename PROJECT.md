@@ -3,7 +3,7 @@
 **Tagline:** See. Reason. Act. Prove.  
 **Competition:** Innodata Frontier AI Hackathon 2026 — Visual Task Factory  
 **Primary Specification:** `../ActuGlyph.md`  
-**Repository:** `/Users/abhijeetmiskin/AppData/Hack2s/actuglyph`
+**Repository:** `actuglyph`
 
 ## Core Mission
 

@@ -33,7 +33,9 @@ GRAVITY_MPS2 = 9.81
 
 
 def _to_frac(val: float, max_den: int = 100_000) -> Fraction:
-    return Fraction(str(round(float(val), 6))).limit_denominator(max_den)
+    # str(float) yields the shortest decimal that round-trips, so this preserves the
+    # supplied precision exactly rather than pre-rounding to 6 places.
+    return Fraction(str(float(val))).limit_denominator(max_den)
 
 
 def _isqrt_floor_frac(val: Fraction, scale: int = 1_000_000) -> Fraction:

@@ -1,0 +1,232 @@
+{
+  "dimensions": [
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 8
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "score": 0.25,
+        "status": "MEASURED"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 8
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "translational_feasibility",
+      "label": "Translational Feasibility",
+      "model_score": 0.25,
+      "model_status": "MEASURED",
+      "suite_partition": "determinate",
+      "verified_items": 8
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 4
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "score": 0.25,
+        "status": "MEASURED"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 4
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "rotational_clearance",
+      "label": "Rotational Clearance",
+      "model_score": 0.25,
+      "model_status": "MEASURED",
+      "suite_partition": "determinate",
+      "verified_items": 4
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 4
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "score": 0.75,
+        "status": "MEASURED"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 4
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "dependency_planning",
+      "label": "Dependency-Ordered Planning",
+      "model_score": 0.75,
+      "model_status": "MEASURED",
+      "suite_partition": "determinate",
+      "verified_items": 4
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 4
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+        "score": null,
+        "status": "AWAITING_REAL_MODEL_EVALUATION"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 4
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "composed_multi_mechanism",
+      "label": "Composed Multi-Mechanism Reasoning",
+      "model_score": null,
+      "model_status": "AWAITING_REAL_MODEL_EVALUATION",
+      "suite_partition": "determinate",
+      "verified_items": 4
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 8
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "score": 0.0833,
+        "status": "MEASURED"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 8
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "physical_mutation_sensitivity",
+      "label": "Physical Mutation Sensitivity (PMS)",
+      "model_score": 0.0833,
+      "model_status": "MEASURED",
+      "suite_partition": "determinate",
+      "verified_items": 8
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 8
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "score": 0.25,
+        "status": "MEASURED"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 8
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "appearance_invariance",
+      "label": "Appearance Invariance",
+      "model_score": 0.25,
+      "model_status": "MEASURED",
+      "suite_partition": "determinate",
+      "verified_items": 8
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 9
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+        "score": null,
+        "status": "AWAITING_REAL_MODEL_EVALUATION"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 9
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "boundary_localization",
+      "label": "Decision Boundary Localization (BoundaryAtlas)",
+      "model_score": null,
+      "model_status": "AWAITING_REAL_MODEL_EVALUATION",
+      "suite_partition": "determinate",
+      "verified_items": 9
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 4
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+        "score": null,
+        "status": "AWAITING_REAL_MODEL_EVALUATION"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 4
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "minimum_cost_intervention",
+      "label": "Minimum-Cost Intervention (InterventionIQ)",
+      "model_score": null,
+      "model_status": "AWAITING_REAL_MODEL_EVALUATION",
+      "suite_partition": "determinate",
+      "verified_items": 4
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 3
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+        "score": null,
+        "status": "AWAITING_REAL_MODEL_EVALUATION"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 3
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "tolerance_uncertainty_abstention",
+      "label": "Tolerance & Uncertainty Abstention (ToleranceTwin)",
+      "model_score": null,
+      "model_status": "AWAITING_REAL_MODEL_EVALUATION",
+      "suite_partition": "uncertainty",
+      "verified_items": 3
+    },
+    {
+      "BENCHMARK_COVERAGE": {
+        "covered": true,
+        "items": 3
+      },
+      "MODEL_CAPABILITY_MEASUREMENT": {
+        "note": "Requires actual non-mock vision model inference; benchmark coverage is not a model score.",
+        "score": null,
+        "status": "AWAITING_REAL_MODEL_EVALUATION"
+      },
+      "REFERENCE_VERIFICATION": {
+        "status": "VERIFIED",
+        "verified_items": 3
+      },
+      "benchmark_status": "VERIFIED",
+      "dimension_id": "active_observation_voi",
+      "label": "Active Observation & Value of Information (ViewQuest)",
+      "model_score": null,
+      "model_status": "AWAITING_REAL_MODEL_EVALUATION",
+      "suite_partition": "uncertainty",
+      "verified_items": 3
+    }
+  ],
+  "dimensions_benchmark_verified": 10,
+  "dimensions_model_measured": 5,
+  "dimensions_total": 10,
+  "model_ids": [
+    "gemini-3.5-flash-lite"
+  ],
+  "real_model_evaluation_present": true,
+  "reporting_tiers": {
+    "BENCHMARK_COVERAGE": "10/10 dimensions covered by generated tasks",
+    "MODEL_CAPABILITY_MEASUREMENT": "5/10 dimensions measured on real models",
+    "REFERENCE_VERIFICATION": "10/10 dimensions independently verified"
+  },
+  "schema": "actuglyph.physical_intelligence_fingerprint.v2"
+}
