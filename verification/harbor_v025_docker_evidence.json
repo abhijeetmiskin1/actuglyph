@@ -1,0 +1,125 @@
+{
+  "verified_at_local": "2026-12-07T00:40:38+05:30",
+  "harbor_version": "0.25.0",
+  "install_command": "uv tool install --python 3.12 \"harbor==0.25.0\"",
+  "baseline": {
+    "repository": "pallets/click",
+    "tag": "8.5.1",
+    "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+  },
+  "summary": {
+    "tasks_tested": 5,
+    "total_trials": 10,
+    "total_exceptions": 0,
+    "nop_passed": 5,
+    "oracle_passed": 5,
+    "verdict": "READY FOR SUBMISSION"
+  },
+  "tasks": [
+    {
+      "task_id": "click-choice-aliases",
+      "nop": {
+        "trial_id": "click-choice-aliases__KPDkAVE",
+        "exceptions": 0,
+        "fail_to_pass": 0.0,
+        "pass_to_pass": 1.0,
+        "reward": 0.0,
+        "runtime": "2m 19s",
+        "result_path": "runs/harbor_nop/2026-12-07__00-34-39/result.json"
+      },
+      "oracle": {
+        "trial_id": "click-choice-aliases__rG64yUZ",
+        "exceptions": 0,
+        "fail_to_pass": 1.0,
+        "pass_to_pass": 1.0,
+        "reward": 1.0,
+        "runtime": "20s",
+        "result_path": "runs/harbor_oracle/2026-12-07__00-37-14/result.json"
+      }
+    },
+    {
+      "task_id": "click-formatter-table",
+      "nop": {
+        "trial_id": "click-formatter-table__S6XTBdf",
+        "exceptions": 0,
+        "fail_to_pass": 0.0,
+        "pass_to_pass": 1.0,
+        "reward": 0.0,
+        "runtime": "18s",
+        "result_path": "runs/harbor_nop/2026-12-07__00-37-40/result.json"
+      },
+      "oracle": {
+        "trial_id": "click-formatter-table__WLHDrD6",
+        "exceptions": 0,
+        "fail_to_pass": 1.0,
+        "pass_to_pass": 1.0,
+        "reward": 1.0,
+        "runtime": "18s",
+        "result_path": "runs/harbor_oracle/2026-12-07__00-38-04/result.json"
+      }
+    },
+    {
+      "task_id": "click-group-aliases",
+      "nop": {
+        "trial_id": "click-group-aliases__fbyA27d",
+        "exceptions": 0,
+        "fail_to_pass": 0.0,
+        "pass_to_pass": 1.0,
+        "reward": 0.0,
+        "runtime": "20s",
+        "result_path": "runs/harbor_nop/2026-12-07__00-38-27/result.json"
+      },
+      "oracle": {
+        "trial_id": "click-group-aliases__QT4N2WE",
+        "exceptions": 0,
+        "fail_to_pass": 1.0,
+        "pass_to_pass": 1.0,
+        "reward": 1.0,
+        "runtime": "22s",
+        "result_path": "runs/harbor_oracle/2026-12-07__00-38-54/result.json"
+      }
+    },
+    {
+      "task_id": "click-option-mutual-exclusion",
+      "nop": {
+        "trial_id": "click-option-mutual-exclusion__GyewNrG",
+        "exceptions": 0,
+        "fail_to_pass": 0.0,
+        "pass_to_pass": 1.0,
+        "reward": 0.0,
+        "runtime": "21s",
+        "result_path": "runs/harbor_nop/2026-12-07__00-39-21/result.json"
+      },
+      "oracle": {
+        "trial_id": "click-option-mutual-exclusion__HbCtCcb",
+        "exceptions": 0,
+        "fail_to_pass": 1.0,
+        "pass_to_pass": 1.0,
+        "reward": 1.0,
+        "runtime": "21s",
+        "result_path": "runs/harbor_oracle/2026-12-07__00-39-47/result.json"
+      }
+    },
+    {
+      "task_id": "click-testing-result-helpers",
+      "nop": {
+        "trial_id": "click-testing-result-helpers__dZzmhmb",
+        "exceptions": 0,
+        "fail_to_pass": 0.0,
+        "pass_to_pass": 1.0,
+        "reward": 0.0,
+        "runtime": "18s",
+        "result_path": "runs/harbor_nop/2026-12-07__00-40-14/result.json"
+      },
+      "oracle": {
+        "trial_id": "click-testing-result-helpers__cn4Saub",
+        "exceptions": 0,
+        "fail_to_pass": 1.0,
+        "pass_to_pass": 1.0,
+        "reward": 1.0,
+        "runtime": "19s",
+        "result_path": "runs/harbor_oracle/2026-12-07__00-40-38/result.json"
+      }
+    }
+  ]
+}
