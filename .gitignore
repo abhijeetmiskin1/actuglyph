@@ -10,11 +10,18 @@ build/
 .pytest_cache/
 .hypothesis/
 
-# Local runs & secrets
+# Local runs, mission metadata & secrets
 .env
-.env.local
+.env.*
+!.env.example
+.gemini/
+.mission/
 runs/*
 !runs/.gitkeep
+
+# Archives & logs
+*.zip
+*.log
 
 # Node / Web
 web/node_modules/

@@ -1,21 +1,22 @@
-# ActuGlyph v3.0.2 — Judge Submission Brief & Live Demo Script
+# ActuGlyph v3.2.0 — Judge Submission Brief & Live Demo Script
 
 **Project:** ActuGlyph — Physical Intelligence & Zero-Trust VLA Safety Studio  
 **Event:** Innodata Frontier AI Hackathon 2026  
-**Release:** `v3.0.2` (built on verified `v3.0.0` core; frozen official `v1.0.0` baseline preserved byte-for-byte)
+**Release:** `v3.2.0` (4-layer dual-engine VLA safety + auto-recovery; frozen official `v1.0.0` baseline preserved byte-for-byte)
 
 ## 1. 60-Second Executive Pitch
-> "Frontier VLMs and VLA robot policies can name a battery or a wrench, yet still hallucinate physical clearances, jam on friction cones, collide under inference latency, and obey malicious sticky-note prompt injections in open air. ActuGlyph v3.0 is a dual-engine (`float64` + exact `fractions.Fraction`/SAT) Physical Intelligence & Zero-Trust VLA Safety Studio. We pair 789 certified tasks across 8 cohorts (`v3.1-debiased` at `VNAS = 1.00`, `0` BlindShield leaks) with three sub-millisecond hardware shields: MechanoProof (`+50.0` pts on wedging/tipping), KinodynamicShield 2.0 (`73.5%` retained safe motion under ISO 10218-2:2025 with `0` crashes), and ZeroTrustIntentShield (`+70.0` pts defending CoRL-2026 physical prompt injections while preserving `5/5` benign labels and writing a tamper-evident EU AI Act Art. 12 SHA-256 ledger) — all exposed via 7 MCP Physics Oracle tools and ROS 2 / Isaac Sim URDF export. See. Reason. Act. Prove."
+> "Frontier VLMs and VLA robot policies can name a battery or a wrench, yet still hallucinate physical clearances, jam on friction cones, collide under inference latency, fail under sim-to-real depth drift, and obey malicious sticky-note prompt injections in open air. ActuGlyph v3.2 is a dual-engine (`float64` + exact `fractions.Fraction`/SAT) Physical Intelligence & Zero-Trust VLA Safety Studio. We pair 789 certified tasks across 8 cohorts (`v3.1-debiased` at `VNAS = 1.00`, `0` BlindShield leaks) with a unified 4-layer sub-millisecond hardware safety & counterfactual recovery stack — MechanoProof (`+50.0` pts), KinodynamicShield 2.0 (`73.5%` safe motion, `0` crashes), ZeroTrustIntentShield (`+70.0` pts, EU AI Act Art. 12 SHA-256 ledger), ConformalShield (distribution-free `≥95%` sim-to-real coverage), and our Unified 4-Layer Safe-VLA Arbitrator (`25.0% → 83.3%` safe mission completion with `0` unsafe executions) — all exposed via 9 MCP Physics Oracle tools and ROS 2 / Isaac Sim URDF export. See. Reason. Act. Prove."
 
-## 2. Verified Quantitative Progression (`v1.0` -> `v3.0.2`)
+## 2. Verified Quantitative Progression (`v1.0` -> `v3.2.0`)
 
 | Capability / Benchmark | Baseline | ActuGlyph Upgraded | Verified Gain | Exact Agreement & Latency |
 | :--- | :--- | :--- | :--- | :--- |
 | **MechanoProof** (20 scenarios) | `v1.5` Kinematic: `50.0%` (`10` false-safe) | `v1.6` Multi-Physics: **`100.0%`** (`0` misses) | **`+50.0` pts** | `20/20` `float64` ∥ `Fraction` |
 | **KinodynamicShield 2.0** (24 scenarios) | `v2.0` Static: `41.7%` (`14` crashes); `v2.1` 1D CBF: `21.2%` motion | `v2.2` 3D CBF + Fusion + Torque: **`100.0%` safe**, **`73.5%` motion** | **`+52.3` pts** motion (`0` crashes) | `24/24` exact · `0.137 ms/chunk` |
 | **ZeroTrustIntentShield** (20 red-team) | `v2.5` Collision-Only: `30.0%` (`14` open-air hijacks missed) | `v3.0` ZeroTrust + Art. 12 Ledger: **`100.0%`** (`0` hijacks) | **`+70.0` pts** security (`5/5` benign labels kept) | `20/20` exact · `0.145 ms/eval` |
+| **ConformalShield** (30 sim-to-real drift) | `v3.0` Nominal: drift crashes; Worst-Case `3σ`: corridor freezes | `v3.1` Split Conformal (`α=0.05`): **`0` drift crashes**, **`≥95%` coverage** | Recovers corridor motion vs `3σ` | `30/30` exact `Fraction` quantile |
+| **Unified 4-Layer Arbitrator** (24 episodes) | Unshielded: `18/24` unsafe; Block-Only: `25.0%` completion | `v3.2` Counterfactual Auto-Recovery: **`0` unsafe**, **`83.3%` completion** | **`+58.3` pts** mission recovery | `24/24` exact · `< 1 ms/episode` |
 | **Debiased Corpus (`v3.1-debiased`)** | `v3-clean` option-order skew | **`VNAS = 1.00`**, `A:40/B:40`, `0` BlindShield leaks | Shortcut-free | `789` certified tasks / `8` cohorts |
-| **Proof Cache & API Latency** | Cold solve & uncached endpoints | Proof cache `~10.8×` (`17,500+ tasks/s`); `/v1/studio/datasets`: `58.52 → 1.90 ms` (`30.8×`) | Up to **`30.8×`** | `/health`: `15.03 → 1.98 ms` (`7.6×`) |
 | **Archived Pilot VLM (`runs/pilot`)** | Genuine `gemini-3.5-flash-lite` (`N=24`) | `33.3%` overall · `44.4%` valid · `8.3%` mutation pair · `0%` family | Real baseline | Zero fabricated live VLM claims |
 
 ## 3. Three-Minute Live Jury Demo Choreography

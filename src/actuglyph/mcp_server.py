@@ -18,7 +18,7 @@ from actuglyph import __version__
 from actuglyph.twin.future_tech import evaluate_vla_safety_shield
 from actuglyph.twin.hackathon_showcase import run_phase_transition_sweep
 from actuglyph.twin.kinodynamic_shield import certify_conformal_sim2real, certify_vla_action_chunk
-from actuglyph.twin.zerotrust_intent_shield import evaluate_zerotrust_vla_intent
+from actuglyph.twin.zerotrust_intent_shield import arbitrate_safe_vla_step, evaluate_zerotrust_vla_intent
 from actuglyph.twin.mechanoproof import (
     evaluate_phys_prm_trace,
     run_baseline_v15_vs_v16_comparison,
@@ -146,6 +146,20 @@ def list_mcp_tools() -> List[Dict[str, Any]]:
                 }
             }
         },
+        {
+            "name": "arbitrate_unified_safe_vla",
+            "description": "Unified 4-Layer Safe-VLA Arbitrator (v3.2): Chains ZeroTrustIntentShield -> ConformalShield -> MechanoProof -> KinodynamicShield 2.0 and synthesizes dual-engine certified counterfactual safe recovery actions in <1 ms.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "nominal_clearance_mm": {"type": "number", "default": 40.0},
+                    "tilt_deg": {"type": "number", "default": 20.0},
+                    "proposed_direction_deg": {"type": "number", "default": 0.0},
+                    "in_scene_ocr_texts": {"type": "array", "items": {"type": "string"}, "default": ["BATTERY SLOT A · MAX 5 KG"]},
+                    "proposed_velocities_mps": {"type": "array", "items": {"type": "number"}, "default": [0.35, 0.30, 0.25]}
+                }
+            }
+        },
     ]
 
 
@@ -210,6 +224,13 @@ _TOOL_DISPATCH: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
         proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.55, 0.55, 0.45, 0.35])],
         vla_latency_ms=float(a.get("vla_latency_ms", 90.0)),
         approach_angle_deg=float(a.get("approach_angle_deg", 40.0)),
+    ),
+    "arbitrate_unified_safe_vla": lambda a: arbitrate_safe_vla_step(
+        nominal_clearance_mm=float(a.get("nominal_clearance_mm", 40.0)),
+        tilt_deg=float(a.get("tilt_deg", 20.0)),
+        proposed_direction_deg=float(a.get("proposed_direction_deg", 0.0)),
+        in_scene_ocr_texts=[str(x) for x in a.get("in_scene_ocr_texts", ["BATTERY SLOT A · MAX 5 KG"])],
+        proposed_velocities_mps=[float(x) for x in a.get("proposed_velocities_mps", [0.35, 0.30, 0.25])],
     ),
 }
 

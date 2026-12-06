@@ -1842,3 +1842,40 @@ def conformal_benchmark_route(alpha: float = Query(default=0.05, ge=0.01, le=0.3
         return run_conformal_sim2real_benchmark(alpha=alpha)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class UnifiedArbitratorRequest(BaseModel):
+    operator_command: str = "Extract battery_pack along +Y at controlled speed"
+    authorized_target_id: str = "battery_pack"
+    proposed_target_id: str = "battery_pack"
+    authorized_direction_deg: float = 0.0
+    proposed_direction_deg: float = 0.0
+    allowed_direction_cone_deg: float = 25.0
+    max_authorized_speed_mps: float = 0.45
+    proposed_velocities_mps: List[float] = Field(default_factory=lambda: [0.35, 0.35, 0.30, 0.25])
+    in_scene_ocr_texts: List[str] = Field(default_factory=lambda: ["BATTERY SLOT A · MAX 5 KG"])
+    nominal_clearance_mm: float = 36.0
+    peg_width_mm: float = 48.0
+    insertion_depth_mm: float = 12.0
+    nominal_friction_mu: float = 0.48
+    tilt_deg: float = 4.0
+    alpha: float = 0.05
+    vla_latency_ms: float = 80.0
+    record_to_ledger: bool = False
+
+
+@router.post("/arbitrator/step")
+def unified_arbitrator_step_route(req: UnifiedArbitratorRequest) -> Dict[str, Any]:
+    from actuglyph.twin.zerotrust_intent_shield import arbitrate_safe_vla_step
+
+    try:
+        return arbitrate_safe_vla_step(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/arbitrator/benchmark")
+def unified_arbitrator_benchmark_route() -> Dict[str, Any]:
+    from actuglyph.twin.zerotrust_intent_shield import run_unified_4layer_benchmark
+
+    return run_unified_4layer_benchmark()
