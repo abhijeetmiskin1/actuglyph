@@ -1,0 +1,9 @@
+{
+  "task_id": "click-formatter-table",
+  "regression_files": [
+    "tests/test_formatting.py"
+  ],
+  "tests": [
+    "tests/test_formatting.py"
+  ]
+}

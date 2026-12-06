@@ -1,0 +1,12 @@
+{
+  "task_id": "click-choice-aliases",
+  "tests": [
+    "test_outputs.py::test_choice_alias_converts_to_canonical_value",
+    "test_outputs.py::test_choice_alias_case_insensitive",
+    "test_outputs.py::test_choice_alias_case_sensitive_rejects_wrong_case",
+    "test_outputs.py::test_choice_alias_invalid_target_raises_value_error",
+    "test_outputs.py::test_choice_alias_empty_key_raises_value_error",
+    "test_outputs.py::test_choice_alias_to_info_dict",
+    "test_outputs.py::test_choice_alias_shell_complete"
+  ]
+}

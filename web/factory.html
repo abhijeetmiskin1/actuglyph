@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ActuGlyph — Harbor v0.25.0 Coding Task Factory</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155; --text: #f1f5f9;
+      --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .brand { font-weight: 700; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+    .pill { background: #0284c7; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    nav { display: flex; gap: 8px; padding: 10px 22px; background: #162033; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    nav button { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    nav button.active, nav button:hover { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+    main { max-width: 1200px; margin: 20px auto; padding: 0 20px 40px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .btn { background: var(--accent); color: #0f172a; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; text-decoration: none; display: inline-block; }
+    .btn-sec { background: #334155; color: var(--text); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    pre { background: #0b1120; border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; line-height: 1.45; max-height: 420px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .b-ok { background: rgba(34,197,94,.2); color: #4ade80; }
+    .b-err { background: rgba(239,68,68,.2); color: #f87171; }
+    .b-warn { background: rgba(245,158,11,.2); color: #fbbf24; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>ActuGlyph Coding Task Factory</span>
+      <span class="pill">pallets/click 8.5.1</span>
+      <span class="pill" style="background:#7c3aed;">Harbor v0.25.0</span>
+    </div>
+    <div class="row">
+      <a class="btn btn-sec btn-sm" href="/">Physical Studio</a>
+      <a class="btn btn-sec btn-sm" href="/docs">OpenAPI Docs</a>
+      <a class="btn btn-sm" href="/v1/factory/export">Export ZIP</a>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button class="active" data-tab="overview">Overview</button>
+    <button data-tab="repository">Repository</button>
+    <button data-tab="generate">Generate Tasks</button>
+    <button data-tab="library">Task Library</button>
+    <button data-tab="details">Task Details</button>
+    <button data-tab="execution">Execution &amp; Evaluation</button>
+  </nav>
+
+  <main>
+    <section id="tab-overview" class="section active">
+      <div class="grid" id="kpiGrid"></div>
+      <div class="card">
+        <h3>Runtime &amp; Provenance Status</h3>
+        <pre id="statusJson">Loading live status from /v1/factory/status...</pre>
+      </div>
+    </section>
+
+    <section id="tab-repository" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;">Upstream Repository AST Analysis (pallets/click)</h3>
+          <button class="btn btn-sm" onclick="loadRepository()">Refresh AST Analysis</button>
+        </div>
+        <p class="muted">Live Python AST scan of cloned upstream <code>pallets/click</code> source modules.</p>
+        <table>
+          <thead><tr><th>Module</th><th>Lines</th><th>Classes</th><th>Top-Level Functions</th></tr></thead>
+          <tbody id="repoTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-generate" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;">Discovered Feature Candidates</h3>
+          <button class="btn" onclick="generateAllTasks()">Generate &amp; Validate All 5 Harbor Tasks</button>
+        </div>
+        <p class="muted">Every candidate is verified via AST to target an existing Click 8.5.1 symbol and introduce a genuinely absent new feature.</p>
+        <table>
+          <thead><tr><th>Task ID</th><th>Title</th><th>Module / Symbol</th><th>Difficulty</th><th>Baseline Verified</th><th>Action</th></tr></thead>
+          <tbody id="candTableBody"></tbody>
+        </table>
+        <pre id="genLog" style="margin-top:12px;">Ready.</pre>
+      </div>
+    </section>
+
+    <section id="tab-library" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;">Generated Harbor v0.25.0 Task Library</h3>
+          <button class="btn btn-sm" onclick="loadTasks()">Refresh Library</button>
+        </div>
+        <table>
+          <thead><tr><th>Task ID</th><th>Category</th><th>Difficulty</th><th>Schema Valid</th><th>NOP</th><th>Oracle</th><th>Negative</th><th>Inspect</th></tr></thead>
+          <tbody id="taskTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-details" class="section">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3 style="margin:0;" id="detailTitle">Select a task from Task Library</h3>
+          <div class="row">
+            <label class="muted"><input type="checkbox" id="showSolutionChk" onchange="reloadDetail()"/> Include oracle solve.sh</label>
+            <button class="btn btn-sm" onclick="validateSelected()">Re-Validate Schema</button>
+          </div>
+        </div>
+        <div id="detailContent" class="muted" style="margin-top:10px;">Click "Inspect" on any task in Task Library.</div>
+      </div>
+    </section>
+
+    <section id="tab-execution" class="section">
+      <div class="card">
+        <h3 style="margin-top:0;">Real Task Verification &amp; Reproducibility</h3>
+        <div class="row" style="margin-bottom:12px;">
+          <select id="execTaskSelect" style="padding:7px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:6px;"></select>
+          <select id="execBackendSelect" style="padding:7px;background:#0f172a;color:#f1f5f9;border:1px solid var(--border);border-radius:6px;">
+            <option value="local_worktree">local_worktree (Isolated Click Copy)</option>
+            <option value="harbor_docker">harbor_docker (Harbor CLI + Docker)</option>
+          </select>
+          <button class="btn btn-sm" onclick="runExec('nop')">Run NOP (expect 0.0)</button>
+          <button class="btn btn-sm" onclick="runExec('oracle')">Run Oracle (expect 1.0)</button>
+          <button class="btn btn-sm btn-sec" onclick="runExec('negative')">Run Negative Mutation (expect 0.0)</button>
+          <button class="btn btn-sm btn-sec" onclick="runRepro()">Run Reproducibility (2x)</button>
+        </div>
+        <pre id="execOutput">Select a task and run verification.</pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentTaskId = null;
+    document.querySelectorAll('#tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      return data;
+    }
+
+    function badge(ok, text) {
+      if (ok === true) return `<span class="badge b-ok">${text || 'PASS'}</span>`;
+      if (ok === false) return `<span class="badge b-err">${text || 'FAIL'}</span>`;
+      return `<span class="badge b-warn">${text || 'PENDING'}</span>`;
+    }
+
+    async function loadStatus() {
+      const data = await fetchJson('/v1/factory/status');
+      document.getElementById('statusJson').textContent = JSON.stringify(data, null, 2);
+      const rt = data.runtime || {};
+      const prov = data.provenance || {};
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="card"><div class="muted">Upstream Baseline</div><div style="font-size:18px;font-weight:700;">${prov.repository} ${prov.click_version}</div><div class="muted">${(prov.base_commit||'').slice(0,12)}</div></div>
+        <div class="card"><div class="muted">Registered Harbor Tasks</div><div style="font-size:24px;font-weight:700;">${data.registered_tasks}</div><div class="muted">Harbor target v${prov.harbor_target_version}</div></div>
+        <div class="card"><div class="muted">Docker Daemon</div><div style="margin-top:6px;">${badge(!!rt.docker_daemon_running, rt.docker_daemon_running ? 'RUNNING' : 'STOPPED / BLOCKED')}</div><div class="muted" style="margin-top:4px;">${rt.docker_bin || 'not found'}</div></div>
+        <div class="card"><div class="muted">Harbor CLI</div><div style="margin-top:6px;">${badge(!!rt.harbor_bin, rt.harbor_version || 'NOT INSTALLED IN VENV')}</div></div>
+      `;
+    }
+
+    async function loadRepository() {
+      const data = await fetchJson('/v1/factory/repository');
+      document.getElementById('repoTableBody').innerHTML = data.modules.map(m => `
+        <tr><td><code>${m.relpath}</code></td><td>${m.line_count}</td><td>${m.classes.join(', ') || '—'}</td><td>${m.functions.slice(0,6).join(', ') || '—'}</td></tr>
+      `).join('');
+    }
+
+    async function loadCandidates() {
+      const data = await fetchJson('/v1/factory/candidates');
+      document.getElementById('candTableBody').innerHTML = data.candidates.map(c => `
+        <tr>
+          <td><code>${c.task_id}</code></td>
+          <td>${c.title}</td>
+          <td><code>${c.target_module}</code> :: <code>${c.target_symbol}</code></td>
+          <td>${c.difficulty}</td>
+          <td>${badge(c.existing_symbol_verified && c.feature_absent_in_baseline, 'VERIFIED')}</td>
+          <td><button class="btn btn-sm" onclick="generateOne('${c.task_id}')">Generate</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function generateOne(tid) {
+      document.getElementById('genLog').textContent = `Generating ${tid}...`;
+      const data = await fetchJson('/v1/factory/generate', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({task_ids: [tid], validate_after: true})
+      });
+      document.getElementById('genLog').textContent = JSON.stringify(data, null, 2);
+      await loadTasks(); await loadStatus();
+    }
+
+    async function generateAllTasks() {
+      document.getElementById('genLog').textContent = 'Generating all 5 Click Harbor v0.25.0 tasks...';
+      const data = await fetchJson('/v1/factory/generate', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({task_ids: null, validate_after: true})
+      });
+      document.getElementById('genLog').textContent = JSON.stringify(data, null, 2);
+      await loadTasks(); await loadStatus();
+    }
+
+    async function loadTasks() {
+      const data = await fetchJson('/v1/factory/tasks');
+      const sel = document.getElementById('execTaskSelect');
+      sel.innerHTML = data.tasks.map(t => `<option value="${t.task_id}">${t.task_id}</option>`).join('');
+      if (!currentTaskId && data.tasks.length) currentTaskId = data.tasks[0].task_id;
+      document.getElementById('taskTableBody').innerHTML = data.tasks.map(t => {
+        const ex = t.executions || {};
+        const nop = ex['local_worktree:nop'];
+        const ora = ex['local_worktree:oracle'];
+        const neg = ex['local_worktree:negative'];
+        return `<tr>
+          <td><code>${t.task_id}</code></td>
+          <td>${t.category}</td>
+          <td>${t.difficulty}</td>
+          <td>${badge(t.validation ? t.validation.passed : null)}</td>
+          <td>${badge(nop ? nop.matched_expectation : null, nop ? 'r=' + nop.reward : 'NOT RUN')}</td>
+          <td>${badge(ora ? ora.matched_expectation : null, ora ? 'r=' + ora.reward : 'NOT RUN')}</td>
+          <td>${badge(neg ? neg.matched_expectation : null, neg ? 'r=' + neg.reward : 'NOT RUN')}</td>
+          <td><button class="btn btn-sm btn-sec" onclick="inspectTask('${t.task_id}')">Inspect</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function inspectTask(tid) {
+      currentTaskId = tid;
+      document.querySelector('#tabs button[data-tab="details"]').click();
+      await reloadDetail();
+    }
+
+    async function reloadDetail() {
+      if (!currentTaskId) return;
+      const incSol = document.getElementById('showSolutionChk').checked;
+      const d = await fetchJson(`/v1/factory/tasks/${currentTaskId}?include_solution=${incSol}`);
+      document.getElementById('detailTitle').textContent = `Task: ${d.task_id}`;
+      let html = `
+        <p class="muted">Files: ${d.files.map(f => `<code>${f}</code>`).join(', ')}</p>
+        <h4>instruction.md</h4><pre>${escapeHtml(d.instruction_md)}</pre>
+        <h4>task.toml</h4><pre>${escapeHtml(d.task_toml)}</pre>
+        <h4>environment/Dockerfile</h4><pre>${escapeHtml(d.dockerfile)}</pre>
+        <h4>tests/test_outputs.py</h4><pre>${escapeHtml(d.test_outputs_py)}</pre>
+      `;
+      if (d.solve_sh) html += `<h4>solution/solve.sh</h4><pre>${escapeHtml(d.solve_sh)}</pre>`;
+      document.getElementById('detailContent').innerHTML = html;
+    }
+
+    async function validateSelected() {
+      if (!currentTaskId) return;
+      const rep = await fetchJson(`/v1/factory/tasks/${currentTaskId}/validate`, {method: 'POST'});
+      alert(`Validation for ${rep.task_id}: ${rep.passed ? 'PASSED' : 'FAILED'} (${rep.checks.length} checks)`);
+      await loadTasks();
+    }
+
+    async function runExec(mode) {
+      const tid = document.getElementById('execTaskSelect').value;
+      const backend = document.getElementById('execBackendSelect').value;
+      document.getElementById('execOutput').textContent = `Running ${mode} on ${tid} via ${backend}...`;
+      const data = await fetchJson(`/v1/factory/tasks/${tid}/execute`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode, backend})
+      });
+      document.getElementById('execOutput').textContent = JSON.stringify(data, null, 2);
+      await loadTasks();
+    }
+
+    async function runRepro() {
+      const tid = document.getElementById('execTaskSelect').value;
+      document.getElementById('execOutput').textContent = `Running 2x reproducibility check on ${tid}...`;
+      const data = await fetchJson(`/v1/factory/tasks/${tid}/reproducibility`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({runs: 2})
+      });
+      document.getElementById('execOutput').textContent = JSON.stringify(data, null, 2);
+      await loadTasks();
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    (async () => {
+      await loadStatus();
+      await loadRepository();
+      await loadCandidates();
+      await loadTasks();
+    })();
+  </script>
+</body>
+</html>

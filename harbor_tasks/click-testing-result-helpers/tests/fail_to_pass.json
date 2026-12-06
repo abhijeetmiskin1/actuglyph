@@ -1,0 +1,10 @@
+{
+  "task_id": "click-testing-result-helpers",
+  "tests": [
+    "test_outputs.py::test_result_json_parses_stdout",
+    "test_outputs.py::test_result_json_invalid_raises_value_error_with_context",
+    "test_outputs.py::test_result_lines_property",
+    "test_outputs.py::test_result_assert_exit_code_failure_includes_diagnostics",
+    "test_outputs.py::test_result_assert_exit_code_non_zero_match_and_chaining"
+  ]
+}

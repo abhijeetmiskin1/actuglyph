@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from actuglyph import __version__
+from actuglyph.api.factory_routes import router as factory_router
 from actuglyph.api.studio_routes import router as studio_router
 from actuglyph.api.twin_routes import router as twin_router
 from actuglyph.curriculum import generate_targeted_curriculum
@@ -51,7 +52,8 @@ if not WEB_DIR.exists():
 
     WEB_DIR = Path(sysconfig.get_path("data")) / "share" / "actuglyph" / "web"
 
-app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab", version=__version__)
+app = FastAPI(title=f"ActuGlyph {__version__} Certified Physical Intelligence Lab & Coding Task Factory", version=__version__)
+app.include_router(factory_router)
 app.include_router(studio_router)
 app.include_router(twin_router)
 if WEB_DIR.exists():
@@ -188,7 +190,15 @@ def studio_home() -> HTMLResponse:
     idx = WEB_DIR / "index.html"
     if idx.exists():
         return HTMLResponse(idx.read_text(encoding="utf-8"))
-    return HTMLResponse("<h1>ActuGlyph v1.0.0-rc.1 API Running</h1><p>Open /docs for OpenAPI schema.</p>")
+    return HTMLResponse("<h1>ActuGlyph API Running</h1><p>Open /docs for OpenAPI schema.</p>")
+
+
+@app.get("/factory", response_class=HTMLResponse)
+def factory_home() -> HTMLResponse:
+    f_idx = WEB_DIR / "factory.html"
+    if f_idx.exists():
+        return HTMLResponse(f_idx.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>ActuGlyph Coding Task Factory</h1><p>Open /docs for /v1/factory API.</p>")
 
 
 @app.get("/health")

@@ -1,0 +1,11 @@
+{
+  "task_id": "click-choice-aliases",
+  "regression_files": [
+    "tests/test_options.py",
+    "tests/test_arguments.py"
+  ],
+  "tests": [
+    "tests/test_options.py",
+    "tests/test_arguments.py"
+  ]
+}

@@ -374,6 +374,65 @@ def cmd_pacer_v21_suite(args: argparse.Namespace) -> int:
     return 0 if (v3_ver["valid"] and bs7["all_channels_clean"]) else 1
 
 
+def cmd_factory(args: argparse.Namespace) -> int:
+    from actuglyph.task_factory import CodingTaskFactory, ExecutionBackend, ExecutionMode
+
+    factory = CodingTaskFactory()
+    action = args.factory_action
+
+    if action == "status":
+        print(json.dumps(factory.runtime_status(), indent=2, sort_keys=True))
+        return 0
+    if action == "analyze":
+        print(json.dumps(factory.analyze_repository().model_dump(), indent=2, sort_keys=True))
+        return 0
+    if action == "candidates":
+        cands = [c.model_dump() for c in factory.list_candidates()]
+        print(json.dumps({"count": len(cands), "candidates": cands}, indent=2, sort_keys=True))
+        return 0
+    if action == "generate":
+        ids = [x.strip() for x in args.tasks.split(",") if x.strip()] if args.tasks else None
+        recs = factory.generate_tasks(task_ids=ids, validate_after=True)
+        print(json.dumps({"generated_count": len(recs), "tasks": [r.model_dump() for r in recs]}, indent=2, sort_keys=True))
+        return 0 if all(r.validation and r.validation.passed for r in recs) else 1
+    if action == "list":
+        recs = factory.list_tasks()
+        print(json.dumps({"count": len(recs), "tasks": [r.model_dump() for r in recs]}, indent=2, sort_keys=True))
+        return 0
+    if action == "validate":
+        if args.task_id == "all":
+            reports = [factory.validate_task(t.task_id).model_dump() for t in factory.list_tasks()]
+            print(json.dumps({"count": len(reports), "reports": reports}, indent=2, sort_keys=True))
+            return 0 if all(r["passed"] for r in reports) else 1
+        rep = factory.validate_task(args.task_id)
+        print(json.dumps(rep.model_dump(), indent=2, sort_keys=True))
+        return 0 if rep.passed else 1
+    if action == "execute":
+        mode = ExecutionMode(args.mode)
+        backend = ExecutionBackend(args.backend)
+        if args.task_id == "all":
+            results = [factory.execute_task(t.task_id, mode=mode, backend=backend).model_dump() for t in factory.list_tasks()]
+            print(json.dumps({"count": len(results), "results": results}, indent=2, sort_keys=True))
+            return 0 if all(r["matched_expectation"] for r in results) else 1
+        res = factory.execute_task(args.task_id, mode=mode, backend=backend)
+        print(json.dumps(res.model_dump(), indent=2, sort_keys=True))
+        return 0 if res.matched_expectation else 1
+    if action == "reproduce":
+        if args.task_id == "all":
+            reports = [factory.check_reproducibility(t.task_id, runs=args.runs).model_dump() for t in factory.list_tasks()]
+            print(json.dumps({"count": len(reports), "reports": reports}, indent=2, sort_keys=True))
+            return 0 if all(r["consistent"] for r in reports) else 1
+        rep = factory.check_reproducibility(args.task_id, runs=args.runs)
+        print(json.dumps(rep.model_dump(), indent=2, sort_keys=True))
+        return 0 if rep.consistent else 1
+    if action == "export":
+        out = Path(args.out) if args.out else None
+        zpath = factory.export_zip(out_zip=out)
+        print(json.dumps({"exported_zip": str(zpath), "size_bytes": zpath.stat().st_size}, indent=2))
+        return 0
+    return 1
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -525,6 +584,19 @@ def build_parser() -> argparse.ArgumentParser:
     pha.add_argument("--out", type=str, required=True)
     pha.add_argument("--max-items", type=int, default=50)
     pha.set_defaults(func=cmd_export_human_audit)
+
+    pf = sub.add_parser("factory", help="Harbor v0.25.0 Coding Task Factory built on pallets/click")
+    pf.add_argument(
+        "factory_action",
+        choices=["status", "analyze", "candidates", "generate", "list", "validate", "execute", "reproduce", "export"],
+    )
+    pf.add_argument("--tasks", type=str, default="", help="Comma-separated task IDs for generate")
+    pf.add_argument("--task-id", type=str, default="all", help="Task ID or 'all' for validate/execute/reproduce")
+    pf.add_argument("--mode", choices=["nop", "oracle", "negative"], default="oracle")
+    pf.add_argument("--backend", choices=["local_worktree", "harbor_docker"], default="local_worktree")
+    pf.add_argument("--runs", type=int, default=2)
+    pf.add_argument("--out", type=str, default="")
+    pf.set_defaults(func=cmd_factory)
 
     ps = sub.add_parser("serve", help="Start ActuGlyph FastAPI server and Research Studio")
     ps.add_argument("--host", type=str, default="127.0.0.1")

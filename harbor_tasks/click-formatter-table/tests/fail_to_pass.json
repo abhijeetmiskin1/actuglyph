@@ -1,0 +1,10 @@
+{
+  "task_id": "click-formatter-table",
+  "tests": [
+    "test_outputs.py::test_write_table_basic_and_indentation",
+    "test_outputs.py::test_write_table_no_separator",
+    "test_outputs.py::test_write_table_center_alignment",
+    "test_outputs.py::test_write_table_ansi_aware_widths",
+    "test_outputs.py::test_write_table_validation_errors"
+  ]
+}

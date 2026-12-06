@@ -1,0 +1,11 @@
+{
+  "task_id": "click-group-aliases",
+  "regression_files": [
+    "tests/test_commands.py",
+    "tests/test_basic.py"
+  ],
+  "tests": [
+    "tests/test_commands.py",
+    "tests/test_basic.py"
+  ]
+}

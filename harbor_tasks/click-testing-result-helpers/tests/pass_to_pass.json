@@ -1,0 +1,9 @@
+{
+  "task_id": "click-testing-result-helpers",
+  "regression_files": [
+    "tests/test_testing.py"
+  ],
+  "tests": [
+    "tests/test_testing.py"
+  ]
+}

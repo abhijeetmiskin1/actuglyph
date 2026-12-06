@@ -1,0 +1,31 @@
+{
+  "repository": "pallets/click",
+  "upstream_url": "https://github.com/pallets/click",
+  "clone_url": "https://github.com/pallets/click.git",
+  "ref_type": "tag",
+  "ref_name": "8.5.1",
+  "click_version": "8.5.1",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "commit_subject": "Release version 8.5.1",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright 2014 Pallets",
+  "license_file": "LICENSE.txt",
+  "local_checkout_path": "baselines/click",
+  "git_history_preserved": true,
+  "baseline_verification": {
+    "verified_at_utc": "2026-12-06T17:48:00Z",
+    "command": "PYTHONPATH=baselines/click/src .venv/bin/python -m pytest -q baselines/click/tests/test_basic.py baselines/click/tests/test_options.py baselines/click/tests/test_arguments.py baselines/click/tests/test_formatting.py baselines/click/tests/test_context.py",
+    "core_suite_passed": 968,
+    "full_suite_passed": 2433,
+    "full_suite_skipped": 25,
+    "full_suite_xfailed": 1,
+    "status": "PASS"
+  },
+  "harbor_target": {
+    "package": "harbor",
+    "pinned_version": "0.25.0",
+    "schema_version": "1.0",
+    "verifier_environment_mode": "shared",
+    "reward_path": "/logs/verifier/reward.txt"
+  }
+}

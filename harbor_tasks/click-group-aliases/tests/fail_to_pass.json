@@ -1,0 +1,11 @@
+{
+  "task_id": "click-group-aliases",
+  "tests": [
+    "test_outputs.py::test_group_command_decorator_aliases_invoke",
+    "test_outputs.py::test_group_add_command_aliases_and_list_commands_no_duplicates",
+    "test_outputs.py::test_group_help_displays_aliases",
+    "test_outputs.py::test_group_alias_collision_raises_value_error",
+    "test_outputs.py::test_group_alias_empty_or_self_raises_value_error",
+    "test_outputs.py::test_group_to_info_dict_exposes_command_aliases"
+  ]
+}

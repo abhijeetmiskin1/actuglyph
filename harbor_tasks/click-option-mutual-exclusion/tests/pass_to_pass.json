@@ -1,0 +1,11 @@
+{
+  "task_id": "click-option-mutual-exclusion",
+  "regression_files": [
+    "tests/test_options.py",
+    "tests/test_parser.py"
+  ],
+  "tests": [
+    "tests/test_options.py",
+    "tests/test_parser.py"
+  ]
+}

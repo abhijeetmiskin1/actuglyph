@@ -1,0 +1,11 @@
+{
+  "task_id": "click-option-mutual-exclusion",
+  "tests": [
+    "test_outputs.py::test_mutually_exclusive_options_reject_both_from_cli",
+    "test_outputs.py::test_mutually_exclusive_options_allow_single_option",
+    "test_outputs.py::test_mutually_exclusive_ignores_defaults",
+    "test_outputs.py::test_mutually_exclusive_detects_envvar_conflict",
+    "test_outputs.py::test_mutually_exclusive_unidirectional_declaration",
+    "test_outputs.py::test_mutually_exclusive_to_info_dict"
+  ]
+}

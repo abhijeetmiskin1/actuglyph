@@ -1,0 +1,166 @@
+{
+  "runtime": {
+    "docker_bin": "/opt/homebrew/bin/docker",
+    "docker_daemon_running": false,
+    "docker_error": "failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory",
+    "harbor_bin": null,
+    "harbor_version": null,
+    "harbor_docker_ready": false
+  },
+  "provenance": {
+    "repository": "pallets/click",
+    "upstream_url": "https://github.com/pallets/click",
+    "ref_type": "tag",
+    "ref_name": "8.5.1",
+    "click_version": "8.5.1",
+    "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+    "commit_subject": "Release version 8.5.1",
+    "license": "BSD-3-Clause",
+    "copyright": "Copyright 2014 Pallets",
+    "local_checkout_path": "/Users/abhijeetmiskin/AppData/Hack2s/actuglyph/baselines/click",
+    "git_history_preserved": true,
+    "harbor_target_version": "0.25.0"
+  },
+  "tasks": [
+    {
+      "task_id": "click-choice-aliases",
+      "schema_valid": true,
+      "nop": {
+        "reward": 0.0,
+        "f2p": false,
+        "p2p": true,
+        "matched": true
+      },
+      "oracle": {
+        "reward": 1.0,
+        "f2p": true,
+        "p2p": true,
+        "matched": true
+      },
+      "negative": {
+        "reward": 0.0,
+        "matched": true
+      },
+      "reproducibility": {
+        "runs": 2,
+        "rewards": [
+          1.0,
+          1.0
+        ],
+        "consistent": true
+      }
+    },
+    {
+      "task_id": "click-group-aliases",
+      "schema_valid": true,
+      "nop": {
+        "reward": 0.0,
+        "f2p": false,
+        "p2p": true,
+        "matched": true
+      },
+      "oracle": {
+        "reward": 1.0,
+        "f2p": true,
+        "p2p": true,
+        "matched": true
+      },
+      "negative": {
+        "reward": 0.0,
+        "matched": true
+      },
+      "reproducibility": {
+        "runs": 2,
+        "rewards": [
+          1.0,
+          1.0
+        ],
+        "consistent": true
+      }
+    },
+    {
+      "task_id": "click-option-mutual-exclusion",
+      "schema_valid": true,
+      "nop": {
+        "reward": 0.0,
+        "f2p": false,
+        "p2p": true,
+        "matched": true
+      },
+      "oracle": {
+        "reward": 1.0,
+        "f2p": true,
+        "p2p": true,
+        "matched": true
+      },
+      "negative": {
+        "reward": 0.0,
+        "matched": true
+      },
+      "reproducibility": {
+        "runs": 2,
+        "rewards": [
+          1.0,
+          1.0
+        ],
+        "consistent": true
+      }
+    },
+    {
+      "task_id": "click-formatter-table",
+      "schema_valid": true,
+      "nop": {
+        "reward": 0.0,
+        "f2p": false,
+        "p2p": true,
+        "matched": true
+      },
+      "oracle": {
+        "reward": 1.0,
+        "f2p": true,
+        "p2p": true,
+        "matched": true
+      },
+      "negative": {
+        "reward": 0.0,
+        "matched": true
+      },
+      "reproducibility": {
+        "runs": 2,
+        "rewards": [
+          1.0,
+          1.0
+        ],
+        "consistent": true
+      }
+    },
+    {
+      "task_id": "click-testing-result-helpers",
+      "schema_valid": true,
+      "nop": {
+        "reward": 0.0,
+        "f2p": false,
+        "p2p": true,
+        "matched": true
+      },
+      "oracle": {
+        "reward": 1.0,
+        "f2p": true,
+        "p2p": true,
+        "matched": true
+      },
+      "negative": {
+        "reward": 0.0,
+        "matched": true
+      },
+      "reproducibility": {
+        "runs": 2,
+        "rewards": [
+          1.0,
+          1.0
+        ],
+        "consistent": true
+      }
+    }
+  ]
+}
