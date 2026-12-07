@@ -41,9 +41,11 @@ def ensure_click_baseline(
 
     prov = json.loads(prov_file.read_text(encoding="utf-8"))
     clone_url = prov.get("clone_url", "https://github.com/pallets/click.git")
-    base_commit = prov["base_commit"]
+    base_commit = str(prov.get("base_commit", "")).strip()
+    if len(base_commit) != 40 or any(c not in "0123456789abcdef" for c in base_commit.lower()):
+        raise ValueError(f"Invalid pinned base_commit in {prov_file}: {base_commit!r}")
 
-    if (resolved_click / ".git").exists() and (resolved_click / "src" / "click").exists():
+    if (resolved_click / ".git").exists() and (resolved_click / "src" / "click" / "__init__.py").is_file():
         head = _git(resolved_click, ["rev-parse", "HEAD"])
         if head == base_commit:
             return resolved_click
@@ -59,6 +61,15 @@ def ensure_click_baseline(
     if actual != base_commit:
         raise RuntimeError(
             f"Provisioned Click HEAD {actual} does not match pinned base_commit {base_commit}"
+        )
+    required_files = (
+        resolved_click / "src" / "click" / "__init__.py",
+        resolved_click / "src" / "click" / "core.py",
+    )
+    missing = [str(p) for p in required_files if not p.is_file()]
+    if missing:
+        raise RuntimeError(
+            f"Provisioned Click checkout at {resolved_click} is missing required source files: {missing}"
         )
     return resolved_click
 

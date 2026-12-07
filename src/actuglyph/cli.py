@@ -378,7 +378,8 @@ def cmd_factory(args: argparse.Namespace) -> int:
     from actuglyph.task_factory import CodingTaskFactory, ExecutionBackend, ExecutionMode
     from actuglyph.task_factory.repository_analyzer import ensure_click_baseline
 
-    factory = CodingTaskFactory()
+    repo_root = Path(args.repo_root) if getattr(args, "repo_root", "") else None
+    factory = CodingTaskFactory(repo_root=repo_root)
     action = args.factory_action
 
     if action == "sync-baseline":
@@ -448,6 +449,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="actuglyph", description=f"ActuGlyph {__version__} Certified Physical Intelligence Lab")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("doctor", help="Inspect runtime, dependencies, and provider configuration").set_defaults(func=cmd_doctor)
@@ -602,6 +604,7 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--backend", choices=["local_worktree", "harbor_docker"], default="local_worktree")
     pf.add_argument("--runs", type=int, default=2)
     pf.add_argument("--out", type=str, default="")
+    pf.add_argument("--repo-root", type=str, default="", help="Optional ActuGlyph repository root path")
     pf.set_defaults(func=cmd_factory)
 
     ps = sub.add_parser("serve", help="Start ActuGlyph FastAPI server and Research Studio")

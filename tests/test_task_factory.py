@@ -97,3 +97,24 @@ def test_factory_api_endpoints_and_ui():
     # Reject path traversal task IDs
     r_bad = client.get("/v1/factory/tasks/..%2Fetc")
     assert r_bad.status_code in (400, 404)
+
+
+def test_sync_baseline_pin_validation_and_cli_version(tmp_path: Path):
+    import subprocess
+    import sys
+    import pytest
+    from actuglyph import __version__
+    from actuglyph.task_factory.repository_analyzer import ensure_click_baseline
+
+    # Missing provenance file must raise FileNotFoundError clearly
+    with pytest.raises(FileNotFoundError):
+        ensure_click_baseline(tmp_path)
+
+    # CLI --version must match actuglyph.__version__
+    proc = subprocess.run(
+        [sys.executable, "-m", "actuglyph", "--version"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert __version__ in proc.stdout.strip()

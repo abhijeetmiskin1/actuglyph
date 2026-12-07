@@ -42,10 +42,12 @@ jobs:
       - name: Validate generated Harbor v0.25.0 task packages
         run: python -m actuglyph factory validate --task-id all
 
-      - name: Build wheel
+      - name: Build wheel and sdist + verify version and UI assets
         run: |
           python -m pip install --upgrade build
-          python -m build --wheel --outdir dist
+          python -m build --outdir dist
+          python -m actuglyph --version
+          python -c 'import glob, zipfile; whl=glob.glob("dist/*.whl")[0]; z=zipfile.ZipFile(whl); web=[n for n in z.namelist() if "share/actuglyph/web" in n]; assert any("factory.html" in w for w in web) and any("index.html" in w for w in web), web'
 
       - name: Offline smoke generation + independent verification
         run: |

@@ -30,6 +30,22 @@ from .spec_generator import generate_task_spec
 from .validator import validate_harbor_task
 
 
+def _resolve_default_repo_root() -> Path:
+    """Resolve the repository root for both editable checkouts and installed wheels."""
+    pkg_candidate = Path(__file__).resolve().parents[3]
+    if (pkg_candidate / "baselines" / "click_provenance.json").is_file() or (
+        pkg_candidate / "harbor_tasks"
+    ).is_dir():
+        return pkg_candidate
+    cwd = Path.cwd().resolve()
+    for cand in (cwd, *cwd.parents):
+        if (cand / "baselines" / "click_provenance.json").is_file() or (
+            cand / "harbor_tasks"
+        ).is_dir():
+            return cand
+    return cwd
+
+
 class CodingTaskFactory:
     """End-to-end Harbor v0.25.0 Coding Task Factory grounded in pallets/click."""
 
@@ -39,7 +55,7 @@ class CodingTaskFactory:
         tasks_root: Optional[Path] = None,
         registry_path: Optional[Path] = None,
     ) -> None:
-        self.repo_root = (repo_root or Path(__file__).resolve().parents[3]).resolve()
+        self.repo_root = (repo_root or _resolve_default_repo_root()).resolve()
         self.tasks_root = (tasks_root or (self.repo_root / "harbor_tasks")).resolve()
         self.registry = TaskRegistry(
             registry_path or (self.repo_root / "runs" / "factory" / "registry.json")
