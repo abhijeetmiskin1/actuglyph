@@ -100,21 +100,36 @@ def test_factory_api_endpoints_and_ui():
 
 
 def test_sync_baseline_pin_validation_and_cli_version(tmp_path: Path):
+    import json
     import subprocess
     import sys
     import pytest
     from actuglyph import __version__
+    from actuglyph.task_factory.orchestrator import _resolve_default_repo_root
     from actuglyph.task_factory.repository_analyzer import ensure_click_baseline
 
-    # Missing provenance file must raise FileNotFoundError clearly
+    # 1. Missing provenance file must raise FileNotFoundError clearly
     with pytest.raises(FileNotFoundError):
         ensure_click_baseline(tmp_path)
 
-    # CLI --version must match actuglyph.__version__
+    # 2. Malformed / non-40-char base_commit pin must raise ValueError (fail-closed)
+    bad_repo = tmp_path / "bad_pin_repo"
+    (bad_repo / "baselines").mkdir(parents=True)
+    (bad_repo / "baselines" / "click_provenance.json").write_text(
+        json.dumps({"base_commit": "main"}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="Invalid pinned base_commit"):
+        ensure_click_baseline(bad_repo)
+
+    # 3. _resolve_default_repo_root finds repo root cleanly
+    resolved = _resolve_default_repo_root()
+    assert (resolved / "baselines" / "click_provenance.json").is_file()
+
+    # 4. CLI --version must match actuglyph.__version__
     proc = subprocess.run(
         [sys.executable, "-m", "actuglyph", "--version"],
         capture_output=True,
         text=True,
         check=True,
     )
-    assert __version__ in proc.stdout.strip()
+    assert f"actuglyph {__version__}" in proc.stdout.strip()
